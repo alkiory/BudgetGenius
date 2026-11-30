@@ -6,15 +6,15 @@
 
 ### Added
 
-- let each Finny key use its own provider endpoint (`702b986`)
+- let each Finny key use its own provider endpoint (`f0277a6`)
 
 ### Fixed
 
-- keep inherited Finny endpoints through a migration rollback (`9e88843`)
-- make the inherited Finny endpoint an explicit state (`5feffcc`)
-- keep Finny's health record in step with an endpoint edit (`a7d3fae`)
-- scope Finny health writes to the configuration they measured (`5dba1a4`)
-- make Finny's configurable endpoint safe to point anywhere (`63d8eb8`)
+- keep inherited Finny endpoints through a migration rollback (`bd6365a`)
+- make the inherited Finny endpoint an explicit state (`d6683b5`)
+- keep Finny's health record in step with an endpoint edit (`dfc4000`)
+- scope Finny health writes to the configuration they measured (`f134918`)
+- make Finny's configurable endpoint safe to point anywhere (`016abe8`)
 
 ---
 
@@ -22,8 +22,8 @@
 
 ### Fixed
 
-- end the access tokens issued before the operator promotion (`b4688c6`)
-- decide the operator role from the row, not from the token (`956d0d6`)
+- end the access tokens issued before the operator promotion (`e9a8a56`)
+- decide the operator role from the row, not from the token (`53f2610`)
 
 ---
 
@@ -31,22 +31,22 @@
 
 ### Added
 
-- log every API request with method, path, status and duration (`0307aef`)
+- log every API request with method, path, status and duration (`ab04561`)
 
 ### Changed
 
-- model the offline queue instead of patching it (`7d01e49`)
+- model the offline queue instead of patching it (`e7298bc`)
 
 ### Fixed
 
-- never replay a queued write into an account that did not make it (`7d4134a`)
-- keep offline rows only where they can be replayed faithfully (`2543122`)
-- make the offline queue honest about storage and its own state (`e58f161`)
-- keep offline edits to one row in order and back off while offline (`362fc3b`)
-- honour Retry-After past a minute and wake replayed writes (`f441dd7`)
-- allow Idempotency-Key in CORS and keep throttled writes queued (`a92aadc`)
-- make offline replays idempotent and log requests on arrival (`9e1cbd1`)
-- cut the backoffice request storm and bound every request wait (`bd8f7c3`)
+- never replay a queued write into an account that did not make it (`bae8f6a`)
+- keep offline rows only where they can be replayed faithfully (`8b8b8ae`)
+- make the offline queue honest about storage and its own state (`d218ad5`)
+- keep offline edits to one row in order and back off while offline (`555f68e`)
+- honour Retry-After past a minute and wake replayed writes (`2bf1999`)
+- allow Idempotency-Key in CORS and keep throttled writes queued (`6a7ed99`)
+- make offline replays idempotent and log requests on arrival (`f2332d2`)
+- cut the backoffice request storm and bound every request wait (`558f637`)
 
 ---
 
@@ -54,7 +54,7 @@
 
 ### Fixed
 
-- announce the release version instead of the commit sha (`a30f1f6`)
+- announce the release version instead of the commit sha (`2abd987`)
 
 ---
 
@@ -62,7 +62,7 @@
 
 ### Fixed
 
-- keep the version bump anchored on a shallow checkout (`eda1120`)
+- keep the version bump anchored on a shallow checkout (`cfc074b`)
 
 ---
 
@@ -332,7 +332,7 @@ Per `knowledge.md §16.1`: single production-blocking bug fix. No new feature su
 
 ### Fixed
 
-- **PRODUCTION-DETECTED: Google login on the Android APK opens the phone's system browser after the user selects an account in the Credential Manager bottom sheet**, instead of completing the flow inside the WebView. Root cause: commit `f3b7b8d` (v1.7.x) added `isAccountReauthError` + `buildAccountReauthRethrow` to `apps/webClient/src/adapters/auth/native-google-login.strategy.ts`. The rethrow uses the substring `nativegoogle:` as a prefix. The Hybrid dispatcher (`apps/webClient/src/adapters/auth/index.ts`, original module-local class) maintains a substring-grep fallback ladder — `if (msg.includes("not implemented") || msg.includes("no credentials available") || msg.includes("nativegoogle"))` — that falls back to `WebGoogleLoginStrategy`. **On native, `WebGoogleLoginStrategy` calls `signInWithRedirect(auth, provider)`**, which opens Chrome Custom Tab and navigates the browser. The AndroidManifest.xml has no OAuth deep-link intent-filter (intentional, pre-existing), so the redirect never returns to the app — the user is stuck in a hanging Chrome Custom Tab. Operators registered the SHA-1 fingerprint per `apps/mobile/README.md` but the matcher kept routing through the same substring, opening the browser regardless.
+- **PRODUCTION-DETECTED: Google login on the Android APK opens the phone's system browser after the user selects an account in the Credential Manager bottom sheet**, instead of completing the flow inside the WebView. Root cause: commit `c9e37dd` (v1.7.x) added `isAccountReauthError` + `buildAccountReauthRethrow` to `apps/webClient/src/adapters/auth/native-google-login.strategy.ts`. The rethrow uses the substring `nativegoogle:` as a prefix. The Hybrid dispatcher (`apps/webClient/src/adapters/auth/index.ts`, original module-local class) maintains a substring-grep fallback ladder — `if (msg.includes("not implemented") || msg.includes("no credentials available") || msg.includes("nativegoogle"))` — that falls back to `WebGoogleLoginStrategy`. **On native, `WebGoogleLoginStrategy` calls `signInWithRedirect(auth, provider)`**, which opens Chrome Custom Tab and navigates the browser. The AndroidManifest.xml has no OAuth deep-link intent-filter (intentional, pre-existing), so the redirect never returns to the app — the user is stuck in a hanging Chrome Custom Tab. Operators registered the SHA-1 fingerprint per `apps/mobile/README.md` but the matcher kept routing through the same substring, opening the browser regardless.
 
   **Fix — typed sentinel pre-check (`knowledge.md §6.8.4`)**:
   1. `native-google-login.strategy.ts:88-100` `buildAccountReauthRethrow` now sets `(err as Error & { isAccountReauth?: boolean }).isAccountReauth = true` AFTER preserving the `nativegoogle:` text prefix (the prefix is kept for back-compat with log-greppers and Sentry breadcrumbs — see `apps/mobile/README.md` operators searching `nativegoogle:`).
@@ -1283,7 +1283,7 @@ Because bug #4 originated from a doc gap (no explanation of why combined-slice d
 
 ## Overview
 
-This session consolidates accumulated refactor work for the MVP launch into a single reviewable commit (`371b9ae9` on branch `refactor/mvp-launch`). Scope: **229 files changed, +7,143 / −6,762 lines**.
+This session consolidates accumulated refactor work for the MVP launch into a single reviewable commit (`81714516` on branch `refactor/mvp-launch`). Scope: **229 files changed, +7,143 / −6,762 lines**.
 
 | Front | Outcome |
 |-------|---------|
@@ -1421,7 +1421,7 @@ The 175 baseline was misleading — it represented a parser-failure state. The 4
 
 ### Bundle strategy: single reviewable commit
 
-All accumulated refactor work was bundled into one commit (`371b9ae9`) with a structured message describing each front. This was preferred over many small commits because:
+All accumulated refactor work was bundled into one commit (`81714516`) with a structured message describing each front. This was preferred over many small commits because:
 
 1. **Single PR diff** for human review before MVP merge.
 2. **Clean rollback** if any sub-area fails QA — reset to main, cherry-pick what works.
