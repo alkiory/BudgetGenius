@@ -1374,6 +1374,8 @@
       "providerPlaceholder": "openai, openrouter, groq…",
       "baseUrl": "URL base",
       "baseUrlHint": "El endpoint compatible con OpenAI, terminado en /v1. Déjalo como está para OpenAI.",
+      "baseUrlInheritHint": "Déjalo vacío para heredar el endpoint del despliegue.",
+      "inheritedEndpoint": "Endpoint del despliegue (heredado)",
       "model": "Modelo",
       "modelHint": "Tal como lo nombra ese proveedor: gpt-4o-mini en OpenAI, openai/gpt-4o-mini en OpenRouter.",
       "priority": "Prioridad",

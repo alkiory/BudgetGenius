@@ -163,7 +163,9 @@ function ProviderKeysSection() {
     model: string;
   } | null>(null);
 
-  const draftProblem = draft ? baseUrlProblem(draft.baseUrl.trim()) : null;
+  // Blank is valid on edit: it restores the deployment's endpoint.
+  const draftProblem =
+    draft && draft.baseUrl.trim() ? baseUrlProblem(draft.baseUrl.trim()) : null;
   const draftValid = !!draft && draftProblem === null;
   // A blank URL is allowed on purpose: the API then applies its default.
   const createProblem = baseUrl.trim() ? baseUrlProblem(baseUrl.trim()) : null;
@@ -172,7 +174,7 @@ function ProviderKeysSection() {
     setEditingId(row.id);
     setDraft({
       provider: row.provider,
-      baseUrl: row.baseUrl,
+      baseUrl: row.baseUrl ?? "",
       model: row.model,
     });
   };
@@ -431,7 +433,8 @@ function ProviderKeysSection() {
                 </div>
                 {endpointFields && (
                   <p className="mt-1 truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
-                    {row.baseUrl}
+                    {row.baseUrl ??
+                      t("superadmin.providerKeys.inheritedEndpoint")}
                   </p>
                 )}
                 {row.lastError && (
@@ -511,6 +514,9 @@ function ProviderKeysSection() {
                         maxLength={300}
                         spellCheck={false}
                       />
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {t("superadmin.providerKeys.baseUrlInheritHint")}
+                      </p>
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor={`provider-key-model-${row.id}`}>

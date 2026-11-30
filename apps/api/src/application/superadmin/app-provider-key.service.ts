@@ -28,13 +28,9 @@ export interface ResolvedProviderKey {
 
 const toView = (row: AppProviderKey): AppProviderKeyView => {
   const { encryptedKey, ...rest } = row;
-  return {
-    ...rest,
-    // A row without its own endpoint inherits the deployment default, so the
-    // backoffice shows what Finny would actually call.
-    baseUrl: normalizeBaseUrl(rest.baseUrl || process.env.OPENAI_BASE_URL),
-    key: openSecret(encryptedKey),
-  };
+  // `baseUrl: null` means "inherit the deployment endpoint"; the backoffice
+  // shows that state explicitly instead of guessing the resolved value.
+  return { ...rest, key: openSecret(encryptedKey) };
 };
 
 @Injectable()
@@ -86,7 +82,9 @@ export class AppProviderKeyService {
       row.provider = provider;
     }
     if (dto.baseUrl !== undefined) {
-      const baseUrl = dto.baseUrl.trim() ? normalizeBaseUrl(dto.baseUrl) : null;
+      const baseUrl = dto.baseUrl?.trim()
+        ? normalizeBaseUrl(dto.baseUrl)
+        : null;
       if (baseUrl !== row.baseUrl) endpointChanged = true;
       row.baseUrl = baseUrl;
     }
