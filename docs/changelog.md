@@ -2,6 +2,18 @@
 
 ---
 
+## [v1.16.0] — 2026-11-30
+
+### Added
+
+- trace Finny failures to the endpoint and model that were called (`54b921d`)
+
+### Fixed
+
+- keep Finny provider diagnostics accurate for every key (`e14c0de`)
+
+---
+
 ## [v1.15.1] — 2026-11-30
 
 ### Fixed
