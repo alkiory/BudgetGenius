@@ -759,7 +759,7 @@ login and a real query do.
 | Scope | Where | Secrets / variables |
 |-------|-------|--------------------|
 | API (compose) | `.env.secrets` on the server | `DB_PASSWORD`, `REDIS_PASSWORD` |
-| API runtime | `apps/api/.env.production` on the server | `JWT_SECRET`, `OPENAI_API_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `PROVIDER_KEYS_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FRONTEND_URL`, `COOKIE_DOMAIN` |
+| API runtime | `apps/api/.env.production` on the server | `JWT_SECRET`, `RESEND_API_KEY`, `MAIL_FROM`, `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `PROVIDER_KEYS_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FRONTEND_URL`, `COOKIE_DOMAIN` |
 | Web build | GitHub repository secrets | `VITE_API_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MEASUREMENT_ID`, `FIREBASE_SERVICE_ACCOUNT_BUDGETGENIUSIA` |
 | Variables | GitHub repository variables | `PUBLIC_APP_URL`, `PUBLIC_APK_URL` (optional) |
 
@@ -1010,9 +1010,6 @@ REDIS_HOST=localhost
 REDIS_PORT=6379
 REDIS_URL=redis://localhost:6379
 
-# OpenAI (optional — legacy report insights only; Finny keys live in the backoffice)
-OPENAI_API_KEY=sk-...
-
 # OAuth (optional)
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
@@ -1159,10 +1156,14 @@ Finny**, so rotating or adding contingency does not require a server change:
 2. Pick its provider, base URL and model. Any OpenAI-compatible API works
    (OpenAI, OpenRouter, Groq, DeepSeek, a local gateway…): each row stores its
    own `baseUrl` and `model`, and the API builds an SDK client per endpoint.
-   OpenAI's defaults (`https://api.openai.com/v1` + `gpt-4o-mini`) are filled in
-   when the fields are left empty, so existing rows keep working. The URL must
-   be `https://` unless it points to a local or private host, and it cannot
-   carry a query or fragment: the SDK appends `/chat/completions` to it.
+   The form starts both fields empty and nothing is prefilled with OpenAI's
+   values, so a key pasted for OpenRouter cannot silently keep calling OpenAI.
+   Leaving the URL empty inherits the deployment endpoint; leaving the model
+   empty then uses `gpt-4o-mini`. A row with its own URL must name that
+   provider's model (for example `openai/gpt-4o-mini` on OpenRouter), because
+   OpenAI's default is meaningless there; the API rejects the pair otherwise.
+   The URL must be `https://` unless it points to a local or private host, and
+   it cannot carry a query or fragment: the SDK appends `/chat/completions`.
 3. Optionally disable the old one; the next prompt already uses the new list.
 4. The list shows the last provider error per key, which is what `FINNY_INVALID_KEY`
    was reporting.
@@ -1190,8 +1191,9 @@ failed prompt, and the API keys tab shows the same snapshot above the list.
 The key is stored encrypted with `PROVIDER_KEYS_SECRET` (falling back to
 `JWT_SECRET`). If that secret is rotated, existing rows become undecryptable
 and must be re-entered. With no active key in the backoffice, Finny reports
-`FINNY_NOT_CONFIGURED`; `AGENT_API_KEY` and `OPENAI_API_KEY` in the API
-environment are ignored by the assistant.
+`FINNY_NOT_CONFIGURED`; `AGENT_API_KEY` in the API environment is ignored by
+the assistant. No other endpoint builds an OpenAI client: `/reports/insights`
+returns database metrics, and Finny is the only caller of a model provider.
 
 A key is only ever sent to the endpoint of its own row. Putting an OpenRouter
 key in a row still pointing at `api.openai.com` gets it rejected with

@@ -79,11 +79,7 @@ jobs:
           # The mailer refuses to construct without a key (fail-fast against
           # silent forgot-password failures). Tests never hit the Resend API.
           RESEND_API_KEY: re_ci_placeholder
-          # ReportService constructs the OpenAI client in its constructor;
-          # the e2e AppModule boot needs a non-empty key even though no test
-          # calls the API. The Google strategy also validates a clientID at
-          # construction time.
-          OPENAI_API_KEY: sk-ci-placeholder
+          # The Google strategy validates a clientID at construction time.
           GOOGLE_CLIENT_ID: test-client-id.apps.googleusercontent.com
           GOOGLE_CLIENT_SECRET: test-client-secret
 
