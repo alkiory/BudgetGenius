@@ -5,7 +5,8 @@
 /apps/coverage
 /.nyc_output
 
-/node_modules
+# Dependencies at any depth (apps/*/node_modules was committed by mistake)
+node_modules/
 # Build output
 /dist
 /build
@@ -30,6 +31,7 @@
 
 # Firebase
 google-services.json
+firebase-debug*.log
 
 # Python
 __pycache__/
