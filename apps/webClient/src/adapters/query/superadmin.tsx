@@ -170,6 +170,8 @@ export function useCreateProviderKey() {
       key: string;
       priority?: number;
       provider?: string;
+      baseUrl?: string;
+      model?: string;
     }) => superAdminRepository.createProviderKey(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: KEYS.providerKeys });
@@ -190,6 +192,8 @@ export function useUpdateProviderKey() {
       key?: string;
       priority?: number;
       provider?: string;
+      baseUrl?: string;
+      model?: string;
       isActive?: boolean;
     }) => superAdminRepository.updateProviderKey(id, payload),
     onSuccess: () => {

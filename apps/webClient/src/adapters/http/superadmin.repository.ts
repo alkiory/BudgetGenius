@@ -110,6 +110,10 @@ export interface ProviderKeyRow {
   id: number;
   label: string;
   provider: string;
+  /** OpenAI-compatible endpoint this credential is sent to. */
+  baseUrl: string;
+  /** Model identifier as that provider names it. */
+  model: string;
   /** Decrypted value; only the superadmin endpoints return it. */
   key: string | null;
   lastFour: string;
@@ -245,6 +249,8 @@ export const superAdminRepository = {
     key: string;
     priority?: number;
     provider?: string;
+    baseUrl?: string;
+    model?: string;
   }): Promise<ProviderKeyRow> {
     const { data } = await api.post("/superadmin/provider-keys", payload);
     return data;
@@ -256,6 +262,8 @@ export const superAdminRepository = {
       key: string;
       priority: number;
       provider: string;
+      baseUrl: string;
+      model: string;
       isActive: boolean;
     }>,
   ): Promise<ProviderKeyRow> {

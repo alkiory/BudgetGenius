@@ -2,6 +2,10 @@ import { UserService } from '@application/user/user.service';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { RedisService } from '@infrastructure/config/redis.service';
 import { AppProviderKey } from '@domain/superadmin/app-provider-key.entity';
+import {
+  normalizeBaseUrl,
+  normalizeModel,
+} from '@domain/superadmin/provider-endpoint';
 import { openSecret } from '@infrastructure/crypto/secret-box';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -47,6 +51,10 @@ interface ProviderCandidate {
   /** Backoffice row id. */
   id: number;
   key: string;
+  /** OpenAI-compatible endpoint this credential belongs to. */
+  baseUrl: string;
+  /** Model identifier that endpoint expects. */
+  model: string;
   /** Row label, shown to the superadmin when a key is reporting its state. */
   label: string;
   lastFailedAt: Date | null;
@@ -103,7 +111,12 @@ export class AiService {
     // rate-limited or unreachable key is recorded and the next one is tried.
     for (const candidate of candidates) {
       try {
-        const aiResponse = await this.callOpenAI(messages, candidate.key);
+        const aiResponse = await this.callOpenAI(
+          messages,
+          candidate.key,
+          candidate.baseUrl,
+          candidate.model,
+        );
         await this.saveToHistory(userId, userQuery, aiResponse);
         void this.providerKeys
           .update(candidate.id, {
@@ -218,6 +231,8 @@ export class AiService {
         candidates.push({
           id: row.id,
           key,
+          baseUrl: normalizeBaseUrl(row.baseUrl),
+          model: normalizeModel(row.model),
           label: `${row.label} ···${row.lastFour}`,
           lastFailedAt: row.lastFailedAt,
           authFailure: looksLikeAuthError(row.lastError),
@@ -287,15 +302,23 @@ export class AiService {
     );
   }
 
-  // --- Proveedor (Fácil de swappear) ---
-  private async callOpenAI(messages: any[], apiKey: string): Promise<string> {
-    let client = this.clients.get(apiKey);
+  // --- Proveedor (cualquier API compatible con OpenAI) ---
+  private async callOpenAI(
+    messages: any[],
+    apiKey: string,
+    baseUrl: string,
+    model: string,
+  ): Promise<string> {
+    // A client is bound to one endpoint, so the cache key includes both: the
+    // same key value can legitimately live on two providers.
+    const cacheKey = `${baseUrl}|${apiKey}`;
+    let client = this.clients.get(cacheKey);
     if (!client) {
-      client = new OpenAI({ apiKey });
-      this.clients.set(apiKey, client);
+      client = new OpenAI({ apiKey, baseURL: baseUrl });
+      this.clients.set(cacheKey, client);
     }
     const response = await client.chat.completions.create({
-      model: 'gpt-4o-mini',
+      model,
       messages: messages,
       temperature: 0.6,
     });

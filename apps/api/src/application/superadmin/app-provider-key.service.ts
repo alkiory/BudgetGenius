@@ -11,6 +11,10 @@ import {
   openSecret,
   sealSecret,
 } from '@infrastructure/crypto/secret-box';
+import {
+  normalizeBaseUrl,
+  normalizeModel,
+} from '@domain/superadmin/provider-endpoint';
 
 /** Wire shape: the sealed value is replaced by the readable key. */
 export type AppProviderKeyView = Omit<AppProviderKey, 'encryptedKey'> & {
@@ -47,6 +51,8 @@ export class AppProviderKeyService {
       this.repo.create({
         label: dto.label.trim(),
         provider: dto.provider?.trim() || 'openai',
+        baseUrl: normalizeBaseUrl(dto.baseUrl),
+        model: normalizeModel(dto.model),
         encryptedKey: sealSecret(key),
         lastFour: lastFour(key),
         isActive: dto.isActive ?? true,
@@ -62,7 +68,29 @@ export class AppProviderKeyService {
   ): Promise<AppProviderKeyView> {
     const row = await this.findRow(id);
     if (dto.label !== undefined) row.label = dto.label.trim();
-    if (dto.provider !== undefined) row.provider = dto.provider.trim();
+    // A recorded rejection belongs to the endpoint that produced it. Pointing
+    // the row somewhere else must not leave the old 401 on screen as if it
+    // still described this configuration.
+    let endpointChanged = false;
+    if (dto.provider !== undefined) {
+      const provider = dto.provider.trim() || 'openai';
+      if (provider !== row.provider) endpointChanged = true;
+      row.provider = provider;
+    }
+    if (dto.baseUrl !== undefined) {
+      const baseUrl = normalizeBaseUrl(dto.baseUrl);
+      if (baseUrl !== row.baseUrl) endpointChanged = true;
+      row.baseUrl = baseUrl;
+    }
+    if (dto.model !== undefined) {
+      const model = normalizeModel(dto.model);
+      if (model !== row.model) endpointChanged = true;
+      row.model = model;
+    }
+    if (endpointChanged) {
+      row.lastFailedAt = null;
+      row.lastError = null;
+    }
     if (dto.priority !== undefined) row.priority = dto.priority;
     if (dto.isActive !== undefined) row.isActive = dto.isActive;
     if (dto.key !== undefined) {
