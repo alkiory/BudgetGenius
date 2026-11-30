@@ -44,6 +44,17 @@ export class AppProviderKeyController {
     return this.ai.getAdminStatus();
   }
 
+  /**
+   * Lets a web build published before the API upgrade hide the provider
+   * fields: an older API strips them silently, so the operator would save a
+   * key whose endpoint and model were never stored.
+   */
+  @Get('capabilities')
+  @ApiOperation({ summary: 'Provider fields this API version stores' })
+  capabilities() {
+    return { providerEndpoints: true };
+  }
+
   @Get()
   @ApiOperation({ summary: 'List provider keys (decrypted, superadmin only)' })
   list() {

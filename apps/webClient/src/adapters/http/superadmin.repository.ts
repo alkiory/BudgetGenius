@@ -244,6 +244,13 @@ export const superAdminRepository = {
     const { data } = await api.get("/superadmin/provider-keys");
     return data;
   },
+  /** False (or a 404 from an older API) hides the endpoint fields. */
+  async getProviderKeyCapabilities(): Promise<{
+    providerEndpoints: boolean;
+  }> {
+    const { data } = await api.get("/superadmin/provider-keys/capabilities");
+    return data;
+  },
   async createProviderKey(payload: {
     label: string;
     key: string;

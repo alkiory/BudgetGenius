@@ -11,6 +11,7 @@ const KEYS = {
   modules: ["superadmin", "modules"] as const,
   apiKeys: ["superadmin", "api-keys"] as const,
   providerKeys: ["superadmin", "provider-keys"] as const,
+  providerKeyCapabilities: ["superadmin", "provider-key-capabilities"] as const,
   /** Shared with the Finny rail: same endpoint, same cache entry. */
   finnyStatus: ["ai", "status"] as const,
   notifications: ["superadmin", "notifications"] as const,
@@ -150,6 +151,17 @@ export function useProviderKeys() {
   return useQuery({
     queryKey: KEYS.providerKeys,
     queryFn: superAdminRepository.listProviderKeys,
+  });
+}
+
+/** Whether the deployed API accepts provider endpoint fields. */
+export function useProviderKeyCapabilities() {
+  return useQuery({
+    queryKey: KEYS.providerKeyCapabilities,
+    queryFn: superAdminRepository.getProviderKeyCapabilities,
+    // Never changes for a running API version, and an older one 404s.
+    staleTime: Infinity,
+    retry: false,
   });
 }
 

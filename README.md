@@ -1160,7 +1160,9 @@ Finny**, so rotating or adding contingency does not require a server change:
    (OpenAI, OpenRouter, Groq, DeepSeek, a local gateway…): each row stores its
    own `baseUrl` and `model`, and the API builds an SDK client per endpoint.
    OpenAI's defaults (`https://api.openai.com/v1` + `gpt-4o-mini`) are filled in
-   when the fields are left empty, so existing rows keep working.
+   when the fields are left empty, so existing rows keep working. The URL must
+   be `https://` unless it points to a local or private host, and it cannot
+   carry a query or fragment: the SDK appends `/chat/completions` to it.
 3. Optionally disable the old one; the next prompt already uses the new list.
 4. The list shows the last provider error per key, which is what `FINNY_INVALID_KEY`
    was reporting.
@@ -1196,7 +1198,9 @@ key in a row still pointing at `api.openai.com` gets it rejected with
 `FINNY_INVALID_KEY`: set that row's base URL to the provider's
 (`https://openrouter.ai/api/v1`) and its model to the provider's slug
 (`openai/gpt-4o-mini`). OpenRouter's `HTTP-Referer`/`X-Title` headers are
-optional attribution and are not needed.
+optional attribution and are not needed. A deployment that still sets
+`OPENAI_BASE_URL` keeps working: the variable applies to rows left on OpenAI's
+`api.openai.com` endpoint, the setting the SDK used to read on its own.
 
 ### Cross-device sync and announcements
 
