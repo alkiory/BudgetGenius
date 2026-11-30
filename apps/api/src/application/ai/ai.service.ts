@@ -1,10 +1,13 @@
 import { UserService } from '@application/user/user.service';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { RedisService } from '@infrastructure/config/redis.service';
-import { AppProviderKey } from '@domain/superadmin/app-provider-key.entity';
 import {
-  normalizeBaseUrl,
+  AppProviderKey,
+  PROVIDER_ERROR_MAX_LENGTH,
+} from '@domain/superadmin/app-provider-key.entity';
+import {
   normalizeModel,
+  resolveBaseUrl,
 } from '@domain/superadmin/provider-endpoint';
 import { openSecret } from '@infrastructure/crypto/secret-box';
 import { Injectable } from '@nestjs/common';
@@ -127,6 +130,7 @@ export class AiService {
               lastUsedAt: new Date(),
               lastFailedAt: null,
               lastError: null,
+              lastAuthFailure: null,
             },
           )
           .catch(() => undefined);
@@ -134,10 +138,13 @@ export class AiService {
       } catch (error) {
         lastError = error;
         if (isProviderAuthError(error)) sawAuthError = true;
+        const failure = describeProviderFailure(
+          error,
+          candidate.baseUrl,
+          candidate.model,
+        );
         this.logger.warn(
-          `🚨 Finny provider key ${candidate.id} failed: ${
-            (error as Error)?.message ?? error
-          }`,
+          `🚨 Finny provider key ${candidate.id} failed: ${failure}`,
         );
         // Matched on the row as it was read: an endpoint edited while this
         // request was in flight must not inherit the previous endpoint's 401.
@@ -146,10 +153,10 @@ export class AiService {
             { id: candidate.id, configVersion: candidate.configVersion },
             {
               lastFailedAt: new Date(),
-              lastError: String((error as Error)?.message ?? error).slice(
-                0,
-                240,
-              ),
+              lastError: failure,
+              // Stored with the diagnostic: inferring it from the text made a
+              // gateway on `:4010` look like a rejected credential.
+              lastAuthFailure: isProviderAuthError(error),
             },
           )
           .catch(() => undefined);
@@ -246,12 +253,14 @@ export class AiService {
           key,
           // Unset rows inherit OPENAI_BASE_URL, the setting the SDK used to
           // read on its own, so a gateway deployment keeps its endpoint.
-          baseUrl: normalizeBaseUrl(row.baseUrl || process.env.OPENAI_BASE_URL),
+          baseUrl: resolveBaseUrl(row.baseUrl, process.env.OPENAI_BASE_URL),
           model: normalizeModel(row.model),
           configVersion: row.configVersion ?? 0,
           label: `${row.label} ···${row.lastFour}`,
           lastFailedAt: row.lastFailedAt,
-          authFailure: looksLikeAuthError(row.lastError),
+          // Rows written before the classification existed carry null there,
+          // so only those fall back to the wording.
+          authFailure: row.lastAuthFailure ?? looksLikeAuthError(row.lastError),
         });
       }
     } catch (error) {
@@ -344,6 +353,72 @@ export class AiService {
   }
 }
 
+/**
+ * One line an operator can act on. The SDK's own message is often just
+ * `404 Not Found`, which does not say which URL and model were called; the
+ * endpoint is what tells a wrong base URL (an extra `/chat/completions`, a
+ * missing `/v1`) from a wrong model. The `lastError` column stores this line
+ * too, so the backoffice shows it next to the failing key, not only the
+ * container logs.
+ *
+ * The request comes first on purpose: the column is bounded and the SDK puts
+ * a non-JSON error body (a gateway's whole HTML 404 page) in `message`, so a
+ * headline written first would consume the budget and cut the endpoint off.
+ */
+export function describeProviderFailure(
+  error: any,
+  baseUrl: string,
+  model: string,
+): string {
+  const request = `POST ${baseUrl.replace(
+    /\/+$/,
+    '',
+  )}/chat/completions (model ${model})`;
+  const status =
+    typeof error?.status === 'number' ? `HTTP ${error.status}` : null;
+  const reason = providerExplanation(error);
+  return [request, status, reason]
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, PROVIDER_ERROR_MAX_LENGTH);
+}
+
+/** A page, as opposed to a person-readable reason, however it is framed. */
+const HTML_PAGE = /<\s*(?:!doctype|html|head|body|title|div|p|h1|center)\b/i;
+const HTML_PAGE_SUMMARY = 'the endpoint returned an HTML error page';
+/** `404 Not Found`, `HTTP 401`: already said by the status next to it. */
+const STATUS_ECHO = /^(?:http\s*)?[1-5]\d{2}(?:\s|$|:)/i;
+
+/**
+ * The provider's own reason. The SDK leaves `error` unset when the body is not
+ * JSON, so the headline is a candidate too; whitespace is collapsed and an
+ * HTML page becomes a summary instead of markup.
+ */
+function providerExplanation(error: any): string | null {
+  const body = error?.error;
+  const nested =
+    typeof body === 'string'
+      ? body
+      : body?.error?.message ?? body?.message ?? body?.detail;
+  let sawHtml = false;
+  for (const candidate of [collapsed(nested), collapsed(error?.message)]) {
+    if (!candidate) continue;
+    if (candidate.startsWith('<') || HTML_PAGE.test(candidate)) {
+      sawHtml = true;
+      continue;
+    }
+    if (STATUS_ECHO.test(candidate)) continue;
+    return candidate.slice(0, 200);
+  }
+  return sawHtml ? HTML_PAGE_SUMMARY : null;
+}
+
+/** Whitespace-collapsed text, or null when there is nothing readable. */
+function collapsed(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  return value.replace(/\s+/g, ' ').trim() || null;
+}
+
 /** A 401 from the provider means Finny's own key is wrong — a deployment
  * problem, not a transient model failure, so it is surfaced as config. */
 function isProviderAuthError(error: any): boolean {
@@ -354,8 +429,11 @@ function isProviderAuthError(error: any): boolean {
   );
 }
 
-/** The table keeps only the message text, so a stored rejection is recognised
- * by the wording the provider uses for an unusable credential. */
+/** Legacy rows only: those without the stored classification. Whole words,
+ * because a bare `401` matched the port in `http://gateway:4010/v1`. */
 function looksLikeAuthError(message: string | null): boolean {
-  return !!message && /401|invalid.?api.?key|incorrect api key/i.test(message);
+  return (
+    !!message &&
+    /\b401\b|\binvalid.?api.?key\b|\bincorrect api key\b/i.test(message)
+  );
 }

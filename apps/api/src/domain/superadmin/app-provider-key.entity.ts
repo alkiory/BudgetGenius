@@ -8,6 +8,14 @@ import {
 import { DEFAULT_PROVIDER_MODEL } from './provider-endpoint';
 
 /**
+ * Room for the whole failure line: the request (`POST <baseUrl>/chat/…` with a
+ * URL of up to 300 characters and a model of up to 120), the HTTP status and a
+ * bounded reason. A shorter column let a gateway's HTML error page push the
+ * endpoint out, so the operator could not tell which request had failed.
+ */
+export const PROVIDER_ERROR_MAX_LENGTH = 512;
+
+/**
  * A credential Finny can call its provider with, managed from the backoffice.
  *
  * Rows are tried in `priority` order, so a second key acts as contingency when
@@ -63,8 +71,19 @@ export class AppProviderKey {
   @Column({ type: 'timestamptz', name: 'lastFailedAt', nullable: true })
   lastFailedAt: Date | null;
 
-  @Column({ type: 'varchar', length: 240, name: 'lastError', nullable: true })
+  @Column({
+    type: 'varchar',
+    length: PROVIDER_ERROR_MAX_LENGTH,
+    name: 'lastError',
+    nullable: true,
+  })
   lastError: string | null;
+
+  /** Whether the last recorded failure was the provider rejecting the
+   * credential. Null means the failure predates this column, so the text is
+   * the only hint (and a port such as `:4010` is not a 401). */
+  @Column({ type: 'boolean', name: 'lastAuthFailure', nullable: true })
+  lastAuthFailure: boolean | null;
 
   @CreateDateColumn({ type: 'timestamp', name: 'createdAt' })
   createdAt: Date;

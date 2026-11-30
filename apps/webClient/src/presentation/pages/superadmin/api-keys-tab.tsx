@@ -140,6 +140,9 @@ function ProviderKeysSection() {
   // An older API strips these fields without an error, so they are only
   // offered when the deployed API says it stores them.
   const endpointFields = capabilities?.providerEndpoints === true;
+  // Same for the resolved endpoint: without it the stored value is shown and
+  // the inheritance marker is left out, instead of a blank line.
+  const effectiveEndpoint = capabilities?.effectiveBaseUrl === true;
   const create = useCreateProviderKey();
   const update = useUpdateProviderKey();
   const remove = useDeleteProviderKey();
@@ -442,10 +445,16 @@ function ProviderKeysSection() {
                     {t("superadmin.apiKeys.copy")}
                   </button>
                 </div>
-                {endpointFields && (
-                  <p className="mt-1 truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
-                    {row.baseUrl ??
-                      t("superadmin.providerKeys.inheritedEndpoint")}
+                {endpointFields && (row.effectiveBaseUrl || row.baseUrl) && (
+                  <p className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                    <span className="min-w-0 truncate">
+                      {row.effectiveBaseUrl || row.baseUrl}
+                    </span>
+                    {effectiveEndpoint && !row.baseUrl && (
+                      <span className="shrink-0 font-sans">
+                        ({t("superadmin.providerKeys.inheritedEndpoint")})
+                      </span>
+                    )}
                   </p>
                 )}
                 {row.lastError && (

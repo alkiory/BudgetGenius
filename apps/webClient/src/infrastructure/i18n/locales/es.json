@@ -1376,7 +1376,7 @@
       "baseUrl": "URL base",
       "baseUrlHint": "Raíz de cualquier API compatible con OpenAI, normalmente terminada en /v1 (OpenRouter, Groq, DeepSeek, una pasarela…). Vacío: hereda el endpoint del despliegue.",
       "baseUrlInheritHint": "Déjalo vacío para heredar el endpoint del despliegue.",
-      "inheritedEndpoint": "Endpoint del despliegue (heredado)",
+      "inheritedEndpoint": "heredado del despliegue",
       "model": "Modelo",
       "modelHint": "El identificador exacto de ese proveedor: openai/gpt-4o-mini en OpenRouter, gpt-4o-mini en OpenAI. Obligatorio si la clave trae URL base; vacío usa el modelo por defecto del despliegue.",
       "modelRequired": "Indica el modelo que espera esa URL base (por ejemplo openai/gpt-4o-mini en OpenRouter).",

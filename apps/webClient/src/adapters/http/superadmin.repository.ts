@@ -112,6 +112,9 @@ export interface ProviderKeyRow {
   provider: string;
   /** OpenAI-compatible endpoint; null means "inherit the deployment's". */
   baseUrl: string | null;
+  /** Resolved endpoint: the row's own, or the deployment's when inherited.
+   * Absent on APIs older than the `effectiveBaseUrl` capability. */
+  effectiveBaseUrl?: string;
   /** Model identifier as that provider names it. */
   model: string;
   /** Decrypted value; only the superadmin endpoints return it. */
@@ -244,9 +247,12 @@ export const superAdminRepository = {
     const { data } = await api.get("/superadmin/provider-keys");
     return data;
   },
-  /** False (or a 404 from an older API) hides the endpoint fields. */
+  /** False (or a 404 from an older API) hides the endpoint fields.
+   * `effectiveBaseUrl` is only advertised by APIs that resolve the inherited
+   * endpoint; before that the stored `baseUrl` is all there is. */
   async getProviderKeyCapabilities(): Promise<{
     providerEndpoints: boolean;
+    effectiveBaseUrl?: boolean;
   }> {
     const { data } = await api.get("/superadmin/provider-keys/capabilities");
     return data;

@@ -47,12 +47,15 @@ export class AppProviderKeyController {
   /**
    * Lets a web build published before the API upgrade hide the provider
    * fields: an older API strips them silently, so the operator would save a
-   * key whose endpoint and model were never stored.
+   * key whose endpoint and model were never stored. `effectiveBaseUrl` says
+   * the list also resolves the endpoint a row inherits, so a newer backoffice
+   * does not show a blank line against an API that only returns the stored
+   * column.
    */
   @Get('capabilities')
   @ApiOperation({ summary: 'Provider fields this API version stores' })
   capabilities() {
-    return { providerEndpoints: true };
+    return { providerEndpoints: true, effectiveBaseUrl: true };
   }
 
   @Get()
