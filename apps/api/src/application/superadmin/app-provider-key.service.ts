@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AppProviderKey } from '@domain/superadmin/app-provider-key.entity';
@@ -49,13 +53,22 @@ export class AppProviderKeyService {
 
   async create(dto: CreateAppProviderKeyDto): Promise<AppProviderKeyView> {
     const key = dto.key.trim();
+    // Blank stays unset so the row inherits the deployment default instead of
+    // pinning OpenAI's endpoint.
+    const baseUrl = dto.baseUrl?.trim() ? normalizeBaseUrl(dto.baseUrl) : null;
+    // A provider with its own endpoint names models differently
+    // (`openai/gpt-4o-mini` on OpenRouter), so OpenAI's default must not be
+    // sent there just because the field was left empty.
+    if (baseUrl && !dto.model?.trim()) {
+      throw new BadRequestException(
+        'A model is required when the key has its own endpoint',
+      );
+    }
     const row = await this.repo.save(
       this.repo.create({
         label: dto.label.trim(),
-        provider: dto.provider?.trim() || 'openai',
-        // Blank stays unset so the row inherits the deployment default
-        // instead of pinning OpenAI's endpoint.
-        baseUrl: dto.baseUrl?.trim() ? normalizeBaseUrl(dto.baseUrl) : null,
+        provider: dto.provider?.trim() || 'custom',
+        baseUrl,
         model: normalizeModel(dto.model),
         encryptedKey: sealSecret(key),
         lastFour: lastFour(key),
@@ -77,7 +90,7 @@ export class AppProviderKeyService {
     // still described this configuration.
     let endpointChanged = false;
     if (dto.provider !== undefined) {
-      const provider = dto.provider.trim() || 'openai';
+      const provider = dto.provider.trim() || 'custom';
       if (provider !== row.provider) endpointChanged = true;
       row.provider = provider;
     }
@@ -85,6 +98,11 @@ export class AppProviderKeyService {
       const baseUrl = dto.baseUrl?.trim()
         ? normalizeBaseUrl(dto.baseUrl)
         : null;
+      if (baseUrl && !(dto.model ?? row.model)?.trim()) {
+        throw new BadRequestException(
+          'A model is required when the key has its own endpoint',
+        );
+      }
       if (baseUrl !== row.baseUrl) endpointChanged = true;
       row.baseUrl = baseUrl;
     }

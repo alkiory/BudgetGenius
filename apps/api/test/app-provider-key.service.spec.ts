@@ -136,3 +136,73 @@ describe('AppProviderKeyService — configuration revision', () => {
     );
   });
 });
+
+/**
+ * A row with its own endpoint belongs to a provider that names models its own
+ * way, so OpenAI's default model must not travel there by accident.
+ */
+describe('AppProviderKeyService — endpoint and model pairing', () => {
+  const buildCreateService = () => {
+    const repo = {
+      create: jest.fn((row: unknown) => row),
+      save: jest.fn(async (row: unknown) => row),
+    };
+    return { service: new AppProviderKeyService(repo as any), repo };
+  };
+
+  it('leaves an inherited key on the deployment endpoint and model', async () => {
+    const { service, repo } = buildCreateService();
+
+    await service.create({ label: 'Inherited', key: 'sk-test-12345678' });
+
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'custom',
+        baseUrl: null,
+        model: 'gpt-4o-mini',
+      }),
+    );
+  });
+
+  it('rejects a custom endpoint without a model on create', async () => {
+    const { service, repo } = buildCreateService();
+
+    await expect(
+      service.create({
+        label: 'OpenRouter',
+        key: 'sk-or-v1-12345678',
+        baseUrl: 'https://openrouter.ai/api/v1',
+        model: '',
+      }),
+    ).rejects.toThrow(/model is required/i);
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('accepts a custom endpoint with its provider model', async () => {
+    const { service, repo } = buildCreateService();
+
+    await service.create({
+      label: 'OpenRouter',
+      key: 'sk-or-v1-12345678',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: ' openai/gpt-4o-mini ',
+    });
+
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        baseUrl: 'https://openrouter.ai/api/v1',
+        model: 'openai/gpt-4o-mini',
+      }),
+    );
+  });
+
+  it('rejects pointing an existing row at an endpoint without a model', async () => {
+    const stored = storedRow({ model: '' });
+    const { service } = buildService(stored);
+
+    await expect(
+      service.update(1, { baseUrl: 'https://openrouter.ai/api/v1' }),
+    ).rejects.toThrow(/model is required/i);
+    expect(stored.baseUrl).toBe('https://api.openai.com/v1');
+  });
+});
