@@ -1156,8 +1156,13 @@ model provider. Keys are managed in **Backoffice → API keys → Claves de
 Finny**, so rotating or adding contingency does not require a server change:
 
 1. Add the new provider key with a label and a priority (lower runs first).
-2. Optionally disable the old one; the next prompt already uses the new list.
-3. The list shows the last provider error per key, which is what `FINNY_INVALID_KEY`
+2. Pick its provider, base URL and model. Any OpenAI-compatible API works
+   (OpenAI, OpenRouter, Groq, DeepSeek, a local gateway…): each row stores its
+   own `baseUrl` and `model`, and the API builds an SDK client per endpoint.
+   OpenAI's defaults (`https://api.openai.com/v1` + `gpt-4o-mini`) are filled in
+   when the fields are left empty, so existing rows keep working.
+3. Optionally disable the old one; the next prompt already uses the new list.
+4. The list shows the last provider error per key, which is what `FINNY_INVALID_KEY`
    was reporting.
 
 Selection happens on every prompt, in `AiService.resolveKeys()`: active
@@ -1186,9 +1191,12 @@ and must be re-entered. With no active key in the backoffice, Finny reports
 `FINNY_NOT_CONFIGURED`; `AGENT_API_KEY` and `OPENAI_API_KEY` in the API
 environment are ignored by the assistant.
 
-A non-OpenAI key (for example a free-tier gateway key) is rejected by
-`api.openai.com` with `FINNY_INVALID_KEY`. Add a valid OpenAI key in the
-backoffice instead of editing the server.
+A key is only ever sent to the endpoint of its own row. Putting an OpenRouter
+key in a row still pointing at `api.openai.com` gets it rejected with
+`FINNY_INVALID_KEY`: set that row's base URL to the provider's
+(`https://openrouter.ai/api/v1`) and its model to the provider's slug
+(`openai/gpt-4o-mini`). OpenRouter's `HTTP-Referer`/`X-Title` headers are
+optional attribution and are not needed.
 
 ### Cross-device sync and announcements
 
