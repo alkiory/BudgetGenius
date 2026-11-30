@@ -16,6 +16,18 @@ export function normalizeBaseUrl(value?: string | null): string {
   return trimmed || DEFAULT_PROVIDER_BASE_URL;
 }
 
+/**
+ * The endpoint a key is actually called at. A row without its own value
+ * inherits the deployment's, and a deployment without one reaches OpenAI:
+ * this is the URL the backoffice shows and the one an error message names.
+ */
+export function resolveBaseUrl(
+  stored?: string | null,
+  inherited: string | null | undefined = process.env.OPENAI_BASE_URL,
+): string {
+  return normalizeBaseUrl(stored || inherited);
+}
+
 /** An empty model falls back to the default instead of reaching the provider. */
 export function normalizeModel(value?: string | null): string {
   return (value ?? '').trim() || DEFAULT_PROVIDER_MODEL;

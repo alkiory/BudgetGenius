@@ -3,8 +3,8 @@ import { LoggingService } from '@infrastructure/log/logger.service';
 import { RedisService } from '@infrastructure/config/redis.service';
 import { AppProviderKey } from '@domain/superadmin/app-provider-key.entity';
 import {
-  normalizeBaseUrl,
   normalizeModel,
+  resolveBaseUrl,
 } from '@domain/superadmin/provider-endpoint';
 import { openSecret } from '@infrastructure/crypto/secret-box';
 import { Injectable } from '@nestjs/common';
@@ -134,10 +134,13 @@ export class AiService {
       } catch (error) {
         lastError = error;
         if (isProviderAuthError(error)) sawAuthError = true;
+        const failure = describeProviderFailure(
+          error,
+          candidate.baseUrl,
+          candidate.model,
+        );
         this.logger.warn(
-          `🚨 Finny provider key ${candidate.id} failed: ${
-            (error as Error)?.message ?? error
-          }`,
+          `🚨 Finny provider key ${candidate.id} failed: ${failure}`,
         );
         // Matched on the row as it was read: an endpoint edited while this
         // request was in flight must not inherit the previous endpoint's 401.
@@ -146,10 +149,7 @@ export class AiService {
             { id: candidate.id, configVersion: candidate.configVersion },
             {
               lastFailedAt: new Date(),
-              lastError: String((error as Error)?.message ?? error).slice(
-                0,
-                240,
-              ),
+              lastError: failure.slice(0, 240),
             },
           )
           .catch(() => undefined);
@@ -246,7 +246,7 @@ export class AiService {
           key,
           // Unset rows inherit OPENAI_BASE_URL, the setting the SDK used to
           // read on its own, so a gateway deployment keeps its endpoint.
-          baseUrl: normalizeBaseUrl(row.baseUrl || process.env.OPENAI_BASE_URL),
+          baseUrl: resolveBaseUrl(row.baseUrl, process.env.OPENAI_BASE_URL),
           model: normalizeModel(row.model),
           configVersion: row.configVersion ?? 0,
           label: `${row.label} ···${row.lastFour}`,
@@ -342,6 +342,50 @@ export class AiService {
     });
     return response.choices[0].message?.content || '';
   }
+}
+
+/**
+ * One line an operator can act on. The SDK's own message is often just
+ * `404 Not Found`, which does not say which URL and model were called, nor
+ * what the provider answered; the endpoint is what tells a wrong base URL
+ * (an extra `/chat/completions`, a missing `/v1`) from a wrong model. The
+ * `lastError` column stores this line too, so the backoffice shows it next
+ * to the failing key, not only the container logs.
+ */
+export function describeProviderFailure(
+  error: any,
+  baseUrl: string,
+  model: string,
+): string {
+  const headline = String(error?.message ?? error ?? 'Unknown error');
+  const status =
+    typeof error?.status === 'number' &&
+    !headline.includes(String(error.status))
+      ? `HTTP ${error.status}`
+      : null;
+  const request = `POST ${baseUrl.replace(
+    /\/+$/,
+    '',
+  )}/chat/completions (model ${model})`;
+  const explanation = providerExplanation(error, headline);
+  return [headline, status, request, explanation].filter(Boolean).join(' · ');
+}
+
+/** The provider's own reason, when the SDK did not already repeat it. */
+function providerExplanation(error: any, headline: string): string | null {
+  const body = error?.error;
+  const text =
+    typeof body === 'string'
+      ? body
+      : body?.error?.message ?? body?.message ?? body?.detail;
+  if (typeof text !== 'string') return null;
+  const collapsed = text.replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!collapsed || collapsed === headline) return null;
+  // A gateway with no such route answers with its HTML 404 page, which says
+  // nothing useful once inlined; name that case instead of pasting markup.
+  if (collapsed.startsWith('<'))
+    return 'the endpoint returned an HTML error page';
+  return collapsed;
 }
 
 /** A 401 from the provider means Finny's own key is wrong — a deployment

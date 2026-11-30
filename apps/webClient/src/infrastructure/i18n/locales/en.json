@@ -1376,7 +1376,7 @@
       "baseUrl": "Base URL",
       "baseUrlHint": "Root of any OpenAI-compatible API, usually ending in /v1 (OpenRouter, Groq, DeepSeek, a gateway…). Empty: inherits the deployment endpoint.",
       "baseUrlInheritHint": "Leave it empty to inherit the deployment's endpoint.",
-      "inheritedEndpoint": "Deployment endpoint (inherited)",
+      "inheritedEndpoint": "inherited from the deployment",
       "model": "Model",
       "modelHint": "The exact identifier that provider uses: openai/gpt-4o-mini on OpenRouter, gpt-4o-mini on OpenAI. Required when the key has its own base URL; empty uses the deployment default.",
       "modelRequired": "Name the model that base URL expects (for example openai/gpt-4o-mini on OpenRouter).",

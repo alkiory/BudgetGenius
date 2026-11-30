@@ -112,6 +112,8 @@ export interface ProviderKeyRow {
   provider: string;
   /** OpenAI-compatible endpoint; null means "inherit the deployment's". */
   baseUrl: string | null;
+  /** Resolved endpoint: the row's own, or the deployment's when inherited. */
+  effectiveBaseUrl: string;
   /** Model identifier as that provider names it. */
   model: string;
   /** Decrypted value; only the superadmin endpoints return it. */

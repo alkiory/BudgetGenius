@@ -9,7 +9,11 @@
  * the error classification fails fast.
  */
 
-import { AiService, FinnyConfigError } from '@application/ai/ai.service';
+import {
+  AiService,
+  FinnyConfigError,
+  describeProviderFailure,
+} from '@application/ai/ai.service';
 import { sealSecret } from '@infrastructure/crypto/secret-box';
 
 const keyRow = (
@@ -178,6 +182,31 @@ describe('AiService — provider key failover', () => {
     }
   });
 
+  it('records the endpoint, model and provider reason when a key fails', async () => {
+    const { service, repo } = buildService([
+      keyRow(1, 'openrouter', 'sk-or-v1-aaaa', {
+        baseUrl: 'https://openrouter.ai/api/v1',
+        model: 'openai/gpt-4o-mini',
+      }),
+    ]);
+    jest.spyOn(service as any, 'callOpenAI').mockRejectedValue({
+      status: 404,
+      message: '404 Not Found',
+      error: { message: 'No endpoints found for openai/gpt-4o-mini.' },
+    });
+
+    await service.analyzeFinancialData(7, 'hola');
+
+    // The stored failure is what the backoffice shows under the key, so it
+    // must name the URL that was called: a bare "404 Not Found" leaves the
+    // operator guessing between a wrong base URL and a wrong model.
+    const stored = repo.update.mock.calls[0][1].lastError as string;
+    expect(stored).toContain(
+      'POST https://openrouter.ai/api/v1/chat/completions (model openai/gpt-4o-mini)',
+    );
+    expect(stored).toContain('No endpoints found for openai/gpt-4o-mini.');
+  });
+
   it('reports FINNY_INVALID_KEY when every configured key was rejected', async () => {
     const { service } = buildService([
       keyRow(1, 'primary', 'sk-primary-1111'),
@@ -227,5 +256,39 @@ describe('AiService — provider key failover', () => {
     expect(status.available).toBe(false);
     expect(status.reason).toBe('FINNY_PROVIDER_ERROR');
     expect(status.activeKeys).toBe(2);
+  });
+});
+
+describe('describeProviderFailure', () => {
+  it('names the endpoint and model without repeating the provider reason', () => {
+    expect(
+      describeProviderFailure(
+        {
+          status: 401,
+          message: 'Incorrect API key',
+          error: { message: 'Incorrect API key' },
+        },
+        'https://api.openai.com/v1',
+        'gpt-4o-mini',
+      ),
+    ).toBe(
+      'Incorrect API key · HTTP 401 · POST https://api.openai.com/v1/chat/completions (model gpt-4o-mini)',
+    );
+  });
+
+  it('summarises an HTML error page instead of inlining it', () => {
+    expect(
+      describeProviderFailure(
+        {
+          status: 404,
+          message: '404 Not Found',
+          error: '<!DOCTYPE html><html><body>404 Not Found</body></html>',
+        },
+        'https://gateway.example/v1/',
+        'openai/gpt-4o-mini',
+      ),
+    ).toBe(
+      '404 Not Found · POST https://gateway.example/v1/chat/completions (model openai/gpt-4o-mini) · the endpoint returned an HTML error page',
+    );
   });
 });

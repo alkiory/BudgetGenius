@@ -443,9 +443,15 @@ function ProviderKeysSection() {
                   </button>
                 </div>
                 {endpointFields && (
-                  <p className="mt-1 truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
-                    {row.baseUrl ??
-                      t("superadmin.providerKeys.inheritedEndpoint")}
+                  <p className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                    <span className="min-w-0 truncate">
+                      {row.effectiveBaseUrl}
+                    </span>
+                    {!row.baseUrl && (
+                      <span className="shrink-0 font-sans">
+                        ({t("superadmin.providerKeys.inheritedEndpoint")})
+                      </span>
+                    )}
                   </p>
                 )}
                 {row.lastError && (

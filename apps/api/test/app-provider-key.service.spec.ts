@@ -30,6 +30,7 @@ const storedRow = (overrides: Record<string, unknown> = {}) => ({
 
 const buildService = (stored: ReturnType<typeof storedRow>) => {
   const repo = {
+    find: jest.fn().mockResolvedValue([stored]),
     findOne: jest.fn().mockResolvedValue(stored),
     save: jest.fn(async (row: unknown) => row),
     update: jest.fn().mockResolvedValue(undefined),
@@ -134,6 +135,61 @@ describe('AppProviderKeyService — configuration revision', () => {
       1,
       expect.objectContaining({ baseUrl: null, configVersion: 4 }),
     );
+  });
+});
+
+/**
+ * The backoffice shows the URL the next prompt would actually call, so a 404
+ * can be traced to the endpoint without reading the container logs. A row
+ * without its own value reports the deployment's, and nothing configured
+ * means OpenAI — the same fallback the SDK applies.
+ */
+describe('AppProviderKeyService — effective endpoint', () => {
+  const withDeploymentEndpoint = async (
+    value: string | undefined,
+    run: () => Promise<void>,
+  ) => {
+    const previous = process.env.OPENAI_BASE_URL;
+    if (value === undefined) delete process.env.OPENAI_BASE_URL;
+    else process.env.OPENAI_BASE_URL = value;
+    try {
+      await run();
+    } finally {
+      if (previous === undefined) delete process.env.OPENAI_BASE_URL;
+      else process.env.OPENAI_BASE_URL = previous;
+    }
+  };
+
+  it("reports the row's own endpoint", async () => {
+    const { service } = buildService(
+      storedRow({ baseUrl: 'https://openrouter.ai/api/v1' }),
+    );
+
+    const [row] = await service.findAll();
+
+    expect(row.baseUrl).toBe('https://openrouter.ai/api/v1');
+    expect(row.effectiveBaseUrl).toBe('https://openrouter.ai/api/v1');
+  });
+
+  it('reports the inherited deployment endpoint for a row without one', async () => {
+    await withDeploymentEndpoint('https://gateway.internal/v1/', async () => {
+      const { service } = buildService(storedRow({ baseUrl: null }));
+
+      const [row] = await service.findAll();
+
+      expect(row.baseUrl).toBeNull();
+      expect(row.effectiveBaseUrl).toBe('https://gateway.internal/v1');
+    });
+  });
+
+  it('reports OpenAI when neither the row nor the deployment sets one', async () => {
+    await withDeploymentEndpoint(undefined, async () => {
+      const { service } = buildService(storedRow({ baseUrl: null }));
+
+      const [row] = await service.findAll();
+
+      expect(row.effectiveBaseUrl).toBe('https://api.openai.com/v1');
+    });
   });
 });
 

@@ -18,11 +18,14 @@ import {
 import {
   normalizeBaseUrl,
   normalizeModel,
+  resolveBaseUrl,
 } from '@domain/superadmin/provider-endpoint';
 
 /** Wire shape: the sealed value is replaced by the readable key. */
 export type AppProviderKeyView = Omit<AppProviderKey, 'encryptedKey'> & {
   key: string | null;
+  /** URL the key would be called at right now, rows without one included. */
+  effectiveBaseUrl: string;
 };
 
 export interface ResolvedProviderKey {
@@ -33,8 +36,13 @@ export interface ResolvedProviderKey {
 const toView = (row: AppProviderKey): AppProviderKeyView => {
   const { encryptedKey, ...rest } = row;
   // `baseUrl: null` means "inherit the deployment endpoint"; the backoffice
-  // shows that state explicitly instead of guessing the resolved value.
-  return { ...rest, key: openSecret(encryptedKey) };
+  // gets the resolved URL too, so a 404 can be traced to the endpoint that
+  // was actually called without reading the container logs.
+  return {
+    ...rest,
+    key: openSecret(encryptedKey),
+    effectiveBaseUrl: resolveBaseUrl(row.baseUrl, process.env.OPENAI_BASE_URL),
+  };
 };
 
 @Injectable()
