@@ -1,7 +1,7 @@
 /**
  * The provider endpoint stored on each Finny key is what the SDK is pointed
- * at, so it has to be an actual http(s) URL: a bare host would make the
- * client fail with a confusing transport error instead of a validation one.
+ * at, so it has to be a URL the SDK can append its path to, and one that does
+ * not put the key on the wire in clear text.
  */
 
 import {
@@ -31,13 +31,15 @@ const baseUrlErrors = async (
 };
 
 describe('provider key base URL', () => {
-  it('accepts https and http endpoints', async () => {
-    expect(
-      await baseUrlErrors({ baseUrl: 'https://openrouter.ai/api/v1' }),
-    ).toHaveLength(0);
-    expect(
-      await baseUrlErrors({ baseUrl: 'http://localhost:11434/v1' }),
-    ).toHaveLength(0);
+  it('accepts https and plain http on a local network', async () => {
+    for (const baseUrl of [
+      'https://openrouter.ai/api/v1',
+      'http://localhost:11434/v1',
+      'http://192.168.1.9:8080/v1',
+      'http://vllm:8000/v1',
+    ]) {
+      expect(await baseUrlErrors({ baseUrl })).toHaveLength(0);
+    }
   });
 
   it('rejects a base URL without a scheme or with another protocol', async () => {
@@ -49,14 +51,31 @@ describe('provider key base URL', () => {
     ).toHaveLength(1);
   });
 
+  it('rejects a query or fragment the SDK would append the path to', async () => {
+    expect(
+      await baseUrlErrors({
+        baseUrl: 'https://gateway.example/v1?api-version=2024-10-21',
+      }),
+    ).toHaveLength(1);
+    expect(
+      await baseUrlErrors({ baseUrl: 'https://gateway.example/v1#chat' }),
+    ).toHaveLength(1);
+  });
+
+  it('rejects plain http to a remote host, which would leak the key', async () => {
+    expect(
+      await baseUrlErrors({ baseUrl: 'http://gateway.example/v1' }),
+    ).toHaveLength(1);
+  });
+
   it('allows an empty value so the default endpoint applies', async () => {
     expect(await baseUrlErrors({ baseUrl: '' })).toHaveLength(0);
   });
 
-  it('applies the same rule when updating an existing key', async () => {
+  it('applies the same rules when updating an existing key', async () => {
     expect(
       await baseUrlErrors(
-        { baseUrl: 'openrouter.ai/api/v1' },
+        { baseUrl: 'http://gateway.example/v1' },
         UpdateAppProviderKeyDto,
       ),
     ).toHaveLength(1);

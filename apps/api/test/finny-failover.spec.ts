@@ -28,6 +28,7 @@ const keyRow = (
   isActive: true,
   priority: id,
   createdAt: new Date(),
+  updatedAt: new Date(),
   lastFailedAt: null,
   lastError: null,
 });
@@ -72,13 +73,15 @@ describe('AiService — provider key failover', () => {
     expect(call).toHaveBeenCalledTimes(2);
     expect(call.mock.calls[0][1] as string).toBe('sk-primary-1111');
     expect(call.mock.calls[1][1] as string).toBe('sk-backup-2222');
-    // The failure is recorded on the key that failed, not on the survivor.
+    // The failure is recorded on the key that failed, not on the survivor,
+    // and both writes are scoped to the row as it was read so a concurrent
+    // endpoint edit cannot inherit them.
     expect(repo.update).toHaveBeenCalledWith(
-      1,
+      expect.objectContaining({ id: 1, updatedAt: expect.any(Date) }),
       expect.objectContaining({ lastFailedAt: expect.any(Date) }),
     );
     expect(repo.update).toHaveBeenCalledWith(
-      2,
+      expect.objectContaining({ id: 2, updatedAt: expect.any(Date) }),
       expect.objectContaining({ lastFailedAt: null, lastError: null }),
     );
   });
@@ -120,6 +123,29 @@ describe('AiService — provider key failover', () => {
       'https://api.openai.com/v1',
       'gpt-4o-mini',
     );
+  });
+
+  it('honours OPENAI_BASE_URL for a row left on the OpenAI default', async () => {
+    const previous = process.env.OPENAI_BASE_URL;
+    process.env.OPENAI_BASE_URL = 'https://gateway.internal/v1/';
+    try {
+      const { service } = buildService([keyRow(1, 'legacy', 'sk-legacy-3333')]);
+      const call = jest
+        .spyOn(service as any, 'callOpenAI')
+        .mockResolvedValue('ok');
+
+      await service.analyzeFinancialData(7, 'hola');
+
+      expect(call).toHaveBeenCalledWith(
+        expect.any(Array),
+        'sk-legacy-3333',
+        'https://gateway.internal/v1',
+        'gpt-4o-mini',
+      );
+    } finally {
+      if (previous === undefined) delete process.env.OPENAI_BASE_URL;
+      else process.env.OPENAI_BASE_URL = previous;
+    }
   });
 
   it('reports FINNY_INVALID_KEY when every configured key was rejected', async () => {
