@@ -131,6 +131,7 @@ export class AppProviderKeyService {
     if (endpointChanged || credentialChanged) {
       row.lastFailedAt = null;
       row.lastError = null;
+      row.lastAuthFailure = null;
       row.configVersion += 1;
       // `save` only writes columns that differ from the row it read, so a
       // failure recorded between that read and this write would survive with
@@ -149,6 +150,7 @@ export class AppProviderKeyService {
         configVersion: row.configVersion,
         lastFailedAt: null,
         lastError: null,
+        lastAuthFailure: null,
       });
       return toView(row);
     }

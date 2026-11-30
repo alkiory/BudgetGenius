@@ -23,6 +23,7 @@ const storedRow = (overrides: Record<string, unknown> = {}) => ({
   lastUsedAt: null,
   lastFailedAt: null,
   lastError: null,
+  lastAuthFailure: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   ...overrides,
@@ -58,6 +59,8 @@ describe('AppProviderKeyService — configuration revision', () => {
         configVersion: 4,
         lastFailedAt: null,
         lastError: null,
+        // The classification belongs to the old endpoint's 401 as well.
+        lastAuthFailure: null,
       }),
     );
   });

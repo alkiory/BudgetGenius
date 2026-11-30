@@ -36,6 +36,7 @@ const keyRow = (
   updatedAt: new Date(),
   lastFailedAt: null,
   lastError: null,
+  lastAuthFailure: null,
 });
 
 const buildService = (rows: unknown[]) => {
@@ -83,7 +84,11 @@ describe('AiService — provider key failover', () => {
     // endpoint edit cannot inherit them.
     expect(repo.update).toHaveBeenCalledWith(
       expect.objectContaining({ id: 1, configVersion: 0 }),
-      expect.objectContaining({ lastFailedAt: expect.any(Date) }),
+      expect.objectContaining({
+        lastFailedAt: expect.any(Date),
+        // Stored with the failure, not inferred later from the text.
+        lastAuthFailure: true,
+      }),
     );
     expect(repo.update).toHaveBeenCalledWith(
       expect.objectContaining({ id: 2, configVersion: 0 }),
@@ -257,10 +262,58 @@ describe('AiService — provider key failover', () => {
     expect(status.reason).toBe('FINNY_PROVIDER_ERROR');
     expect(status.activeKeys).toBe(2);
   });
+
+  it('does not read a port in the endpoint as a rejected key', async () => {
+    // A gateway on :4010 that answers 404 must report a provider failure, not
+    // a bad credential: only the stored classification decides.
+    const rows = [
+      {
+        ...keyRow(1, 'gateway', 'sk-gateway-4444'),
+        lastFailedAt: new Date(),
+        lastError:
+          'POST http://gateway:4010/v1/chat/completions (model gpt-4o-mini) · HTTP 404 · the endpoint returned an HTML error page',
+      },
+    ];
+    const { service } = buildService(rows);
+
+    const status = await service.getAdminStatus();
+
+    expect(status.reason).toBe('FINNY_PROVIDER_ERROR');
+  });
+
+  it('prefers the stored classification over the wording of the failure', async () => {
+    const rows = [
+      {
+        ...keyRow(1, 'primary', 'sk-primary-1111'),
+        lastFailedAt: new Date(),
+        lastError: '401 Incorrect API key',
+        lastAuthFailure: false,
+      },
+    ];
+    const { service } = buildService(rows);
+
+    expect((await service.getAdminStatus()).reason).toBe(
+      'FINNY_PROVIDER_ERROR',
+    );
+  });
+
+  it('reports a rejected key from the stored classification alone', async () => {
+    const rows = [
+      {
+        ...keyRow(1, 'primary', 'sk-primary-1111'),
+        lastFailedAt: new Date(),
+        lastError: 'POST https://api.openai.com/v1/chat/completions',
+        lastAuthFailure: true,
+      },
+    ];
+    const { service } = buildService(rows);
+
+    expect((await service.getAdminStatus()).reason).toBe('FINNY_INVALID_KEY');
+  });
 });
 
 describe('describeProviderFailure', () => {
-  it('names the endpoint and model without repeating the provider reason', () => {
+  it('names the endpoint and model before the provider reason', () => {
     expect(
       describeProviderFailure(
         {
@@ -272,11 +325,11 @@ describe('describeProviderFailure', () => {
         'gpt-4o-mini',
       ),
     ).toBe(
-      'Incorrect API key · HTTP 401 · POST https://api.openai.com/v1/chat/completions (model gpt-4o-mini)',
+      'POST https://api.openai.com/v1/chat/completions (model gpt-4o-mini) · HTTP 401 · Incorrect API key',
     );
   });
 
-  it('summarises an HTML error page instead of inlining it', () => {
+  it('summarises an HTML error page in the nested body', () => {
     expect(
       describeProviderFailure(
         {
@@ -288,7 +341,35 @@ describe('describeProviderFailure', () => {
         'openai/gpt-4o-mini',
       ),
     ).toBe(
-      '404 Not Found · POST https://gateway.example/v1/chat/completions (model openai/gpt-4o-mini) · the endpoint returned an HTML error page',
+      'POST https://gateway.example/v1/chat/completions (model openai/gpt-4o-mini) · HTTP 404 · the endpoint returned an HTML error page',
     );
+  });
+
+  it('keeps the endpoint and model when the SDK puts an HTML page in the message', () => {
+    // The pinned SDK leaves `error` unset for a non-JSON body, so the whole
+    // page arrives in `message`; the stored column is bounded, and the
+    // endpoint has to survive it.
+    const longUrl = `https://gateway.example/${'segment/'.repeat(40)}v1`.slice(
+      0,
+      300,
+    );
+    const stored = describeProviderFailure(
+      {
+        status: 404,
+        message: `404 <!doctype html><html><body>${'route not found '.repeat(
+          30,
+        )}</body></html>`,
+      },
+      longUrl,
+      'openai/gpt-4o-mini',
+    );
+
+    expect(stored).toContain(
+      `POST ${longUrl}/chat/completions (model openai/gpt-4o-mini)`,
+    );
+    expect(stored).toContain('HTTP 404');
+    expect(stored).toContain('the endpoint returned an HTML error page');
+    expect(stored.length).toBeLessThanOrEqual(512);
+    expect(stored).not.toContain('<');
   });
 });
