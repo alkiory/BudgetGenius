@@ -23,11 +23,17 @@ export class AppProviderKeyInheritedEndpoint1800000000024
   }
 
   public async down(qr: QueryRunner): Promise<void> {
-    await qr.query(`
-      UPDATE "bg_public"."app_provider_keys"
-        SET "baseUrl" = 'https://api.openai.com/v1'
-        WHERE "baseUrl" IS NULL
-    `);
+    // NOT NULL cannot come back while rows inherit the endpoint, and filling
+    // them would turn inheritance into an explicit OpenAI pin that a later
+    // `up` cannot undo. So the constraint is only restored when no row is
+    // inheriting; otherwise the column stays optional and values are kept.
+    const [{ inherited }] = await qr.query(
+      `SELECT count(*)::int AS inherited
+         FROM "bg_public"."app_provider_keys"
+        WHERE "baseUrl" IS NULL`,
+    );
+    if (inherited > 0) return;
+
     await qr.query(`
       ALTER TABLE "bg_public"."app_provider_keys"
         ALTER COLUMN "baseUrl" SET DEFAULT 'https://api.openai.com/v1',
