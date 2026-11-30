@@ -28,7 +28,13 @@ export interface ResolvedProviderKey {
 
 const toView = (row: AppProviderKey): AppProviderKeyView => {
   const { encryptedKey, ...rest } = row;
-  return { ...rest, key: openSecret(encryptedKey) };
+  return {
+    ...rest,
+    // A row without its own endpoint inherits the deployment default, so the
+    // backoffice shows what Finny would actually call.
+    baseUrl: normalizeBaseUrl(rest.baseUrl || process.env.OPENAI_BASE_URL),
+    key: openSecret(encryptedKey),
+  };
 };
 
 @Injectable()
@@ -51,7 +57,9 @@ export class AppProviderKeyService {
       this.repo.create({
         label: dto.label.trim(),
         provider: dto.provider?.trim() || 'openai',
-        baseUrl: normalizeBaseUrl(dto.baseUrl),
+        // Blank stays unset so the row inherits the deployment default
+        // instead of pinning OpenAI's endpoint.
+        baseUrl: dto.baseUrl?.trim() ? normalizeBaseUrl(dto.baseUrl) : null,
         model: normalizeModel(dto.model),
         encryptedKey: sealSecret(key),
         lastFour: lastFour(key),
@@ -78,7 +86,7 @@ export class AppProviderKeyService {
       row.provider = provider;
     }
     if (dto.baseUrl !== undefined) {
-      const baseUrl = normalizeBaseUrl(dto.baseUrl);
+      const baseUrl = dto.baseUrl.trim() ? normalizeBaseUrl(dto.baseUrl) : null;
       if (baseUrl !== row.baseUrl) endpointChanged = true;
       row.baseUrl = baseUrl;
     }
@@ -87,22 +95,38 @@ export class AppProviderKeyService {
       if (model !== row.model) endpointChanged = true;
       row.model = model;
     }
-    if (endpointChanged) {
-      row.lastFailedAt = null;
-      row.lastError = null;
-      row.configVersion += 1;
-    }
     if (dto.priority !== undefined) row.priority = dto.priority;
     if (dto.isActive !== undefined) row.isActive = dto.isActive;
+    let credentialChanged = false;
     if (dto.key !== undefined) {
       const key = dto.key.trim();
       row.encryptedKey = sealSecret(key);
       row.lastFour = lastFour(key);
-      // A replaced credential starts with a clean health record, and its
-      // revision moves so a result from the old key cannot be recorded.
-      row.lastError = null;
+      credentialChanged = true;
+    }
+    if (endpointChanged || credentialChanged) {
       row.lastFailedAt = null;
+      row.lastError = null;
       row.configVersion += 1;
+      // `save` only writes columns that differ from the row it read, so a
+      // failure recorded between that read and this write would survive with
+      // both health fields already null. This statement always writes the
+      // reset and the new revision: a failure that wins the race is cleared,
+      // and one that lands afterwards no longer matches the revision.
+      await this.repo.update(row.id, {
+        label: row.label,
+        provider: row.provider,
+        baseUrl: row.baseUrl,
+        model: row.model,
+        priority: row.priority,
+        isActive: row.isActive,
+        encryptedKey: row.encryptedKey,
+        lastFour: row.lastFour,
+        configVersion: row.configVersion,
+        lastFailedAt: null,
+        lastError: null,
+      });
+      return toView(row);
     }
     return toView(await this.repo.save(row));
   }

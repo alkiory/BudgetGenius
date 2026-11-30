@@ -244,7 +244,9 @@ export class AiService {
         candidates.push({
           id: row.id,
           key,
-          baseUrl: normalizeBaseUrl(row.baseUrl),
+          // Unset rows inherit OPENAI_BASE_URL, the setting the SDK used to
+          // read on its own, so a gateway deployment keeps its endpoint.
+          baseUrl: normalizeBaseUrl(row.baseUrl || process.env.OPENAI_BASE_URL),
           model: normalizeModel(row.model),
           configVersion: row.configVersion ?? 0,
           label: `${row.label} ···${row.lastFour}`,

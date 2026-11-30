@@ -1198,9 +1198,10 @@ key in a row still pointing at `api.openai.com` gets it rejected with
 `FINNY_INVALID_KEY`: set that row's base URL to the provider's
 (`https://openrouter.ai/api/v1`) and its model to the provider's slug
 (`openai/gpt-4o-mini`). OpenRouter's `HTTP-Referer`/`X-Title` headers are
-optional attribution and are not needed. The endpoint always comes from the key
-row: `OPENAI_BASE_URL` is ignored, so a deployment that used that variable has
-to paste the gateway URL into the row instead.
+optional attribution and are not needed. A key row without its own endpoint
+inherits the deployment's `OPENAI_BASE_URL` when one is set (the value the SDK
+used to read on its own) and falls back to OpenAI otherwise; saving provider
+settings in the row pins that endpoint for the row.
 
 ### Cross-device sync and announcements
 
