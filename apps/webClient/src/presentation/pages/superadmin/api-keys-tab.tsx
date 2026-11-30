@@ -33,10 +33,6 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { panel, useMutationError } from "./shared";
 
-/** Defaults match the API, so an untouched form behaves as before. */
-const DEFAULT_BASE_URL = "https://api.openai.com/v1";
-const DEFAULT_MODEL = "gpt-4o-mini";
-
 type BaseUrlProblem = "scheme" | "query" | "insecure";
 
 /** Mirrors the API rule: https anywhere, http only on the local network. */
@@ -150,9 +146,12 @@ function ProviderKeysSection() {
   const onError = useMutationError();
   const [label, setLabel] = useState("");
   const [keyValue, setKeyValue] = useState("");
-  const [provider, setProvider] = useState("openai");
-  const [baseUrl, setBaseUrl] = useState(DEFAULT_BASE_URL);
-  const [model, setModel] = useState(DEFAULT_MODEL);
+  const [provider, setProvider] = useState("");
+  // Empty means "inherit the deployment endpoint and model". Never prefill
+  // OpenAI's values: a key pasted for another provider would silently keep
+  // pointing there.
+  const [baseUrl, setBaseUrl] = useState("");
+  const [model, setModel] = useState("");
   const [priority, setPriority] = useState("0");
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   /** Row being edited inline, with its provider endpoint draft. */
@@ -166,9 +165,13 @@ function ProviderKeysSection() {
   // Blank is valid on edit: it restores the deployment's endpoint.
   const draftProblem =
     draft && draft.baseUrl.trim() ? baseUrlProblem(draft.baseUrl.trim()) : null;
-  const draftValid = !!draft && draftProblem === null;
+  // A custom endpoint normally names models differently, so the default cannot
+  // stand in for it: the API rejects that pair too.
+  const draftModelMissing = !!draft?.baseUrl.trim() && !draft?.model.trim();
+  const draftValid = !!draft && draftProblem === null && !draftModelMissing;
   // A blank URL is allowed on purpose: the API then applies its default.
   const createProblem = baseUrl.trim() ? baseUrlProblem(baseUrl.trim()) : null;
+  const createModelMissing = !!baseUrl.trim() && !model.trim();
 
   const startEdit = (row: ProviderKeyRow) => {
     setEditingId(row.id);
@@ -218,9 +221,9 @@ function ProviderKeysSection() {
         onSuccess: () => {
           setLabel("");
           setKeyValue("");
-          setProvider("openai");
-          setBaseUrl(DEFAULT_BASE_URL);
-          setModel(DEFAULT_MODEL);
+          setProvider("");
+          setBaseUrl("");
+          setModel("");
           setPriority("0");
           toast.success(t("superadmin.providerKeys.created"));
         },
@@ -276,7 +279,7 @@ function ProviderKeysSection() {
               type="password"
               value={keyValue}
               onChange={(event) => setKeyValue(event.target.value)}
-              placeholder="sk-..."
+              placeholder={t("superadmin.providerKeys.keyPlaceholder")}
               required
               autoComplete="off"
               minLength={8}
@@ -354,9 +357,17 @@ function ProviderKeysSection() {
             {t(baseUrlMessageKey(createProblem))}
           </p>
         )}
+        {endpointFields && createModelMissing && (
+          <p className="text-[11px] text-rose-500 dark:text-rose-400">
+            {t("superadmin.providerKeys.modelRequired")}
+          </p>
+        )}
         <Button
           type="submit"
-          disabled={create.isPending || (endpointFields && !!createProblem)}
+          disabled={
+            create.isPending ||
+            (endpointFields && (!!createProblem || createModelMissing))
+          }
         >
           <Plus className="mr-1.5 h-4 w-4" />
           {t("superadmin.providerKeys.add")}
@@ -536,6 +547,11 @@ function ProviderKeysSection() {
                   {draftProblem && (
                     <p className="text-[11px] text-rose-500 dark:text-rose-400">
                       {t(baseUrlMessageKey(draftProblem))}
+                    </p>
+                  )}
+                  {draftModelMissing && (
+                    <p className="text-[11px] text-rose-500 dark:text-rose-400">
+                      {t("superadmin.providerKeys.modelRequired")}
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2">

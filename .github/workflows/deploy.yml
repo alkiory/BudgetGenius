@@ -72,9 +72,7 @@ jobs:
           COOKIE_DOMAIN: localhost
           FRONTEND_URL: http://localhost:5173
           RESEND_API_KEY: re_ci_placeholder
-          # ReportService builds the OpenAI client at construction time and
-          # the Google strategy requires a clientID on boot.
-          OPENAI_API_KEY: sk-ci-placeholder
+          # The Google strategy requires a clientID on boot.
           GOOGLE_CLIENT_ID: test-client-id.apps.googleusercontent.com
           GOOGLE_CLIENT_SECRET: test-client-secret
 

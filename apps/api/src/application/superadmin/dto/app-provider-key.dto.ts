@@ -63,14 +63,16 @@ export class CreateAppProviderKeyDto {
   provider?: string;
 
   /** OpenAI-compatible root, e.g. `https://openrouter.ai/api/v1`. Empty
-   * falls back to OpenAI's endpoint, so it is only validated when present. */
+   * inherits the deployment endpoint, so it is only validated when present. */
   @IsOptional()
   @ValidateIf((_, value) => value !== '')
   @IsProviderBaseUrl()
   @MaxLength(300)
   baseUrl?: string;
 
-  /** Model as the provider names it, e.g. `openai/gpt-4o-mini`. */
+  /** Model as the provider names it, e.g. `openai/gpt-4o-mini`. Required
+   * whenever the row carries its own `baseUrl`; empty only falls back to the
+   * deployment default (OpenAI's `gpt-4o-mini`) for inherited endpoints. */
   @IsOptional()
   @IsString()
   @MaxLength(120)
