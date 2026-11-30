@@ -2,6 +2,15 @@
 
 ---
 
+## [v1.15.1] — 2026-11-30
+
+### Fixed
+
+- drop the unused OpenAI insights from the report service (`dc7d263`)
+- stop pre-filling OpenAI's endpoint for Finny provider keys (`20f5cf7`)
+
+---
+
 ## [v1.15.0] — 2026-11-30
 
 ### Added
