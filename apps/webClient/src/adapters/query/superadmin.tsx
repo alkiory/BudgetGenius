@@ -11,6 +11,7 @@ const KEYS = {
   modules: ["superadmin", "modules"] as const,
   apiKeys: ["superadmin", "api-keys"] as const,
   providerKeys: ["superadmin", "provider-keys"] as const,
+  providerKeyCapabilities: ["superadmin", "provider-key-capabilities"] as const,
   /** Shared with the Finny rail: same endpoint, same cache entry. */
   finnyStatus: ["ai", "status"] as const,
   notifications: ["superadmin", "notifications"] as const,
@@ -153,6 +154,19 @@ export function useProviderKeys() {
   });
 }
 
+/** Whether the deployed API accepts provider endpoint fields. */
+export function useProviderKeyCapabilities() {
+  return useQuery({
+    queryKey: KEYS.providerKeyCapabilities,
+    queryFn: superAdminRepository.getProviderKeyCapabilities,
+    // No cache window: after an API rollback an older deployment must stop
+    // offering fields it silently drops, even in a tab left open.
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: false,
+  });
+}
+
 /** Which credential Finny would use for the next prompt. */
 export function useFinnyStatus() {
   return useQuery({
@@ -170,6 +184,8 @@ export function useCreateProviderKey() {
       key: string;
       priority?: number;
       provider?: string;
+      baseUrl?: string;
+      model?: string;
     }) => superAdminRepository.createProviderKey(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: KEYS.providerKeys });
@@ -190,6 +206,8 @@ export function useUpdateProviderKey() {
       key?: string;
       priority?: number;
       provider?: string;
+      baseUrl?: string;
+      model?: string;
       isActive?: boolean;
     }) => superAdminRepository.updateProviderKey(id, payload),
     onSuccess: () => {

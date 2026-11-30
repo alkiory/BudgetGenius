@@ -11,6 +11,10 @@ import {
   openSecret,
   sealSecret,
 } from '@infrastructure/crypto/secret-box';
+import {
+  normalizeBaseUrl,
+  normalizeModel,
+} from '@domain/superadmin/provider-endpoint';
 
 /** Wire shape: the sealed value is replaced by the readable key. */
 export type AppProviderKeyView = Omit<AppProviderKey, 'encryptedKey'> & {
@@ -24,6 +28,8 @@ export interface ResolvedProviderKey {
 
 const toView = (row: AppProviderKey): AppProviderKeyView => {
   const { encryptedKey, ...rest } = row;
+  // `baseUrl: null` means "inherit the deployment endpoint"; the backoffice
+  // shows that state explicitly instead of guessing the resolved value.
   return { ...rest, key: openSecret(encryptedKey) };
 };
 
@@ -47,6 +53,10 @@ export class AppProviderKeyService {
       this.repo.create({
         label: dto.label.trim(),
         provider: dto.provider?.trim() || 'openai',
+        // Blank stays unset so the row inherits the deployment default
+        // instead of pinning OpenAI's endpoint.
+        baseUrl: dto.baseUrl?.trim() ? normalizeBaseUrl(dto.baseUrl) : null,
+        model: normalizeModel(dto.model),
         encryptedKey: sealSecret(key),
         lastFour: lastFour(key),
         isActive: dto.isActive ?? true,
@@ -62,16 +72,59 @@ export class AppProviderKeyService {
   ): Promise<AppProviderKeyView> {
     const row = await this.findRow(id);
     if (dto.label !== undefined) row.label = dto.label.trim();
-    if (dto.provider !== undefined) row.provider = dto.provider.trim();
+    // A recorded rejection belongs to the endpoint that produced it. Pointing
+    // the row somewhere else must not leave the old 401 on screen as if it
+    // still described this configuration.
+    let endpointChanged = false;
+    if (dto.provider !== undefined) {
+      const provider = dto.provider.trim() || 'openai';
+      if (provider !== row.provider) endpointChanged = true;
+      row.provider = provider;
+    }
+    if (dto.baseUrl !== undefined) {
+      const baseUrl = dto.baseUrl?.trim()
+        ? normalizeBaseUrl(dto.baseUrl)
+        : null;
+      if (baseUrl !== row.baseUrl) endpointChanged = true;
+      row.baseUrl = baseUrl;
+    }
+    if (dto.model !== undefined) {
+      const model = normalizeModel(dto.model);
+      if (model !== row.model) endpointChanged = true;
+      row.model = model;
+    }
     if (dto.priority !== undefined) row.priority = dto.priority;
     if (dto.isActive !== undefined) row.isActive = dto.isActive;
+    let credentialChanged = false;
     if (dto.key !== undefined) {
       const key = dto.key.trim();
       row.encryptedKey = sealSecret(key);
       row.lastFour = lastFour(key);
-      // A replaced credential starts with a clean health record.
-      row.lastError = null;
+      credentialChanged = true;
+    }
+    if (endpointChanged || credentialChanged) {
       row.lastFailedAt = null;
+      row.lastError = null;
+      row.configVersion += 1;
+      // `save` only writes columns that differ from the row it read, so a
+      // failure recorded between that read and this write would survive with
+      // both health fields already null. This statement always writes the
+      // reset and the new revision: a failure that wins the race is cleared,
+      // and one that lands afterwards no longer matches the revision.
+      await this.repo.update(row.id, {
+        label: row.label,
+        provider: row.provider,
+        baseUrl: row.baseUrl,
+        model: row.model,
+        priority: row.priority,
+        isActive: row.isActive,
+        encryptedKey: row.encryptedKey,
+        lastFour: row.lastFour,
+        configVersion: row.configVersion,
+        lastFailedAt: null,
+        lastError: null,
+      });
+      return toView(row);
     }
     return toView(await this.repo.save(row));
   }

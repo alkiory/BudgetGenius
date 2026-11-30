@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { DEFAULT_PROVIDER_MODEL } from './provider-endpoint';
 
 /**
  * A credential Finny can call its provider with, managed from the backoffice.
@@ -23,8 +24,23 @@ export class AppProviderKey {
   @Column({ length: 80 })
   label: string;
 
+  /** Short display name for the provider ("openai", "openrouter", "groq"…). */
   @Column({ length: 32, default: 'openai' })
   provider: string;
+
+  /** Root of an OpenAI-compatible API, e.g. `https://openrouter.ai/api/v1`.
+   * Null inherits the deployment endpoint (`OPENAI_BASE_URL` or OpenAI). */
+  @Column({ length: 300, name: 'baseUrl', nullable: true })
+  baseUrl: string | null;
+
+  /** Model identifier as that provider expects it. */
+  @Column({ length: 120, default: DEFAULT_PROVIDER_MODEL })
+  model: string;
+
+  /** Bumped whenever the endpoint or the credential changes. Health writes
+   * are matched on it so an in-flight result cannot land on a newer config. */
+  @Column({ type: 'integer', name: 'configVersion', default: 0 })
+  configVersion: number;
 
   /** `v1:iv:tag:ciphertext` — never the plaintext. */
   @Column({ type: 'text', name: 'encryptedKey' })

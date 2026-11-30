@@ -2,6 +2,10 @@ import { UserService } from '@application/user/user.service';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { RedisService } from '@infrastructure/config/redis.service';
 import { AppProviderKey } from '@domain/superadmin/app-provider-key.entity';
+import {
+  normalizeBaseUrl,
+  normalizeModel,
+} from '@domain/superadmin/provider-endpoint';
 import { openSecret } from '@infrastructure/crypto/secret-box';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -47,6 +51,12 @@ interface ProviderCandidate {
   /** Backoffice row id. */
   id: number;
   key: string;
+  /** OpenAI-compatible endpoint this credential belongs to. */
+  baseUrl: string;
+  /** Model identifier that endpoint expects. */
+  model: string;
+  /** Configuration revision, so a health update never lands on a newer edit. */
+  configVersion: number;
   /** Row label, shown to the superadmin when a key is reporting its state. */
   label: string;
   lastFailedAt: Date | null;
@@ -103,14 +113,22 @@ export class AiService {
     // rate-limited or unreachable key is recorded and the next one is tried.
     for (const candidate of candidates) {
       try {
-        const aiResponse = await this.callOpenAI(messages, candidate.key);
+        const aiResponse = await this.callOpenAI(
+          messages,
+          candidate.key,
+          candidate.baseUrl,
+          candidate.model,
+        );
         await this.saveToHistory(userId, userQuery, aiResponse);
         void this.providerKeys
-          .update(candidate.id, {
-            lastUsedAt: new Date(),
-            lastFailedAt: null,
-            lastError: null,
-          })
+          .update(
+            { id: candidate.id, configVersion: candidate.configVersion },
+            {
+              lastUsedAt: new Date(),
+              lastFailedAt: null,
+              lastError: null,
+            },
+          )
           .catch(() => undefined);
         return aiResponse;
       } catch (error) {
@@ -121,11 +139,19 @@ export class AiService {
             (error as Error)?.message ?? error
           }`,
         );
+        // Matched on the row as it was read: an endpoint edited while this
+        // request was in flight must not inherit the previous endpoint's 401.
         void this.providerKeys
-          .update(candidate.id, {
-            lastFailedAt: new Date(),
-            lastError: String((error as Error)?.message ?? error).slice(0, 240),
-          })
+          .update(
+            { id: candidate.id, configVersion: candidate.configVersion },
+            {
+              lastFailedAt: new Date(),
+              lastError: String((error as Error)?.message ?? error).slice(
+                0,
+                240,
+              ),
+            },
+          )
           .catch(() => undefined);
       }
     }
@@ -218,6 +244,11 @@ export class AiService {
         candidates.push({
           id: row.id,
           key,
+          // Unset rows inherit OPENAI_BASE_URL, the setting the SDK used to
+          // read on its own, so a gateway deployment keeps its endpoint.
+          baseUrl: normalizeBaseUrl(row.baseUrl || process.env.OPENAI_BASE_URL),
+          model: normalizeModel(row.model),
+          configVersion: row.configVersion ?? 0,
           label: `${row.label} ···${row.lastFour}`,
           lastFailedAt: row.lastFailedAt,
           authFailure: looksLikeAuthError(row.lastError),
@@ -287,17 +318,27 @@ export class AiService {
     );
   }
 
-  // --- Proveedor (Fácil de swappear) ---
-  private async callOpenAI(messages: any[], apiKey: string): Promise<string> {
-    let client = this.clients.get(apiKey);
+  // --- Proveedor (cualquier API compatible con OpenAI) ---
+  private async callOpenAI(
+    messages: any[],
+    apiKey: string,
+    baseUrl: string,
+    model: string,
+  ): Promise<string> {
+    // A client is bound to one endpoint, so the cache key includes both: the
+    // same key value can legitimately live on two providers.
+    const cacheKey = `${baseUrl}|${apiKey}`;
+    let client = this.clients.get(cacheKey);
     if (!client) {
-      client = new OpenAI({ apiKey });
-      this.clients.set(apiKey, client);
+      client = new OpenAI({ apiKey, baseURL: baseUrl });
+      this.clients.set(cacheKey, client);
     }
+    // No sampling temperature: several selectable Chat Completions models
+    // reject the parameter, and a rejected request would fail over instead of
+    // answering with the model the operator picked.
     const response = await client.chat.completions.create({
-      model: 'gpt-4o-mini',
+      model,
       messages: messages,
-      temperature: 0.6,
     });
     return response.choices[0].message?.content || '';
   }

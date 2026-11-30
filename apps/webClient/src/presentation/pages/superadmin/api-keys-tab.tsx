@@ -9,6 +9,7 @@ import {
   useDeleteApiKey,
   useDeleteProviderKey,
   useFinnyStatus,
+  useProviderKeyCapabilities,
   useProviderKeys,
   useRevokeApiKey,
   useUpdateProviderKey,
@@ -18,6 +19,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Pencil,
   Plus,
   RefreshCw,
   Trash2,
@@ -30,6 +32,55 @@ import { useState, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { panel, useMutationError } from "./shared";
+
+/** Defaults match the API, so an untouched form behaves as before. */
+const DEFAULT_BASE_URL = "https://api.openai.com/v1";
+const DEFAULT_MODEL = "gpt-4o-mini";
+
+type BaseUrlProblem = "scheme" | "query" | "insecure";
+
+/** Mirrors the API rule: https anywhere, http only on the local network. */
+function baseUrlProblem(value: string): BaseUrlProblem | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return "scheme";
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "scheme";
+  // A bare `?` or `#` parses to an empty search/hash but still misroutes the
+  // path the SDK appends.
+  if (url.search || url.hash || /[?#]/.test(value)) return "query";
+  if (url.protocol === "http:" && !isPrivateHostname(url.hostname)) {
+    return "insecure";
+  }
+  return null;
+}
+
+function isPrivateHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host === "::1") return true;
+  if (host.includes(":")) {
+    // Unique-local `fc00::/7` and link-local `fe80::/10`, like RFC 1918.
+    const first = parseInt(host.split(":")[0], 16);
+    return (
+      !Number.isNaN(first) &&
+      ((first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80)
+    );
+  }
+  if (host.endsWith(".local") || host.endsWith(".internal")) return true;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+      host,
+    );
+  }
+  return !host.includes(".");
+}
+
+const baseUrlMessageKey = (problem: BaseUrlProblem) =>
+  problem === "insecure"
+    ? "superadmin.providerKeys.insecureBaseUrl"
+    : "superadmin.providerKeys.invalidBaseUrl";
 
 /**
  * What Finny would actually do with the keys below, resolved by the API on
@@ -89,14 +140,68 @@ function FinnyStatusNotice() {
 function ProviderKeysSection() {
   const { t } = useTranslation();
   const { data, isLoading } = useProviderKeys();
+  const { data: capabilities } = useProviderKeyCapabilities();
+  // An older API strips these fields without an error, so they are only
+  // offered when the deployed API says it stores them.
+  const endpointFields = capabilities?.providerEndpoints === true;
   const create = useCreateProviderKey();
   const update = useUpdateProviderKey();
   const remove = useDeleteProviderKey();
   const onError = useMutationError();
   const [label, setLabel] = useState("");
   const [keyValue, setKeyValue] = useState("");
+  const [provider, setProvider] = useState("openai");
+  const [baseUrl, setBaseUrl] = useState(DEFAULT_BASE_URL);
+  const [model, setModel] = useState(DEFAULT_MODEL);
   const [priority, setPriority] = useState("0");
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  /** Row being edited inline, with its provider endpoint draft. */
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<{
+    provider: string;
+    baseUrl: string;
+    model: string;
+  } | null>(null);
+
+  // Blank is valid on edit: it restores the deployment's endpoint.
+  const draftProblem =
+    draft && draft.baseUrl.trim() ? baseUrlProblem(draft.baseUrl.trim()) : null;
+  const draftValid = !!draft && draftProblem === null;
+  // A blank URL is allowed on purpose: the API then applies its default.
+  const createProblem = baseUrl.trim() ? baseUrlProblem(baseUrl.trim()) : null;
+
+  const startEdit = (row: ProviderKeyRow) => {
+    setEditingId(row.id);
+    setDraft({
+      provider: row.provider,
+      baseUrl: row.baseUrl ?? "",
+      model: row.model,
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraft(null);
+  };
+
+  const saveEdit = () => {
+    if (editingId === null || !draft || !draftValid) return;
+    update.mutate(
+      {
+        id: editingId,
+        provider: draft.provider.trim(),
+        baseUrl: draft.baseUrl.trim(),
+        model: draft.model.trim(),
+      },
+      {
+        onSuccess: () => {
+          cancelEdit();
+          toast.success(t("superadmin.providerKeys.updated"));
+        },
+        onError,
+      },
+    );
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -104,12 +209,18 @@ function ProviderKeysSection() {
       {
         label: label.trim(),
         key: keyValue.trim(),
+        provider: provider.trim(),
+        baseUrl: baseUrl.trim(),
+        model: model.trim(),
         priority: Number(priority) || 0,
       },
       {
         onSuccess: () => {
           setLabel("");
           setKeyValue("");
+          setProvider("openai");
+          setBaseUrl(DEFAULT_BASE_URL);
+          setModel(DEFAULT_MODEL);
           setPriority("0");
           toast.success(t("superadmin.providerKeys.created"));
         },
@@ -188,7 +299,65 @@ function ProviderKeysSection() {
             </p>
           </div>
         </div>
-        <Button type="submit" disabled={create.isPending}>
+        {endpointFields && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-1">
+                <Label htmlFor="provider-key-provider">
+                  {t("superadmin.providerKeys.provider")}
+                </Label>
+                <Input
+                  id="provider-key-provider"
+                  value={provider}
+                  onChange={(event) => setProvider(event.target.value)}
+                  placeholder={t("superadmin.providerKeys.providerPlaceholder")}
+                  maxLength={32}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="provider-key-base-url">
+                  {t("superadmin.providerKeys.baseUrl")}
+                </Label>
+                <Input
+                  id="provider-key-base-url"
+                  value={baseUrl}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                  placeholder="https://openrouter.ai/api/v1"
+                  maxLength={300}
+                  spellCheck={false}
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t("superadmin.providerKeys.baseUrlHint")}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="provider-key-model">
+                  {t("superadmin.providerKeys.model")}
+                </Label>
+                <Input
+                  id="provider-key-model"
+                  value={model}
+                  onChange={(event) => setModel(event.target.value)}
+                  placeholder="openai/gpt-4o-mini"
+                  maxLength={120}
+                  spellCheck={false}
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t("superadmin.providerKeys.modelHint")}
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+        {endpointFields && createProblem && (
+          <p className="text-[11px] text-rose-500 dark:text-rose-400">
+            {t(baseUrlMessageKey(createProblem))}
+          </p>
+        )}
+        <Button
+          type="submit"
+          disabled={create.isPending || (endpointFields && !!createProblem)}
+        >
           <Plus className="mr-1.5 h-4 w-4" />
           {t("superadmin.providerKeys.add")}
         </Button>
@@ -215,6 +384,11 @@ function ProviderKeysSection() {
                   <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 dark:bg-white/[0.06] dark:text-slate-400">
                     {row.provider}
                   </span>
+                  {endpointFields && (
+                    <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-white/[0.06] dark:text-slate-400">
+                      {row.model}
+                    </span>
+                  )}
                   <span className="text-[10px] text-slate-400 dark:text-slate-500">
                     {t("superadmin.providerKeys.order", {
                       order: row.priority,
@@ -257,6 +431,12 @@ function ProviderKeysSection() {
                     {t("superadmin.apiKeys.copy")}
                   </button>
                 </div>
+                {endpointFields && (
+                  <p className="mt-1 truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                    {row.baseUrl ??
+                      t("superadmin.providerKeys.inheritedEndpoint")}
+                  </p>
+                )}
                 {row.lastError && (
                   <p className="mt-1 line-clamp-2 text-[10px] text-rose-500 dark:text-rose-400">
                     {row.lastError}
@@ -264,6 +444,18 @@ function ProviderKeysSection() {
                 )}
               </div>
               <div className="flex items-center gap-3">
+                {endpointFields && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      editingId === row.id ? cancelEdit() : startEdit(row)
+                    }
+                    title={t("superadmin.providerKeys.edit")}
+                    className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-teal-500/10 hover:text-teal-600 dark:hover:text-teal-300"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                )}
                 <span className="text-[10px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
                   {row.isActive
                     ? t("superadmin.providerKeys.active")
@@ -290,6 +482,83 @@ function ProviderKeysSection() {
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
+              {/* A flex sibling with `basis-full` so the editor wraps to its
+                  own line and spans the whole card, not the shrunk left
+                  column next to the row actions. */}
+              {endpointFields && editingId === row.id && draft && (
+                <div className="mt-1 basis-full space-y-2 rounded-lg border border-slate-200/70 p-3 dark:border-white/[0.08]">
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="space-y-1">
+                      <Label htmlFor={`provider-key-provider-${row.id}`}>
+                        {t("superadmin.providerKeys.provider")}
+                      </Label>
+                      <Input
+                        id={`provider-key-provider-${row.id}`}
+                        value={draft.provider}
+                        onChange={(event) =>
+                          setDraft({ ...draft, provider: event.target.value })
+                        }
+                        maxLength={32}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`provider-key-base-url-${row.id}`}>
+                        {t("superadmin.providerKeys.baseUrl")}
+                      </Label>
+                      <Input
+                        id={`provider-key-base-url-${row.id}`}
+                        value={draft.baseUrl}
+                        onChange={(event) =>
+                          setDraft({ ...draft, baseUrl: event.target.value })
+                        }
+                        maxLength={300}
+                        spellCheck={false}
+                      />
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {t("superadmin.providerKeys.baseUrlInheritHint")}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`provider-key-model-${row.id}`}>
+                        {t("superadmin.providerKeys.model")}
+                      </Label>
+                      <Input
+                        id={`provider-key-model-${row.id}`}
+                        value={draft.model}
+                        onChange={(event) =>
+                          setDraft({ ...draft, model: event.target.value })
+                        }
+                        maxLength={120}
+                        spellCheck={false}
+                      />
+                    </div>
+                  </div>
+                  {draftProblem && (
+                    <p className="text-[11px] text-rose-500 dark:text-rose-400">
+                      {t(baseUrlMessageKey(draftProblem))}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={saveEdit}
+                      disabled={!draftValid || update.isPending}
+                    >
+                      {t("superadmin.providerKeys.save")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={cancelEdit}
+                      disabled={update.isPending}
+                    >
+                      {t("superadmin.providerKeys.cancel")}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           ))
         )}

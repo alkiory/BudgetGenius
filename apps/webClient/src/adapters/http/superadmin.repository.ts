@@ -110,6 +110,10 @@ export interface ProviderKeyRow {
   id: number;
   label: string;
   provider: string;
+  /** OpenAI-compatible endpoint; null means "inherit the deployment's". */
+  baseUrl: string | null;
+  /** Model identifier as that provider names it. */
+  model: string;
   /** Decrypted value; only the superadmin endpoints return it. */
   key: string | null;
   lastFour: string;
@@ -240,11 +244,20 @@ export const superAdminRepository = {
     const { data } = await api.get("/superadmin/provider-keys");
     return data;
   },
+  /** False (or a 404 from an older API) hides the endpoint fields. */
+  async getProviderKeyCapabilities(): Promise<{
+    providerEndpoints: boolean;
+  }> {
+    const { data } = await api.get("/superadmin/provider-keys/capabilities");
+    return data;
+  },
   async createProviderKey(payload: {
     label: string;
     key: string;
     priority?: number;
     provider?: string;
+    baseUrl?: string;
+    model?: string;
   }): Promise<ProviderKeyRow> {
     const { data } = await api.post("/superadmin/provider-keys", payload);
     return data;
@@ -256,6 +269,8 @@ export const superAdminRepository = {
       key: string;
       priority: number;
       provider: string;
+      baseUrl: string;
+      model: string;
       isActive: boolean;
     }>,
   ): Promise<ProviderKeyRow> {
