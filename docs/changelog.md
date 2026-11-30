@@ -2,6 +2,22 @@
 
 ---
 
+## [v1.15.0] — 2026-11-30
+
+### Added
+
+- let each Finny key use its own provider endpoint (`702b986`)
+
+### Fixed
+
+- keep inherited Finny endpoints through a migration rollback (`9e88843`)
+- make the inherited Finny endpoint an explicit state (`5feffcc`)
+- keep Finny's health record in step with an endpoint edit (`a7d3fae`)
+- scope Finny health writes to the configuration they measured (`5dba1a4`)
+- make Finny's configurable endpoint safe to point anywhere (`63d8eb8`)
+
+---
+
 ## [v1.14.1] — 2026-11-28
 
 ### Fixed
