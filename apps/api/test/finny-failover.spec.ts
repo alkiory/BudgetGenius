@@ -126,6 +126,58 @@ describe('AiService — provider key failover', () => {
     );
   });
 
+  it('inherits OPENAI_BASE_URL for a row without its own endpoint', async () => {
+    const previous = process.env.OPENAI_BASE_URL;
+    process.env.OPENAI_BASE_URL = 'https://gateway.internal/v1/';
+    try {
+      const { service } = buildService([
+        keyRow(1, 'legacy', 'sk-legacy-3333', { baseUrl: null }),
+      ]);
+      const call = jest
+        .spyOn(service as any, 'callOpenAI')
+        .mockResolvedValue('ok');
+
+      await service.analyzeFinancialData(7, 'hola');
+
+      expect(call).toHaveBeenCalledWith(
+        expect.any(Array),
+        'sk-legacy-3333',
+        'https://gateway.internal/v1',
+        'gpt-4o-mini',
+      );
+    } finally {
+      if (previous === undefined) delete process.env.OPENAI_BASE_URL;
+      else process.env.OPENAI_BASE_URL = previous;
+    }
+  });
+
+  it('keeps the row endpoint over OPENAI_BASE_URL', async () => {
+    const previous = process.env.OPENAI_BASE_URL;
+    process.env.OPENAI_BASE_URL = 'https://gateway.internal/v1';
+    try {
+      const { service } = buildService([
+        keyRow(1, 'openrouter', 'sk-or-v1-aaaa', {
+          baseUrl: 'https://openrouter.ai/api/v1',
+        }),
+      ]);
+      const call = jest
+        .spyOn(service as any, 'callOpenAI')
+        .mockResolvedValue('ok');
+
+      await service.analyzeFinancialData(7, 'hola');
+
+      expect(call).toHaveBeenCalledWith(
+        expect.any(Array),
+        'sk-or-v1-aaaa',
+        'https://openrouter.ai/api/v1',
+        'gpt-4o-mini',
+      );
+    } finally {
+      if (previous === undefined) delete process.env.OPENAI_BASE_URL;
+      else process.env.OPENAI_BASE_URL = previous;
+    }
+  });
+
   it('reports FINNY_INVALID_KEY when every configured key was rejected', async () => {
     const { service } = buildService([
       keyRow(1, 'primary', 'sk-primary-1111'),

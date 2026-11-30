@@ -1,15 +1,15 @@
 /**
- * The configuration revision is what scopes a health write to the endpoint it
- * was measured against: without it, a failure from a previous endpoint could
- * be recorded on the current one (the row timestamp is not usable for an
- * equality match, since PostgreSQL keeps microseconds and a JS `Date` does
- * not). Here it only has to move when the endpoint or the key changes.
+ * The configuration revision scopes a health write to the endpoint it was
+ * measured against. It must move exactly when the endpoint or credential
+ * changes, and the change has to write the health reset explicitly: `save`
+ * only writes columns that differ from the row it read, so a failure recorded
+ * between that read and the write would survive with both fields already null.
  */
 
 import { AppProviderKeyService } from '@application/superadmin/app-provider-key.service';
 import { sealSecret } from '@infrastructure/crypto/secret-box';
 
-const storedRow = () => ({
+const storedRow = (overrides: Record<string, unknown> = {}) => ({
   id: 1,
   label: 'Finny',
   provider: 'openai',
@@ -21,49 +21,101 @@ const storedRow = () => ({
   isActive: true,
   priority: 0,
   lastUsedAt: null,
-  lastFailedAt: new Date(),
-  lastError: '401 Incorrect API key',
+  lastFailedAt: null,
+  lastError: null,
   createdAt: new Date(),
   updatedAt: new Date(),
+  ...overrides,
 });
 
 const buildService = (stored: ReturnType<typeof storedRow>) => {
   const repo = {
     findOne: jest.fn().mockResolvedValue(stored),
     save: jest.fn(async (row: unknown) => row),
+    update: jest.fn().mockResolvedValue(undefined),
   };
-  return new AppProviderKeyService(repo as any);
+  return { service: new AppProviderKeyService(repo as any), repo };
 };
 
 describe('AppProviderKeyService — configuration revision', () => {
-  it('bumps the revision and clears the error when the endpoint changes', async () => {
-    const stored = storedRow();
-    const service = buildService(stored);
+  it('bumps the revision and writes the health reset when the endpoint changes', async () => {
+    const stored = storedRow({
+      lastFailedAt: new Date(),
+      lastError: '401 Incorrect API key',
+    });
+    const { service, repo } = buildService(stored);
 
     await service.update(1, { baseUrl: 'https://openrouter.ai/api/v1' });
 
     expect(stored.configVersion).toBe(4);
     expect(stored.lastError).toBeNull();
-    expect(stored.lastFailedAt).toBeNull();
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(repo.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        baseUrl: 'https://openrouter.ai/api/v1',
+        configVersion: 4,
+        lastFailedAt: null,
+        lastError: null,
+      }),
+    );
+  });
+
+  it('still writes the reset when the failure arrived after the row was read', async () => {
+    // Both health fields look clean in memory; the explicit update is what
+    // clears a failure committed by a request already in flight.
+    const stored = storedRow();
+    const { service, repo } = buildService(stored);
+
+    await service.update(1, { model: 'gpt-6.2-sol' });
+
+    expect(repo.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        model: 'gpt-6.2-sol',
+        configVersion: 4,
+        lastFailedAt: null,
+        lastError: null,
+      }),
+    );
   });
 
   it('keeps the revision for edits that do not change the provider call', async () => {
-    const stored = storedRow();
-    const service = buildService(stored);
+    const stored = storedRow({ lastError: '401 Incorrect API key' });
+    const { service, repo } = buildService(stored);
 
     await service.update(1, { label: 'Renamed', priority: 2 });
 
     expect(stored.configVersion).toBe(3);
     expect(stored.lastError).toBe('401 Incorrect API key');
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(repo.save).toHaveBeenCalled();
   });
 
   it('bumps the revision when the credential is replaced', async () => {
     const stored = storedRow();
-    const service = buildService(stored);
+    const { service, repo } = buildService(stored);
 
     await service.update(1, { key: 'sk-new-87654321' });
 
     expect(stored.configVersion).toBe(4);
     expect(stored.lastFour).toBe('4321');
+    expect(repo.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ configVersion: 4, lastError: null }),
+    );
+  });
+
+  it('unpins the endpoint when the field is cleared', async () => {
+    const stored = storedRow();
+    const { service, repo } = buildService(stored);
+
+    await service.update(1, { baseUrl: '' });
+
+    expect(stored.baseUrl).toBeNull();
+    expect(repo.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ baseUrl: null, configVersion: 4 }),
+    );
   });
 });
