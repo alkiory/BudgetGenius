@@ -39,6 +39,11 @@ export class AppProviderKey {
   @Column({ length: 120, default: DEFAULT_PROVIDER_MODEL })
   model: string;
 
+  /** Bumped whenever the endpoint or the credential changes. Health writes
+   * are matched on it so an in-flight result cannot land on a newer config. */
+  @Column({ type: 'integer', name: 'configVersion', default: 0 })
+  configVersion: number;
+
   /** `v1:iv:tag:ciphertext` — never the plaintext. */
   @Column({ type: 'text', name: 'encryptedKey' })
   encryptedKey: string;

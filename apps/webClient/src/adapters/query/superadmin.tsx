@@ -159,8 +159,10 @@ export function useProviderKeyCapabilities() {
   return useQuery({
     queryKey: KEYS.providerKeyCapabilities,
     queryFn: superAdminRepository.getProviderKeyCapabilities,
-    // Never changes for a running API version, and an older one 404s.
-    staleTime: Infinity,
+    // No cache window: after an API rollback an older deployment must stop
+    // offering fields it silently drops, even in a tab left open.
+    staleTime: 0,
+    refetchOnMount: "always",
     retry: false,
   });
 }

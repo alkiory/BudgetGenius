@@ -37,6 +37,7 @@ describe('provider key base URL', () => {
       'http://localhost:11434/v1',
       'http://192.168.1.9:8080/v1',
       'http://vllm:8000/v1',
+      'http://[fd00::10]:8080/v1',
     ]) {
       expect(await baseUrlErrors({ baseUrl })).toHaveLength(0);
     }
@@ -52,20 +53,23 @@ describe('provider key base URL', () => {
   });
 
   it('rejects a query or fragment the SDK would append the path to', async () => {
-    expect(
-      await baseUrlErrors({
-        baseUrl: 'https://gateway.example/v1?api-version=2024-10-21',
-      }),
-    ).toHaveLength(1);
-    expect(
-      await baseUrlErrors({ baseUrl: 'https://gateway.example/v1#chat' }),
-    ).toHaveLength(1);
+    for (const baseUrl of [
+      'https://gateway.example/v1?api-version=2024-10-21',
+      'https://gateway.example/v1#chat',
+      'https://gateway.example/v1?',
+      'https://gateway.example/v1#',
+    ]) {
+      expect(await baseUrlErrors({ baseUrl })).toHaveLength(1);
+    }
   });
 
-  it('rejects plain http to a remote host, which would leak the key', async () => {
-    expect(
-      await baseUrlErrors({ baseUrl: 'http://gateway.example/v1' }),
-    ).toHaveLength(1);
+  it('rejects plain http to a public host, which would leak the key', async () => {
+    for (const baseUrl of [
+      'http://gateway.example/v1',
+      'http://[2001:4860:4860::8888]/v1',
+    ]) {
+      expect(await baseUrlErrors({ baseUrl })).toHaveLength(1);
+    }
   });
 
   it('allows an empty value so the default endpoint applies', async () => {

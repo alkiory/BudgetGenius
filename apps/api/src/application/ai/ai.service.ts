@@ -3,7 +3,6 @@ import { LoggingService } from '@infrastructure/log/logger.service';
 import { RedisService } from '@infrastructure/config/redis.service';
 import { AppProviderKey } from '@domain/superadmin/app-provider-key.entity';
 import {
-  DEFAULT_PROVIDER_BASE_URL,
   normalizeBaseUrl,
   normalizeModel,
 } from '@domain/superadmin/provider-endpoint';
@@ -56,8 +55,8 @@ interface ProviderCandidate {
   baseUrl: string;
   /** Model identifier that endpoint expects. */
   model: string;
-  /** Snapshot of the row, so a health update never lands on a newer edit. */
-  updatedAt: Date;
+  /** Configuration revision, so a health update never lands on a newer edit. */
+  configVersion: number;
   /** Row label, shown to the superadmin when a key is reporting its state. */
   label: string;
   lastFailedAt: Date | null;
@@ -123,7 +122,7 @@ export class AiService {
         await this.saveToHistory(userId, userQuery, aiResponse);
         void this.providerKeys
           .update(
-            { id: candidate.id, updatedAt: candidate.updatedAt },
+            { id: candidate.id, configVersion: candidate.configVersion },
             {
               lastUsedAt: new Date(),
               lastFailedAt: null,
@@ -144,7 +143,7 @@ export class AiService {
         // request was in flight must not inherit the previous endpoint's 401.
         void this.providerKeys
           .update(
-            { id: candidate.id, updatedAt: candidate.updatedAt },
+            { id: candidate.id, configVersion: candidate.configVersion },
             {
               lastFailedAt: new Date(),
               lastError: String((error as Error)?.message ?? error).slice(
@@ -245,9 +244,9 @@ export class AiService {
         candidates.push({
           id: row.id,
           key,
-          baseUrl: resolveBaseUrl(row.baseUrl),
+          baseUrl: normalizeBaseUrl(row.baseUrl),
           model: normalizeModel(row.model),
-          updatedAt: row.updatedAt,
+          configVersion: row.configVersion ?? 0,
           label: `${row.label} ···${row.lastFour}`,
           lastFailedAt: row.lastFailedAt,
           authFailure: looksLikeAuthError(row.lastError),
@@ -341,17 +340,6 @@ export class AiService {
     });
     return response.choices[0].message?.content || '';
   }
-}
-
-/**
- * Rows that never had an endpoint of their own store OpenAI's default. The SDK
- * used to honour `OPENAI_BASE_URL` for them, so a deployment that still sets
- * it keeps reaching its gateway instead of silently losing that setting.
- */
-function resolveBaseUrl(stored: string | null | undefined): string {
-  const baseUrl = normalizeBaseUrl(stored);
-  const legacy = (process.env.OPENAI_BASE_URL ?? '').trim().replace(/\/+$/, '');
-  return baseUrl === DEFAULT_PROVIDER_BASE_URL && legacy ? legacy : baseUrl;
 }
 
 /** A 401 from the provider means Finny's own key is wrong — a deployment
