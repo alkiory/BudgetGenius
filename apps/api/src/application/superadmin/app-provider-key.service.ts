@@ -90,6 +90,7 @@ export class AppProviderKeyService {
     if (endpointChanged) {
       row.lastFailedAt = null;
       row.lastError = null;
+      row.configVersion += 1;
     }
     if (dto.priority !== undefined) row.priority = dto.priority;
     if (dto.isActive !== undefined) row.isActive = dto.isActive;
@@ -97,9 +98,11 @@ export class AppProviderKeyService {
       const key = dto.key.trim();
       row.encryptedKey = sealSecret(key);
       row.lastFour = lastFour(key);
-      // A replaced credential starts with a clean health record.
+      // A replaced credential starts with a clean health record, and its
+      // revision moves so a result from the old key cannot be recorded.
       row.lastError = null;
       row.lastFailedAt = null;
+      row.configVersion += 1;
     }
     return toView(await this.repo.save(row));
   }

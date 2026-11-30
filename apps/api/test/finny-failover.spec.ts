@@ -22,6 +22,7 @@ const keyRow = (
   label,
   baseUrl: 'https://api.openai.com/v1',
   model: 'gpt-4o-mini',
+  configVersion: 0,
   ...extra,
   lastFour: secret.slice(-4),
   encryptedKey: sealSecret(secret),
@@ -77,11 +78,11 @@ describe('AiService — provider key failover', () => {
     // and both writes are scoped to the row as it was read so a concurrent
     // endpoint edit cannot inherit them.
     expect(repo.update).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 1, updatedAt: expect.any(Date) }),
+      expect.objectContaining({ id: 1, configVersion: 0 }),
       expect.objectContaining({ lastFailedAt: expect.any(Date) }),
     );
     expect(repo.update).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 2, updatedAt: expect.any(Date) }),
+      expect.objectContaining({ id: 2, configVersion: 0 }),
       expect.objectContaining({ lastFailedAt: null, lastError: null }),
     );
   });
@@ -123,29 +124,6 @@ describe('AiService — provider key failover', () => {
       'https://api.openai.com/v1',
       'gpt-4o-mini',
     );
-  });
-
-  it('honours OPENAI_BASE_URL for a row left on the OpenAI default', async () => {
-    const previous = process.env.OPENAI_BASE_URL;
-    process.env.OPENAI_BASE_URL = 'https://gateway.internal/v1/';
-    try {
-      const { service } = buildService([keyRow(1, 'legacy', 'sk-legacy-3333')]);
-      const call = jest
-        .spyOn(service as any, 'callOpenAI')
-        .mockResolvedValue('ok');
-
-      await service.analyzeFinancialData(7, 'hola');
-
-      expect(call).toHaveBeenCalledWith(
-        expect.any(Array),
-        'sk-legacy-3333',
-        'https://gateway.internal/v1',
-        'gpt-4o-mini',
-      );
-    } finally {
-      if (previous === undefined) delete process.env.OPENAI_BASE_URL;
-      else process.env.OPENAI_BASE_URL = previous;
-    }
   });
 
   it('reports FINNY_INVALID_KEY when every configured key was rejected', async () => {

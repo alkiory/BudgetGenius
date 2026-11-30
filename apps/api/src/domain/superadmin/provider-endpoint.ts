@@ -43,7 +43,9 @@ export function providerBaseUrlProblem(
     return 'scheme';
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'scheme';
-  if (url.search || url.hash) return 'query';
+  // A bare `?` or `#` parses to an empty search/hash but still makes the SDK
+  // append `/chat/completions` behind the delimiter.
+  if (url.search || url.hash || /[?#]/.test(value)) return 'query';
   if (url.protocol === 'http:' && !isPrivateHostname(url.hostname)) {
     return 'insecure';
   }
@@ -54,7 +56,15 @@ export function providerBaseUrlProblem(
 function isPrivateHostname(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host === '::1') return true;
-  if (host.includes(':')) return false;
+  if (host.includes(':')) {
+    // Unique-local `fc00::/7` and link-local `fe80::/10` are as private as
+    // RFC 1918; every other IPv6 literal is treated as public.
+    const first = parseInt(host.split(':')[0], 16);
+    return (
+      !Number.isNaN(first) &&
+      ((first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80)
+    );
+  }
   if (host.endsWith('.local') || host.endsWith('.internal')) return true;
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
     return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
