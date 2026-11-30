@@ -1,12 +1,13 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * The endpoint became required with a default of OpenAI's. On a deployment
- * that reached a private gateway through `OPENAI_BASE_URL` (which the SDK read
- * on its own before this change), that default would route the key and the
- * user's financial context to OpenAI instead. Rows that never chose an
- * endpoint now keep it unset and inherit the deployment value at runtime;
- * editing a row pins whatever the operator saves.
+ * The stored endpoint is optional: a row without one inherits the deployment
+ * endpoint (`OPENAI_BASE_URL`, then OpenAI) instead of being pinned to OpenAI.
+ *
+ * A database that already ran an earlier version of migration 022 has every
+ * row filled with OpenAI's URL, which is also a URL an operator can save on
+ * purpose. The two cannot be told apart, so values are preserved here: an
+ * operator opts a row into inheritance by clearing it in the backoffice.
  */
 export class AppProviderKeyInheritedEndpoint1800000000024
   implements MigrationInterface
@@ -18,11 +19,6 @@ export class AppProviderKeyInheritedEndpoint1800000000024
       ALTER TABLE "bg_public"."app_provider_keys"
         ALTER COLUMN "baseUrl" DROP NOT NULL,
         ALTER COLUMN "baseUrl" DROP DEFAULT
-    `);
-    await qr.query(`
-      UPDATE "bg_public"."app_provider_keys"
-        SET "baseUrl" = NULL
-        WHERE "baseUrl" = 'https://api.openai.com/v1'
     `);
   }
 

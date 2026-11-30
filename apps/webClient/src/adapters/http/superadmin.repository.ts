@@ -110,8 +110,8 @@ export interface ProviderKeyRow {
   id: number;
   label: string;
   provider: string;
-  /** OpenAI-compatible endpoint this credential is sent to. */
-  baseUrl: string;
+  /** OpenAI-compatible endpoint; null means "inherit the deployment's". */
+  baseUrl: string | null;
   /** Model identifier as that provider names it. */
   model: string;
   /** Decrypted value; only the superadmin endpoints return it. */

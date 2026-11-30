@@ -3,8 +3,10 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 /**
  * Finny no longer assumes OpenAI: each credential carries the base URL of the
  * provider it belongs to and the model identifier that provider expects.
- * Defaults match the previous hard-coded values, so existing rows behave
- * exactly as before until an operator edits them.
+ *
+ * `baseUrl` is added without a default: a row that never chose one stays
+ * unset and inherits the deployment endpoint (see migration 024), which is
+ * what existing rows used to get from `OPENAI_BASE_URL` or OpenAI itself.
  */
 export class AppProviderKeyEndpoints1800000000022
   implements MigrationInterface
@@ -14,7 +16,7 @@ export class AppProviderKeyEndpoints1800000000022
   public async up(qr: QueryRunner): Promise<void> {
     await qr.query(`
       ALTER TABLE "bg_public"."app_provider_keys"
-        ADD COLUMN IF NOT EXISTS "baseUrl" character varying(300) NOT NULL DEFAULT 'https://api.openai.com/v1',
+        ADD COLUMN IF NOT EXISTS "baseUrl" character varying(300),
         ADD COLUMN IF NOT EXISTS "model" character varying(120) NOT NULL DEFAULT 'gpt-4o-mini'
     `);
   }

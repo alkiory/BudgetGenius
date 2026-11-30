@@ -106,6 +106,23 @@ describe('AppProviderKeyService — configuration revision', () => {
     );
   });
 
+  it('accepts an explicit null to restore inheritance', async () => {
+    const stored = storedRow();
+    const { service, repo } = buildService(stored);
+
+    // The API receives JSON null even though the DTO types the field as a
+    // string; it must not blow up on `.trim()`.
+    await expect(
+      service.update(1, { baseUrl: null as unknown as string }),
+    ).resolves.toBeDefined();
+
+    expect(stored.baseUrl).toBeNull();
+    expect(repo.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ baseUrl: null, configVersion: 4 }),
+    );
+  });
+
   it('unpins the endpoint when the field is cleared', async () => {
     const stored = storedRow();
     const { service, repo } = buildService(stored);
