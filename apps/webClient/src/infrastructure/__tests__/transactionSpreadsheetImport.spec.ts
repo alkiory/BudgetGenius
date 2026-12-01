@@ -103,6 +103,17 @@ describe("bank export import", () => {
     expect(result.map((row) => row.amount)).toEqual([1800, -750]);
   });
 
+  it("reads a qualified type header and keeps its directions", async () => {
+    const rows = [
+      ["Fecha", "Descripción", "Categoría", "Importe", "Tipo de movimiento"],
+      ["01/11/2026", "Alquiler", "Housing", 750, "Gasto"],
+      ["02/11/2026", "Nomina", "Salary", 1800, "Ingreso"],
+    ];
+    const result = await readTransactionSpreadsheet(xlsxFile(rows), "EUR");
+
+    expect(result.map((row) => row.amount)).toEqual([-750, 1800]);
+  });
+
   it("keeps the sign of a categorized sheet with no type column", async () => {
     // A categorized sheet already encodes the direction in the amount: the
     // spending-export rule (positive means expense) only applies to sheets

@@ -68,6 +68,15 @@ export class Transaction {
   @Column({ type: 'integer', nullable: true })
   importReceiptId: number | null;
 
+  /**
+   * Frozen identity of the spreadsheet row this transaction came from.
+   * Edits rewrite `description`, `category` and `amount` in place, so a
+   * replayed upload has to compare against this key to know the row is still
+   * present instead of inserting the original next to the edited version.
+   */
+  @Column({ type: 'varchar', length: 128, nullable: true })
+  importSourceKey: string | null;
+
   @CreateDateColumn({ type: 'timestamp', name: 'createdAt' })
   createdAt: Date;
 

@@ -20,6 +20,7 @@ const makeTransactionRepo = () => ({
   findImportReceipt: jest.fn().mockResolvedValue(null),
   insertImportWithReceipt: jest.fn().mockResolvedValue(0),
   reconcileImport: jest.fn().mockResolvedValue(0),
+  insertCategories: jest.fn().mockResolvedValue(undefined),
   findBestBudgetCategoryId: jest.fn().mockResolvedValue(null),
   findOwnedBudgetCategoryId: jest.fn().mockResolvedValue(null),
   // The update path reads the current row to keep a savings deposit linked;
@@ -257,6 +258,62 @@ describe('TransactionService — D2.2 attribution', () => {
     });
     // Restored rows deserve the same budget attribution as a fresh import.
     expect(transactionRepo.linkBudgetCategories).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes the workbook categories inside the receipt transaction', async () => {
+    await service.importTransactions(
+      1,
+      [
+        {
+          date: '2026-11-10',
+          description: 'Cena',
+          category: 'Restaurantes',
+          amount: -12,
+        },
+      ] as never,
+      'import-key-1234',
+      [{ name: 'Restaurantes', value: 0 }],
+    );
+
+    // Categories travel with the rows so both are validated and written
+    // together, instead of a second request that can fail on its own.
+    expect(transactionRepo.insertImportWithReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categories: [{ name: 'Restaurantes', value: 0 }],
+      }),
+    );
+  });
+
+  it('does not recreate categories when the import is replayed', async () => {
+    const items = [
+      {
+        date: '2026-11-10',
+        description: 'Cena',
+        category: 'Restaurantes',
+        amount: -12,
+      },
+    ] as never;
+
+    transactionRepo.insertImportWithReceipt.mockResolvedValue(1);
+    await service.importTransactions(1, items, 'import-key-1234');
+    const { payloadHash } =
+      transactionRepo.insertImportWithReceipt.mock.calls[0][0];
+
+    transactionRepo.findImportReceipt.mockResolvedValue({
+      id: 7,
+      payloadHash,
+      createdCount: 1,
+    });
+    transactionRepo.insertImportWithReceipt.mockClear();
+    transactionRepo.insertCategories.mockClear();
+
+    await service.importTransactions(1, items, 'import-key-1234', [
+      { name: 'Restaurantes', value: 0 },
+    ]);
+
+    // A category the user deleted since the import must stay deleted.
+    expect(transactionRepo.insertCategories).not.toHaveBeenCalled();
+    expect(transactionRepo.insertImportWithReceipt).not.toHaveBeenCalled();
   });
 
   it('rejects a reused key with a different payload', async () => {

@@ -86,16 +86,15 @@ export default function TransactionsPage() {
         const key = row.category.trim().toLocaleLowerCase();
         if (!categoryMap.has(key)) categoryMap.set(key, { name: row.category, value: 0 });
       }
-      // The transactions go first: their receipt tells a new upload from a
-      // replay, and a replay must not re-create a category the user has since
-      // deleted. Rows carry the category by name, so creating the categories
-      // afterwards leaves nothing dangling.
+      // The workbook's categories travel with the rows: the API validates both
+      // parts before writing either and commits them together, so a rejected
+      // category list cannot leave the ledger holding transactions whose
+      // categories were refused, and a replay never re-creates a category the
+      // user has since deleted.
       const result = await HttpTransactionRepository.importTransactions(rows, {
         idempotencyKey,
+        categories: [...categoryMap.values()],
       });
-      if (!result.replayed) {
-        await HttpExpenseCategoryRepository.importMany([...categoryMap.values()]);
-      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard"] }),

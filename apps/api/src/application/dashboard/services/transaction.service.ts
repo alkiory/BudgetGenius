@@ -81,11 +81,16 @@ export class TransactionService {
    * Exact duplicate lines inside the same payload are dropped and reported
    * as `skippedDuplicates` (two identical coffees on different days are
    * still kept: the date is part of the identity).
+   *
+   * `categories` are the workbook's own categories. They are written with the
+   * rows and the receipt, so both halves are validated together and a replay
+   * never re-creates a category the user deleted after the import.
    */
   async importTransactions(
     userId: number,
     items: ImportTransactionItemDto[],
     idempotencyKey?: string,
+    categories?: Array<{ name: string; value: number }>,
   ) {
     const user = await this.userRepo.findById(userId);
     if (!user) throw new NotFoundException('User not found');
@@ -167,6 +172,7 @@ export class TransactionService {
         await this.transactionRepo.insertImportWithReceipt({
           userId,
           items: deduped,
+          categories: categories ?? [],
           idempotencyKey: key,
           payloadHash,
         });
@@ -206,6 +212,7 @@ export class TransactionService {
     }
 
     await this.transactionRepo.createMany(deduped, userId);
+    await this.transactionRepo.insertCategories(userId, categories ?? []);
     await this.transactionRepo.linkBudgetCategories(userId);
     return { created: deduped.length, skippedDuplicates, replayed: false };
   }

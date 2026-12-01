@@ -32,9 +32,13 @@ export const HttpTransactionRepository: TransactionRepository = {
     // that same file again replays too; a random key stays as the fallback for
     // callers that have no file to hash.
     const idempotencyKey = options?.idempotencyKey ?? crypto.randomUUID();
+    // The workbook's categories go in the same request: the API validates both
+    // halves before writing either, and creates the rows, the receipt and the
+    // categories in one transaction.
+    const categories = options?.categories ?? [];
     const response = await api.post(
       "/transactions/import",
-      { transactions },
+      { transactions, ...(categories.length ? { categories } : {}) },
       {
         timeout: LONG_REQUEST_TIMEOUT_MS,
         headers: { "Idempotency-Key": idempotencyKey },
