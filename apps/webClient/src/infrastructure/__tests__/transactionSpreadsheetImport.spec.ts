@@ -213,6 +213,8 @@ describe("bank export import", () => {
       ["Groceries", -75],
     ]);
 
+    // The card side mirrors both ends of the statement: the charge becomes an
+    // expense and the refund becomes money coming back, not more spending.
     const asCard = await readTransactionSpreadsheet(
       new File([card], "card.csv"),
       "EUR",
@@ -220,7 +222,7 @@ describe("bank export import", () => {
     );
     expect(asCard.map((row) => [row.description, row.amount])).toEqual([
       ["Groceries", -75],
-      ["Merchandise refund", -20],
+      ["Merchandise refund", 20],
     ]);
   });
 

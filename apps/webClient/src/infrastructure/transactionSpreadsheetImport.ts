@@ -276,16 +276,23 @@ function rowsToTransactions(
   const result: NewTransactionInput[] = [];
   for (const row of parsedRows) {
     let amount = row.amount;
-    if (amount > 0) {
-      // A type cell that names a direction decides the sign row by row. Without
-      // one, an uncategorised sheet follows the convention the user picked, and
-      // a sheet with a category column is the older mixed-sign format, which
+    const labelledExpense = EXPENSE_KINDS.has(row.kind);
+    const labelledIncome = INCOME_KINDS.has(row.kind);
+    if (uncategorized && !labelledExpense && !labelledIncome) {
+      // The file names no direction, so the convention decides both sides of
+      // it: a card statement puts charges on the positive side and refunds on
+      // the negative one, a bank statement does the opposite. Picking the card
+      // side therefore mirrors every unlabelled amount, refunds included;
+      // leaving a negative alone would book the refund as more spending. When
+      // nobody chose — an unsigned spending export — only the positive side is
+      // spending and a negative row keeps the sign it was written with.
+      if (positiveSign === "expense") amount = -amount;
+      else if (positiveSign === undefined && amount > 0) amount = -amount;
+    } else if (amount > 0 && labelledExpense) {
+      // A type cell that names a direction decides its row on its own, and a
+      // sheet with a category column is the older mixed-sign format, which
       // already encodes the direction in the amount.
-      if (EXPENSE_KINDS.has(row.kind)) {
-        amount = -amount;
-      } else if (!INCOME_KINDS.has(row.kind) && uncategorized) {
-        if ((positiveSign ?? "expense") === "expense") amount = -amount;
-      }
+      amount = -amount;
     }
     result.push({
       date: row.date,
