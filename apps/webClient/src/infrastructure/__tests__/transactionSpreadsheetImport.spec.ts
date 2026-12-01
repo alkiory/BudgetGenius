@@ -117,6 +117,44 @@ describe("bank export import", () => {
     expect(result.map((row) => row.amount)).toEqual([-75, -12.5]);
   });
 
+  it("reads an annotated type header and keeps its directions", async () => {
+    const rows = [
+      ["Fecha", "Descripción", "Categoría", "Importe", "Tipo (Ingreso o gasto)"],
+      ["02/11/2026", "Supermercado", "Groceries", 75, "Gasto"],
+      ["03/11/2026", "Nomina", "Salary", 1800, "Ingreso"],
+    ];
+    const result = await readTransactionSpreadsheet(xlsxFile(rows), "EUR");
+
+    expect(result.map((row) => [row.category, row.amount])).toEqual([
+      ["Groceries", -75],
+      ["Salary", 1800],
+    ]);
+  });
+
+  it("reads debit and credit as directions on a statement", async () => {
+    const csv = [
+      "Date;Merchant;Amount;Transaction Type",
+      "2026-11-02;Groceries;75;Debit",
+      "2026-11-03;Salary;1800;Credit",
+    ].join("\n");
+    const result = await readTransactionSpreadsheet(new File([csv], "statement.csv"), "EUR");
+
+    expect(result.map((row) => [row.description, row.amount])).toEqual([
+      ["Groceries", -75],
+      ["Salary", 1800],
+    ]);
+  });
+
+  it("keeps the spending fallback when a statement's type cell names no direction", async () => {
+    const csv = [
+      "Date;Merchant;Amount;Transaction Type",
+      "2026-11-02;Groceries;75;Pending",
+    ].join("\n");
+    const result = await readTransactionSpreadsheet(new File([csv], "statement.csv"), "EUR");
+
+    expect(result.map((row) => row.amount)).toEqual([-75]);
+  });
+
   it("reads a qualified type header and keeps its directions", async () => {
     const rows = [
       ["Fecha", "Descripción", "Categoría", "Importe", "Tipo de movimiento"],

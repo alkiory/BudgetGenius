@@ -55,8 +55,40 @@ const matchesHeader = (name: string, aliases: Set<string>) =>
 // cambio", an exchange rate — must not be read as a direction column, because
 // finding one stops the spending-export fallback that turns positive amounts
 // into expenses.
+// Exports also annotate the label: "Tipo (Ingreso o gasto)". The trailing
+// parenthetical is a hint for the reader, so it is dropped before matching;
+// what is left still has to be a known label, which keeps "Tipo de cambio"
+// out.
+const withoutAnnotation = (part: string) => part.replace(/\s*\([^)]*\)\s*$/, "").trim();
+
 const matchesTypeHeader = (name: string, aliases: Set<string>) =>
-  [name, ...splitHeader(name)].some((part) => aliases.has(part));
+  [name, ...splitHeader(name)].some(
+    (part) => aliases.has(part) || aliases.has(withoutAnnotation(part)),
+  );
+
+// Direction words a type cell can carry. Debit and credit are the same
+// directions under another name, and the accented Spanish forms are folded
+// before the lookup.
+const EXPENSE_KINDS = new Set([
+  "gasto",
+  "gastos",
+  "expense",
+  "expenses",
+  "egreso",
+  "debit",
+  "debito",
+]);
+const INCOME_KINDS = new Set([
+  "ingreso",
+  "ingresos",
+  "income",
+  "credit",
+  "credito",
+  "abono",
+]);
+
+const foldAccents = (value: string) =>
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 // A transaction always needs a category, but not every export has one. Rows
 // from spreadsheets without a category column land in the generic bucket the
@@ -173,15 +205,19 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
     let amount = amountValue(row[columns.amount]);
     if (!date || !description || amount === null || amount === 0) continue;
     if (amount > 0) {
-      // Three shapes reach this point. A type column decides the direction row
-      // by row. An untyped sheet with no category column is a spending export
-      // (bank statement, card summary), so every positive amount is an
-      // expense. An untyped sheet that does have a category column is the
-      // older mixed-sign format: it already encodes the direction in the
-      // amount, so positive stays income and negative stays spending.
-      const kind = columns.type !== undefined ? normalize(row[columns.type]) : "";
-      const spendingExport = columns.type === undefined && columns.category === undefined;
-      if (spendingExport || ["gasto", "expense", "egreso"].includes(kind)) {
+      // A type cell that names a direction decides the sign row by row. When it
+      // does not (an unrecognized label, an empty cell, or no type column at
+      // all), a sheet with no category column is still a spending export (bank
+      // statement, card summary): its positive amounts are expenses. A sheet
+      // that does have a category column is the older mixed-sign format, which
+      // already encodes the direction in the amount, so positive stays income.
+      const kind =
+        columns.type !== undefined
+          ? foldAccents(normalize(row[columns.type])).replace(/\s+/g, " ")
+          : "";
+      const spendingExport = columns.category === undefined;
+      const namesIncome = INCOME_KINDS.has(kind);
+      if (EXPENSE_KINDS.has(kind) || (!namesIncome && spendingExport)) {
         amount = -amount;
       }
     }
