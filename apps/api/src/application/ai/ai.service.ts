@@ -12,6 +12,7 @@ import {
 import { openSecret } from '@infrastructure/crypto/secret-box';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { createHash } from 'crypto';
 import OpenAI from 'openai';
 import { Repository } from 'typeorm';
 
@@ -39,6 +40,10 @@ export interface FinnyAdminStatusView extends FinnyStatusView {
 
 /** How long a recorded provider failure keeps a key out of the healthy set. */
 const FAILURE_WINDOW_MS = 15 * 60_000;
+
+/** A repeated question with unchanged data reuses the answer already paid for.
+ * The context hash is part of the cache key, so edited figures miss. */
+const ANSWER_CACHE_TTL_SECONDS = 30 * 60;
 
 export class FinnyConfigError extends Error {
   constructor(
@@ -71,6 +76,7 @@ interface ProviderCandidate {
 export class AiService {
   private readonly clients = new Map<string, OpenAI>();
   private readonly HISTORY_PREFIX = 'ai_history:';
+  private readonly ANSWER_PREFIX = 'ai_answer:';
   private readonly MAX_HISTORY_MESSAGES = 10; // Guardamos 5 vueltas (User + AI)
 
   constructor(
@@ -93,6 +99,17 @@ export class AiService {
         'Finny is not configured. Add a provider key in the backoffice.',
       );
     }
+
+    // A repeated question against the same figures returns the stored answer
+    // instead of paying the provider twice. The thread is left untouched: the
+    // exchange is already in the history from the call that produced it.
+    const answerCacheKey = this.answerCacheKey(
+      userId,
+      userQuery,
+      contextData,
+    );
+    const cachedAnswer = await this.readCachedAnswer(answerCacheKey);
+    if (cachedAnswer) return cachedAnswer;
 
     const user = await this.userService.getById(userId);
 
@@ -123,6 +140,7 @@ export class AiService {
           candidate.model,
         );
         await this.saveToHistory(userId, userQuery, aiResponse);
+        void this.cacheAnswer(answerCacheKey, aiResponse);
         void this.providerKeys
           .update(
             { id: candidate.id, configVersion: candidate.configVersion },
@@ -282,7 +300,13 @@ export class AiService {
        - If they ask in English, respond in English.
     2. **Persona:** Professional yet friendly. Use "tú" in Spanish.
     3. **Scope:** Only personal finances within the app.
-    4. **Formatting:** Use Markdown (bold, lists, headers) for readability.
+    4. **Formatting:** Answer in short, clean Markdown for a narrow chat panel:
+       - Start with one or two sentences that answer directly: no preamble, no restating the question.
+       - Then at most 3 sections, each with a short "### " heading and one to three short sentences or "- " bullets.
+       - Use **bold** only for the key label or number of a line, like "- **Balance:** -305,00 €".
+       - Never use tables, code blocks, nested lists, stacked "---" separators, or more than one emoji in the whole answer.
+       - Keep the same units the context uses and do not invent figures that are not there.
+       - Finish with at most one short question or a single next step. Stay under ~150 words unless the user asks for detail.
     5. **Privacy:** Do not mention specific sensitive ID numbers, just trends and summaries.
 
     **Context of ${user.name}:**
@@ -290,6 +314,8 @@ export class AiService {
     - Specific Data analyzed: ${JSON.stringify(financialData)}
 
     **Forbidden:** No specific stock advice. No predictions. Always add a small disclaimer if suggesting the investment module.
+
+    If the conversation history already contains an answer to the same question, do not repeat it: say what changed, or answer the new angle only.
     `;
   }
 
@@ -327,6 +353,38 @@ export class AiService {
     );
   }
 
+  // --- Caché de respuestas (Redis) ---
+  private answerCacheKey(
+    userId: number,
+    userQuery: string,
+    contextData: unknown,
+  ): string {
+    const fingerprint = createHash('sha256')
+      .update(
+        `${normalizeQuestion(userQuery)}\n${stableStringify(contextData)}`,
+      )
+      .digest('hex');
+    return `${this.ANSWER_PREFIX}${userId}:${fingerprint}`;
+  }
+
+  /** A Redis outage may cost a provider call; it must never cost the answer. */
+  private async readCachedAnswer(key: string): Promise<string | null> {
+    try {
+      const cached = await this.redis.get(key);
+      return cached && cached.trim().length > 0 ? cached : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async cacheAnswer(key: string, answer: string): Promise<void> {
+    try {
+      await this.redis.set(key, answer, ANSWER_CACHE_TTL_SECONDS);
+    } catch {
+      // Best effort: the answer was already produced and returned.
+    }
+  }
+
   // --- Proveedor (cualquier API compatible con OpenAI) ---
   private async callOpenAI(
     messages: any[],
@@ -351,6 +409,27 @@ export class AiService {
     });
     return response.choices[0].message?.content || '';
   }
+}
+
+/** Same question, different spacing or casing: the stored answer still fits. */
+function normalizeQuestion(question: string): string {
+  return question.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** Key-order-independent JSON, so the same figures hash to the same cache key
+ * even when the rail builds the context object in a different order. */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null';
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(',')}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, entry]) => entry !== undefined)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`);
+  return `{${entries.join(',')}}`;
 }
 
 /**

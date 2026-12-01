@@ -24,6 +24,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { FinnyAvatar, FinnyMood } from "./finny-avatar";
+import { FinnyMarkdown } from "./finny-markdown";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -522,10 +523,10 @@ export function FinnyRail() {
               <ActiveInsightIcon className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-semibold leading-snug text-slate-800 dark:text-slate-100">
+              <p className="text-[13px] font-semibold leading-snug text-slate-800 dark:text-slate-100">
                 {activeInsight.title}
               </p>
-              <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 {activeInsight.description}
               </p>
             </div>
@@ -738,7 +739,7 @@ export function FinnyRail() {
         ref={scrollRef}
         className="flex-1 space-y-3 overflow-y-auto px-4 py-4"
       >
-        <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+        <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
           {t("finny.insightsTitle")}
         </p>
 
@@ -780,7 +781,7 @@ export function FinnyRail() {
 
         {messages.length > 0 && (
           <div className="space-y-2.5 pt-2">
-            <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+            <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
               {t("finny.conversation")}
             </p>
             {messages.map((message, index) => (
@@ -788,15 +789,19 @@ export function FinnyRail() {
                 key={`${message.role}-${index}`}
                 className={
                   message.role === "user"
-                    ? "ml-6 rounded-xl rounded-br-sm border border-teal-500/25 bg-teal-500/10 px-3 py-2 text-xs leading-relaxed text-slate-700 dark:text-teal-50"
-                    : "mr-2 rounded-xl rounded-bl-sm border border-slate-200 bg-white/80 px-3 py-2 text-xs leading-relaxed text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-slate-900/70 dark:text-slate-300"
+                    ? "ml-6 rounded-xl rounded-br-sm border border-teal-500/25 bg-teal-500/10 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800 dark:text-teal-50"
+                    : "mr-1 rounded-xl rounded-bl-sm border border-slate-200 bg-white/80 px-3.5 py-2.5 text-sm leading-relaxed text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-slate-900/70 dark:text-slate-300"
                 }
               >
-                {message.content}
+                {message.role === "assistant" ? (
+                  <FinnyMarkdown content={message.content} />
+                ) : (
+                  message.content
+                )}
               </div>
             ))}
             {mutation.isPending && (
-              <div className="mr-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-xs text-slate-500 dark:border-white/10 dark:bg-slate-900/70 dark:text-slate-400">
+              <div className="mr-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-3.5 py-2.5 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900/70 dark:text-slate-400">
                 <BrandDots
                   size="sm"
                   className="text-teal-600 dark:text-teal-300"
@@ -833,7 +838,7 @@ export function FinnyRail() {
                 ? t("finny.sleep.placeholder")
                 : t("finny.ask")
             }
-            className="max-h-28 min-h-[2.5rem] flex-1 resize-none bg-transparent px-1 py-1 text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-500"
+            className="max-h-28 min-h-[2.75rem] flex-1 resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-slate-800 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           <button
             type="submit"
@@ -851,7 +856,7 @@ export function FinnyRail() {
             )}
           </button>
         </div>
-        <p className="mt-2 px-1 text-[10px] leading-relaxed text-slate-400 dark:text-slate-500">
+        <p className="mt-2 px-1 text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
           {t("finny.disclaimer")}
         </p>
       </form>
@@ -945,10 +950,10 @@ function FinnyInsight({
           <Icon className="h-3.5 w-3.5" />
         </span>
         <div className="min-w-0">
-          <p className="text-xs font-semibold leading-snug text-slate-800 dark:text-slate-100">
+          <p className="text-[13px] font-semibold leading-snug text-slate-800 dark:text-slate-100">
             {title}
           </p>
-          <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
             {description}
           </p>
         </div>

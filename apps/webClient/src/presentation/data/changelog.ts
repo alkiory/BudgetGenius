@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.17",
+    date: "2026-12-01",
+    highlight: true,
+    title: {
+      en: "Finny’s answers are easier to read",
+      es: "Las respuestas de Finny se leen mejor",
+    },
+    description: {
+      en: "When you ask Finny something, the answer now arrives with real headings, the key figures in bold and short lists you can scan, instead of the asterisks and dashes of the raw text. The conversation also uses a larger typeface, so the panel reads comfortably on a phone as well as on a wide screen.",
+      es: "Cuando le preguntas algo a Finny, la respuesta llega con títulos de verdad, las cifras clave en negrita y listas cortas que se leen de un vistazo, en lugar de los asteriscos y guiones del texto sin formato. La conversación además usa una letra más grande, así que el panel se lee cómodo tanto en el móvil como en una pantalla grande.",
+    },
+  },
+  {
     version: "1.14",
     date: "2026-11-28",
-    highlight: true,
     title: {
       en: "Your edits wait for the connection",
       es: "Tus cambios esperan a la conexión",
