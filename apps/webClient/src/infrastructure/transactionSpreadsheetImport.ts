@@ -10,7 +10,17 @@ const HEADER_NAMES: Record<string, string[]> = {
   description: ["descripción", "descripcion", "description", "concepto", "detalle", "merchant", "establecimiento"],
   category: ["categoría", "categoria", "category", "categoría del movimiento"],
   amount: ["importe", "monto", "cantidad", "amount", "value", "valor"],
-  type: ["tipo", "type", "ingreso/gasto", "income/expense"],
+  type: [
+    "tipo",
+    "type",
+    "ingreso/gasto",
+    "income/expense",
+    "ingreso",
+    "gasto",
+    "egreso",
+    "income",
+    "expense",
+  ],
 };
 
 // Bank exports often merge two labels into one header, e.g.
@@ -22,12 +32,21 @@ const splitHeader = (name: string) =>
     .map((part) => part.trim())
     .filter(Boolean);
 
+// The whole header is checked too: a composite one can be a single alias by
+// itself ("ingreso/gasto"), so splitting it into halves would leave neither
+// side matching anything.
 const matchesHeader = (name: string, aliases: Set<string>) =>
-  splitHeader(name).some((part) =>
+  [name, ...splitHeader(name)].some((part) =>
     [...aliases].some(
       (alias) => part === alias || part.startsWith(`${alias} `) || part.startsWith(`${alias} (`),
     ),
   );
+
+// A type column carries a bare label ("Tipo", "Gasto", "Ingreso/Gasto"), so it
+// only matches a whole header or one side of a composite one. Prefix matching
+// would let a header like "Income tax" be read as the type column.
+const matchesTypeHeader = (name: string, aliases: Set<string>) =>
+  [name, ...splitHeader(name)].some((part) => aliases.has(part));
 
 // A transaction always needs a category, but not every export has one. Rows
 // from spreadsheets without a category column land in the generic bucket the
@@ -112,7 +131,8 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
     rows[i].forEach((cell, index) => {
       const name = normalize(cell);
       for (const [key, names] of Object.entries(aliases)) {
-        if (matchesHeader(name, names)) {
+        const matches = key === "type" ? matchesTypeHeader(name, names) : matchesHeader(name, names);
+        if (matches) {
           candidate[key] = index;
         }
       }
@@ -143,11 +163,15 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
     let amount = amountValue(row[columns.amount]);
     if (!date || !description || amount === null || amount === 0) continue;
     if (amount > 0) {
-      // A sheet without a type column is a spending export (bank statement,
-      // card summary): its positive amounts are expenses. Sheets that do carry
-      // a type column keep deciding the sign row by row.
+      // Three shapes reach this point. A type column decides the direction row
+      // by row. An untyped sheet with no category column is a spending export
+      // (bank statement, card summary), so every positive amount is an
+      // expense. An untyped sheet that does have a category column is the
+      // older mixed-sign format: it already encodes the direction in the
+      // amount, so positive stays income and negative stays spending.
       const kind = columns.type !== undefined ? normalize(row[columns.type]) : "";
-      if (columns.type === undefined || ["gasto", "expense", "egreso"].includes(kind)) {
+      const spendingExport = columns.type === undefined && columns.category === undefined;
+      if (spendingExport || ["gasto", "expense", "egreso"].includes(kind)) {
         amount = -amount;
       }
     }

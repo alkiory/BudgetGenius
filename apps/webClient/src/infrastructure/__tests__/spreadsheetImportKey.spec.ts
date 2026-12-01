@@ -17,40 +17,40 @@ const BANK_ROWS: unknown[][] = [
 describe("spreadsheet import idempotency key", () => {
   it("gives the same key every time the same file is uploaded", async () => {
     const bytes = xlsxBytes(BANK_ROWS);
-    const first = await spreadsheetImportKey(new File([bytes], "extracto.xlsx"), "EUR");
-    const second = await spreadsheetImportKey(new File([bytes], "extracto.xlsx"), "EUR");
+    const first = await spreadsheetImportKey(new File([bytes], "extracto.xlsx"));
+    const second = await spreadsheetImportKey(new File([bytes], "extracto.xlsx"));
 
     expect(second).toBe(first);
   });
 
   it("keeps the key equal for an ArrayBuffer and a Blob of the same bytes", async () => {
     const bytes = xlsxBytes(BANK_ROWS);
-    const fromBuffer = await spreadsheetImportKey(bytes, "EUR");
-    const fromBlob = await spreadsheetImportKey(new Blob([bytes]), "EUR");
+    const fromBuffer = await spreadsheetImportKey(bytes);
+    const fromBlob = await spreadsheetImportKey(new Blob([bytes]));
 
     expect(fromBlob).toBe(fromBuffer);
   });
 
   it("separates a different file from the original", async () => {
-    const original = await spreadsheetImportKey(xlsxBytes(BANK_ROWS), "EUR");
+    const original = await spreadsheetImportKey(xlsxBytes(BANK_ROWS));
     const other = await spreadsheetImportKey(
       xlsxBytes([...BANK_ROWS, ["22/11/2026", "FRUTERIA ANA", "Resto", 6.25]]),
-      "EUR",
     );
 
     expect(other).not.toBe(original);
   });
 
-  it("treats the same file imported in another currency as a new import", async () => {
-    const bytes = xlsxBytes(BANK_ROWS);
+  it("derives the key from the bytes alone, so the account currency cannot split it", async () => {
+    // The API's import payload carries no currency: the same file is the same
+    // import whatever currency the account is displayed in.
+    const key = await spreadsheetImportKey(xlsxBytes(BANK_ROWS));
 
-    expect(await spreadsheetImportKey(bytes, "USD")).not.toBe(
-      await spreadsheetImportKey(bytes, "EUR"),
-    );
+    expect(key).not.toMatch(/-EUR|-USD|-COP/);
+    expect(key).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it("stays within the key format the API accepts", async () => {
-    const key = await spreadsheetImportKey(xlsxBytes(BANK_ROWS), "EUR");
+    const key = await spreadsheetImportKey(xlsxBytes(BANK_ROWS));
 
     // `POST /transactions/import` rejects anything outside this shape.
     expect(key).toMatch(/^[A-Za-z0-9_-]{8,128}$/);

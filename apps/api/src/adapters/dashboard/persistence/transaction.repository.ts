@@ -10,6 +10,15 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, MoreThan, Repository } from 'typeorm';
 
+/** One row of an imported spreadsheet, as the import service normalizes it. */
+type ImportedRow = {
+  date: Date;
+  description: string;
+  category: string;
+  amount: number;
+  recurrence: string | null;
+};
+
 @Injectable()
 export class TransactionRepository {
   constructor(
@@ -170,15 +179,23 @@ export class TransactionRepository {
   async findImportReceipt(
     userId: number,
     idempotencyKey: string,
-  ): Promise<{ payloadHash: string; createdCount: number } | null> {
-    const rows: Array<{ payloadHash: string; createdCount: number }> =
-      await this.repo.query(
-        `SELECT "payloadHash", "createdCount"
-           FROM "bg_public"."transaction_import_receipts"
-          WHERE "userId" = $1 AND "idempotencyKey" = $2`,
-        [userId, idempotencyKey],
-      );
-    return rows[0] ?? null;
+  ): Promise<{
+    id: number;
+    payloadHash: string;
+    createdCount: number;
+  } | null> {
+    const rows: Array<{
+      id: number;
+      payloadHash: string;
+      createdCount: number;
+    }> = await this.repo.query(
+      `SELECT "id", "payloadHash", "createdCount"
+         FROM "bg_public"."transaction_import_receipts"
+        WHERE "userId" = $1 AND "idempotencyKey" = $2`,
+      [userId, idempotencyKey],
+    );
+    const row = rows[0];
+    return row ? { ...row, id: Number(row.id) } : null;
   }
 
   /**
@@ -193,35 +210,120 @@ export class TransactionRepository {
     payloadHash,
   }: {
     userId: number;
-    items: Array<{
-      date: Date;
-      description: string;
-      category: string;
-      amount: number;
-      recurrence: string | null;
-    }>;
+    items: ImportedRow[];
     idempotencyKey: string;
     payloadHash: string;
   }): Promise<number> {
     return this.repo.manager.transaction(async (manager) => {
       const now = new Date();
+      const [receipt]: Array<{ id: number }> = await manager.query(
+        `INSERT INTO "bg_public"."transaction_import_receipts"
+           ("userId", "idempotencyKey", "payloadHash", "createdCount")
+         VALUES ($1, $2, $3, $4)
+         RETURNING "id"`,
+        [userId, idempotencyKey, payloadHash, items.length],
+      );
       if (items.length > 0) {
         await manager.getRepository(Transaction).insert(
           items.map((item) => ({
             ...item,
+            importReceiptId: Number(receipt.id),
             user: { id: userId },
             createdAt: now,
             updatedAt: now,
           })),
         );
       }
-      await manager.query(
-        `INSERT INTO "bg_public"."transaction_import_receipts"
-           ("userId", "idempotencyKey", "payloadHash", "createdCount")
-         VALUES ($1, $2, $3, $4)`,
-        [userId, idempotencyKey, payloadHash, items.length],
-      );
       return items.length;
+    });
+  }
+
+  /**
+   * Inserts the rows of a replayed import that no longer exist.
+   *
+   * Only the receipt's own rows are compared — the rest of the ledger is
+   * irrelevant — so a full deletion puts the whole import back and a partial
+   * one puts back just the deleted lines, without duplicating the survivors.
+   * The receipt row is locked while reconciling, so two simultaneous
+   * re-uploads of the same file cannot insert the same missing row twice.
+   */
+  async reconcileImport({
+    userId,
+    receiptId,
+    items,
+  }: {
+    userId: number;
+    receiptId: number;
+    items: ImportedRow[];
+  }): Promise<number> {
+    return this.repo.manager.transaction(async (manager) => {
+      const receipt: Array<{ id: number }> = await manager.query(
+        `SELECT "id" FROM "bg_public"."transaction_import_receipts"
+          WHERE "id" = $1 AND "userId" = $2
+          FOR UPDATE`,
+        [receiptId, userId],
+      );
+      if (!receipt.length) return 0;
+
+      // `to_char` keeps the calendar day out of a timezone conversion: the
+      // column is a `date`, and the payload's day is the one the user picked.
+      const existing: Array<{
+        day: string;
+        description: string;
+        category: string;
+        amount: number | string;
+        recurrence: string | null;
+      }> = await manager.query(
+        `SELECT to_char("date", 'YYYY-MM-DD') AS "day",
+                "description", "category", "amount", "recurrence"
+           FROM "bg_public"."transactions"
+          WHERE "userId" = $1 AND "importReceiptId" = $2`,
+        [userId, receiptId],
+      );
+
+      const identity = (row: {
+        day?: string;
+        date?: Date;
+        description: string;
+        category: string;
+        amount: number | string;
+        recurrence: string | null;
+      }) =>
+        JSON.stringify([
+          row.day ?? row.date?.toISOString().slice(0, 10),
+          row.description,
+          row.category,
+          Number(Number(row.amount).toFixed(2)),
+          row.recurrence ?? null,
+        ]);
+
+      const present = new Map<string, number>();
+      for (const row of existing) {
+        const key = identity(row);
+        present.set(key, (present.get(key) ?? 0) + 1);
+      }
+      const missing = items.filter((item) => {
+        const key = identity({ ...item, day: item.date.toISOString().slice(0, 10) });
+        const count = present.get(key) ?? 0;
+        if (count > 0) {
+          present.set(key, count - 1);
+          return false;
+        }
+        return true;
+      });
+      if (!missing.length) return 0;
+
+      const now = new Date();
+      await manager.getRepository(Transaction).insert(
+        missing.map((item) => ({
+          ...item,
+          importReceiptId: receiptId,
+          user: { id: userId },
+          createdAt: now,
+          updatedAt: now,
+        })),
+      );
+      return missing.length;
     });
   }
 

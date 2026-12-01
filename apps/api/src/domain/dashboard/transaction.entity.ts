@@ -58,6 +58,16 @@ export class Transaction {
   @Column({ type: 'boolean', default: false })
   isSavingsDeposit: boolean;
 
+  /**
+   * Receipt of the import that created this row (`NULL` for rows typed in by
+   * hand). Kept on the row so a replayed upload can tell which of its rows are
+   * missing — deleted by the user since — instead of reporting an import whose
+   * data is gone. `ON DELETE SET NULL` keeps ledger rows when an account's
+   * receipts are removed.
+   */
+  @Column({ type: 'integer', nullable: true })
+  importReceiptId: number | null;
+
   @CreateDateColumn({ type: 'timestamp', name: 'createdAt' })
   createdAt: Date;
 

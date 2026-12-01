@@ -66,7 +66,7 @@ export default function TransactionsPage() {
       // Derived from the file itself, so uploading the same spreadsheet a
       // second time answers from the stored receipt instead of inserting the
       // rows again.
-      const idempotencyKey = await spreadsheetImportKey(file, currency);
+      const idempotencyKey = await spreadsheetImportKey(file);
       const rows = await readTransactionSpreadsheet(
         file,
         currency as "EUR" | "USD" | "COP",
@@ -86,10 +86,16 @@ export default function TransactionsPage() {
         const key = row.category.trim().toLocaleLowerCase();
         if (!categoryMap.has(key)) categoryMap.set(key, { name: row.category, value: 0 });
       }
-      await HttpExpenseCategoryRepository.importMany([...categoryMap.values()]);
+      // The transactions go first: their receipt tells a new upload from a
+      // replay, and a replay must not re-create a category the user has since
+      // deleted. Rows carry the category by name, so creating the categories
+      // afterwards leaves nothing dangling.
       const result = await HttpTransactionRepository.importTransactions(rows, {
         idempotencyKey,
       });
+      if (!result.replayed) {
+        await HttpExpenseCategoryRepository.importMany([...categoryMap.values()]);
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard"] }),

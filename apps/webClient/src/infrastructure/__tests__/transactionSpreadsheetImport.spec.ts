@@ -77,4 +77,46 @@ describe("bank export import", () => {
       ["Housing", -750],
     ]);
   });
+
+  it("reads a type column whose header joins both labels", async () => {
+    const rows = [
+      ["Fecha", "Descripción", "Categoría", "Importe", "Ingreso/Gasto"],
+      ["01/11/2026", "Nomina", "Salary", 1800, "Ingreso"],
+      ["02/11/2026", "Alquiler", "Housing", 750, "Gasto"],
+    ];
+    const result = await readTransactionSpreadsheet(xlsxFile(rows), "EUR");
+
+    expect(result.map((row) => [row.category, row.amount])).toEqual([
+      ["Salary", 1800],
+      ["Housing", -750],
+    ]);
+  });
+
+  it("reads the English slashed type header as well", async () => {
+    const rows = [
+      ["Date", "Description", "Category", "Amount", "Income/Expense"],
+      ["2026-11-01", "Salary", "Salary", 1800, "Income"],
+      ["2026-11-02", "Rent", "Housing", 750, "Expense"],
+    ];
+    const result = await readTransactionSpreadsheet(xlsxFile(rows), "EUR");
+
+    expect(result.map((row) => row.amount)).toEqual([1800, -750]);
+  });
+
+  it("keeps the sign of a categorized sheet with no type column", async () => {
+    // A categorized sheet already encodes the direction in the amount: the
+    // spending-export rule (positive means expense) only applies to sheets
+    // without a category column.
+    const rows = [
+      ["Fecha", "Descripción", "Categoría", "Importe"],
+      ["01/11/2026", "Nomina", "Salary", 1800],
+      ["02/11/2026", "Alquiler", "Housing", -750],
+    ];
+    const result = await readTransactionSpreadsheet(xlsxFile(rows), "EUR");
+
+    expect(result.map((row) => [row.category, row.amount])).toEqual([
+      ["Salary", 1800],
+      ["Housing", -750],
+    ]);
+  });
 });

@@ -19,6 +19,7 @@ const makeTransactionRepo = () => ({
   linkBudgetCategories: jest.fn().mockResolvedValue(0),
   findImportReceipt: jest.fn().mockResolvedValue(null),
   insertImportWithReceipt: jest.fn().mockResolvedValue(0),
+  reconcileImport: jest.fn().mockResolvedValue(0),
   findBestBudgetCategoryId: jest.fn().mockResolvedValue(null),
   findOwnedBudgetCategoryId: jest.fn().mockResolvedValue(null),
   // The update path reads the current row to keep a savings deposit linked;
@@ -194,6 +195,7 @@ describe('TransactionService — D2.2 attribution', () => {
       transactionRepo.insertImportWithReceipt.mock.calls[0][0];
 
     transactionRepo.findImportReceipt.mockResolvedValue({
+      id: 7,
       payloadHash,
       createdCount: 1,
     });
@@ -209,7 +211,52 @@ describe('TransactionService — D2.2 attribution', () => {
       skippedDuplicates: 0,
       replayed: true,
     });
+    expect(transactionRepo.reconcileImport).toHaveBeenCalledWith({
+      userId: 1,
+      receiptId: 7,
+      items: [expect.objectContaining({ description: 'Cena' })],
+    });
     expect(transactionRepo.insertImportWithReceipt).toHaveBeenCalledTimes(1);
+    // Nothing was missing, so the retry inserts nothing and does not relink.
+    expect(transactionRepo.linkBudgetCategories).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the deleted rows of a replayed import back', async () => {
+    const items = [
+      {
+        date: '2026-11-10',
+        description: 'Cena',
+        category: 'Restaurantes',
+        amount: -12,
+      },
+    ] as never;
+
+    transactionRepo.insertImportWithReceipt.mockResolvedValue(1);
+    await service.importTransactions(1, items, 'import-key-1234');
+    const { payloadHash } =
+      transactionRepo.insertImportWithReceipt.mock.calls[0][0];
+
+    transactionRepo.findImportReceipt.mockResolvedValue({
+      id: 7,
+      payloadHash,
+      createdCount: 1,
+    });
+    transactionRepo.reconcileImport.mockResolvedValue(1);
+
+    const replay = await service.importTransactions(
+      1,
+      items,
+      'import-key-1234',
+    );
+
+    expect(replay).toEqual({
+      created: 1,
+      createdCount: 1,
+      skippedDuplicates: 0,
+      replayed: true,
+    });
+    // Restored rows deserve the same budget attribution as a fresh import.
+    expect(transactionRepo.linkBudgetCategories).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a reused key with a different payload', async () => {

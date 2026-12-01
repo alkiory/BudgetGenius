@@ -142,8 +142,21 @@ export class TransactionService {
             'Idempotency-Key reused with a different payload',
           );
         }
+        // A retry is answered from the receipt, but the rows it created can
+        // have been deleted since. Reconcile only what is missing from that
+        // receipt's own set: an ordinary retry still inserts nothing, while a
+        // full or partial deletion comes back without duplicating the rows
+        // that survived.
+        const restored = await this.transactionRepo.reconcileImport({
+          userId,
+          receiptId: existing.id,
+          items: deduped,
+        });
+        if (restored > 0) {
+          await this.transactionRepo.linkBudgetCategories(userId);
+        }
         return {
-          created: 0,
+          created: restored,
           createdCount: existing.createdCount,
           skippedDuplicates,
           replayed: true,
