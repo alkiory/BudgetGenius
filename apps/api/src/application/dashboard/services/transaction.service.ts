@@ -31,6 +31,23 @@ const calendarDay = (value: Date | string): string =>
     ? value.slice(0, 10)
     : value.toISOString().slice(0, 10);
 
+/**
+ * Deterministic form of the categories an import writes, so the receipt can
+ * fingerprint them: the same batch sent in another order is the same write,
+ * and a changed value is a different one.
+ */
+const canonicalCategories = (
+  categories: Array<{ name: string; value: number }>,
+): string =>
+  JSON.stringify(
+    [...categories]
+      .map((category) => ({
+        name: category.name.trim(),
+        value: Number(category.value),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.value - b.value),
+  );
+
 /** Case-insensitive category key used to detect an unchanged category. */
 const categoryKey = (name: string | undefined): string =>
   (name ?? '').trim().toLowerCase();
@@ -123,26 +140,33 @@ export class TransactionService {
         );
       }
 
-      const payloadHash = createHash('sha256')
-        .update(
-          JSON.stringify(
-            deduped.map((item) => ({
-              date: calendarDay(item.date),
-              description: item.description,
-              category: item.category,
-              amount: item.amount,
-              recurrence: item.recurrence,
-            })),
-          ),
-        )
+      const rowsPayload = JSON.stringify(
+        deduped.map((item) => ({
+          date: calendarDay(item.date),
+          description: item.description,
+          category: item.category,
+          amount: item.amount,
+          recurrence: item.recurrence,
+        })),
+      );
+      // Version 2 covers the categories written with the rows. Version 1 (the
+      // column default, kept by every receipt written before that) hashed the
+      // rows alone, so a retry of an older import still matches while a reused
+      // key with a changed category batch is a conflict instead of a silent
+      // "already imported".
+      const payloadHash = createHash('sha256').update(rowsPayload).digest('hex');
+      const payloadFingerprint = createHash('sha256')
+        .update(`${rowsPayload}\n${canonicalCategories(categories ?? [])}`)
         .digest('hex');
+      const expectedHash = (version: number) =>
+        version >= 2 ? payloadFingerprint : payloadHash;
 
       const existing = await this.transactionRepo.findImportReceipt(
         userId,
         key,
       );
       if (existing) {
-        if (existing.payloadHash !== payloadHash) {
+        if (existing.payloadHash !== expectedHash(existing.fingerprintVersion)) {
           throw new ConflictException(
             'Idempotency-Key reused with a different payload',
           );
@@ -174,7 +198,7 @@ export class TransactionService {
           items: deduped,
           categories: categories ?? [],
           idempotencyKey: key,
-          payloadHash,
+          payloadHash: payloadFingerprint,
         });
       } catch (error) {
         // Concurrent retry won the unique constraint: replay its receipt if
@@ -186,7 +210,10 @@ export class TransactionService {
             userId,
             key,
           );
-          if (winner?.payloadHash === payloadHash) {
+          if (
+            winner &&
+            winner.payloadHash === expectedHash(winner.fingerprintVersion)
+          ) {
             return {
               created: 0,
               createdCount: winner.createdCount,

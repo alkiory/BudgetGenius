@@ -212,19 +212,27 @@ export class TransactionRepository {
     id: number;
     payloadHash: string;
     createdCount: number;
+    fingerprintVersion: number;
   } | null> {
     const rows: Array<{
       id: number;
       payloadHash: string;
       createdCount: number;
+      fingerprintVersion: number;
     }> = await this.repo.query(
-      `SELECT "id", "payloadHash", "createdCount"
+      `SELECT "id", "payloadHash", "createdCount", "fingerprintVersion"
          FROM "bg_public"."transaction_import_receipts"
         WHERE "userId" = $1 AND "idempotencyKey" = $2`,
       [userId, idempotencyKey],
     );
     const row = rows[0];
-    return row ? { ...row, id: Number(row.id) } : null;
+    return row
+      ? {
+          ...row,
+          id: Number(row.id),
+          fingerprintVersion: Number(row.fingerprintVersion),
+        }
+      : null;
   }
 
   /**
@@ -247,10 +255,13 @@ export class TransactionRepository {
   }): Promise<number> {
     return this.repo.manager.transaction(async (manager) => {
       const now = new Date();
+      // `fingerprintVersion` 2 means this receipt's hash covers the rows and
+      // the categories the import writes; receipts from before that carry the
+      // column default and are compared with rows alone.
       const [receipt]: Array<{ id: number }> = await manager.query(
         `INSERT INTO "bg_public"."transaction_import_receipts"
-           ("userId", "idempotencyKey", "payloadHash", "createdCount", "tracksRows")
-         VALUES ($1, $2, $3, $4, true)
+           ("userId", "idempotencyKey", "payloadHash", "createdCount", "tracksRows", "fingerprintVersion")
+         VALUES ($1, $2, $3, $4, true, 2)
          RETURNING "id"`,
         [userId, idempotencyKey, payloadHash, items.length],
       );

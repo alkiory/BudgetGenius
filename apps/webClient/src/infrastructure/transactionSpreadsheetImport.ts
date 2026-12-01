@@ -13,6 +13,12 @@ const HEADER_NAMES: Record<string, string[]> = {
   type: [
     "tipo",
     "type",
+    "tipo de movimiento",
+    "tipo movimiento",
+    "tipo de transacción",
+    "tipo de transaccion",
+    "type of movement",
+    "transaction type",
     "ingreso/gasto",
     "income/expense",
     "ingreso",
@@ -42,20 +48,15 @@ const matchesHeader = (name: string, aliases: Set<string>) =>
     ),
   );
 
-// Established type labels name the column and can carry a qualifier
-// ("Tipo de movimiento", "Type of movement"). Standalone direction words
-// ("Gasto", "Expense") only count as the whole header or one side of a
-// composite one: prefix matching them would read "Income tax" as the type
-// column.
-const TYPE_COLUMN_LABELS = new Set(["tipo", "type"]);
+// The direction column is named by a bare label ("Tipo", "Type") or by one of
+// the qualified forms listed in the aliases ("Tipo de movimiento", "Type of
+// movement"). Only those count, and only as the whole header or one side of a
+// composite one: any other wording that merely starts the same way — "Tipo de
+// cambio", an exchange rate — must not be read as a direction column, because
+// finding one stops the spending-export fallback that turns positive amounts
+// into expenses.
 const matchesTypeHeader = (name: string, aliases: Set<string>) =>
-  [name, ...splitHeader(name)].some((part) =>
-    [...aliases].some((alias) =>
-      TYPE_COLUMN_LABELS.has(alias)
-        ? part === alias || part.startsWith(`${alias} `) || part.startsWith(`${alias} (`)
-        : part === alias,
-    ),
-  );
+  [name, ...splitHeader(name)].some((part) => aliases.has(part));
 
 // A transaction always needs a category, but not every export has one. Rows
 // from spreadsheets without a category column land in the generic bucket the

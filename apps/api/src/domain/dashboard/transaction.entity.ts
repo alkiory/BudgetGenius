@@ -74,7 +74,10 @@ export class Transaction {
    * replayed upload has to compare against this key to know the row is still
    * present instead of inserting the original next to the edited version.
    */
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  // `text`, not a limited varchar: the key carries the row's own fields,
+  // memo included, and a bounded column would turn a long memo into a failed
+  // upload.
+  @Column({ type: 'text', nullable: true })
   importSourceKey: string | null;
 
   @CreateDateColumn({ type: 'timestamp', name: 'createdAt' })

@@ -103,6 +103,20 @@ describe("bank export import", () => {
     expect(result.map((row) => row.amount)).toEqual([1800, -750]);
   });
 
+  it("does not read an exchange-rate column as the direction column", async () => {
+    // "Tipo de cambio" only starts like a type header: the rates are numbers,
+    // not directions. Reading it as the type column would stop the spending
+    // fallback and turn every purchase into income.
+    const csv = [
+      "Fecha;Establecimiento;Importe;Tipo de cambio",
+      "02/11/2026;Supermercado;75;1,09",
+      "03/11/2026;Farmacia;12,50;1,09",
+    ].join("\n");
+    const result = await readTransactionSpreadsheet(new File([csv], "extracto.csv"), "EUR");
+
+    expect(result.map((row) => row.amount)).toEqual([-75, -12.5]);
+  });
+
   it("reads a qualified type header and keeps its directions", async () => {
     const rows = [
       ["Fecha", "Descripción", "Categoría", "Importe", "Tipo de movimiento"],
