@@ -2,6 +2,19 @@
 
 ---
 
+## [v1.17.0] — 2026-12-01
+
+### Added
+
+- format Finny's answers and reuse an identical question's reply (`244efd3`)
+
+### Fixed
+
+- tell a deleted account from an unreadable one (`7bf9a9d`)
+- bind Finny's reply cache to the latest turn (`97282fe`)
+
+---
+
 ## [v1.16.1] — 2026-12-01
 
 ### Fixed
