@@ -3,12 +3,14 @@ import { HttpTransactionRepository } from "@adapters/http/transaction.repository
 import { HttpExpenseCategoryRepository } from "@adapters/http/expense-category.repository";
 import { RootState } from "@adapters/store/rootStore";
 import {
+  PositiveSign,
   readCategorySpreadsheet,
-  readTransactionSpreadsheet,
+  readTransactionSpreadsheetDetailed,
 } from "@infrastructure/transactionSpreadsheetImport";
 import { spreadsheetImportKey } from "@infrastructure/spreadsheetImportKey";
 import { useQueryClient } from "@tanstack/react-query";
 import { AddTransactionModal } from "@presentation/components/dashboard/transaction/add-transaction-modal";
+import { ImportSignModal } from "@presentation/components/dashboard/transaction/import-sign-modal";
 import {
   FilterCriteria,
   FilterModal,
@@ -34,6 +36,11 @@ export default function TransactionsPage() {
   const importInput = useRef<HTMLInputElement>(null);
   const categoryImportInput = useRef<HTMLInputElement>(null);
   const [isImporting, setIsImporting] = useState(false);
+  // Resolver of the question asked when a file has no type column and mixes
+  // signs: until the user answers, nothing is written.
+  const [askPositiveSign, setAskPositiveSign] = useState<
+    ((sign: PositiveSign | null) => void) | null
+  >(null);
   // The API defaults to 50 rows. A spreadsheet import can contain up to
   // 1,000 transactions, so load that supported import size for the table's
   // own client-side pagination and filters.
@@ -67,10 +74,27 @@ export default function TransactionsPage() {
       // second time answers from the stored receipt instead of inserting the
       // rows again.
       const idempotencyKey = await spreadsheetImportKey(file);
-      const rows = await readTransactionSpreadsheet(
+      const parsed = await readTransactionSpreadsheetDetailed(
         file,
         currency as "EUR" | "USD" | "COP",
       );
+      let rows = parsed.rows;
+      if (parsed.needsSignChoice) {
+        // A statement without a type column cannot say whether a positive amount
+        // is a deposit (bank) or a purchase (card), so the user picks before the
+        // signs reach the ledger.
+        const choice = await new Promise<PositiveSign | null>((resolve) =>
+          setAskPositiveSign(() => resolve),
+        );
+        if (!choice) return;
+        rows = (
+          await readTransactionSpreadsheetDetailed(
+            file,
+            currency as "EUR" | "USD" | "COP",
+            { positiveSign: choice },
+          )
+        ).rows;
+      }
       let importedCategories: Awaited<ReturnType<typeof readCategorySpreadsheet>> = [];
       try {
         importedCategories = await readCategorySpreadsheet(file);
@@ -321,6 +345,20 @@ export default function TransactionsPage() {
         onApplyFilters={handleApplyFilters}
         currentFilters={filters}
       />
+
+      {askPositiveSign && (
+        <ImportSignModal
+          isOpen
+          onChoose={(sign) => {
+            askPositiveSign(sign);
+            setAskPositiveSign(null);
+          }}
+          onClose={() => {
+            askPositiveSign(null);
+            setAskPositiveSign(null);
+          }}
+        />
+      )}
 
       {/* This is the pagination that will be implemented in the future */}
       {/* <div>

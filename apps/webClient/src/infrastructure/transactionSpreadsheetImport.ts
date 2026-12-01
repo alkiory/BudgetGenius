@@ -179,7 +179,31 @@ function amountValue(value: Cell): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency"]): NewTransactionInput[] {
+/** Which side a positive amount is on, when the file does not say. */
+export type PositiveSign = "expense" | "income";
+
+export interface TransactionSpreadsheet {
+  rows: NewTransactionInput[];
+  /**
+   * True when the file does not say which side its positive amounts are on:
+   * no category column, at least one negative row, and at least one positive
+   * row whose type cell names no direction.
+   *
+   * A bank statement puts money coming in on the positive side and a card
+   * statement puts purchases there, and both can carry negative rows (spending
+   * and refunds). Neither the missing category nor the presence of a negative
+   * row tells them apart, so the caller has to ask before the signs are
+   * written to the ledger. `rows` already holds the default (positive means
+   * spending) so a caller that cannot ask still imports something sane.
+   */
+  needsSignChoice: boolean;
+}
+
+function rowsToTransactions(
+  rows: Row[],
+  currency: NewTransactionInput["currency"],
+  positiveSign?: PositiveSign,
+): TransactionSpreadsheet {
   const aliases = Object.fromEntries(Object.entries(HEADER_NAMES).map(([key, names]) => [key, new Set(names)]));
   let headerIndex = -1;
   let columns: Record<string, number> = {};
@@ -233,25 +257,34 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
   }
 
 
+  // The sign alone is not evidence of a convention: a bank statement uses
+  // positive amounts for deposits and a card statement uses them for charges,
+  // and both can carry negative rows. Only the type cell says which side a
+  // positive amount is on, so a file where it does not is ambiguous.
+  const uncategorized = columns.category === undefined;
+  const hasNegative = parsedRows.some((row) => row.amount < 0);
+  const hasUnlabelledPositive = parsedRows.some(
+    (row) =>
+      row.amount > 0 && !EXPENSE_KINDS.has(row.kind) && !INCOME_KINDS.has(row.kind),
+  );
+  const needsSignChoice =
+    uncategorized &&
+    hasNegative &&
+    hasUnlabelledPositive &&
+    positiveSign === undefined;
+
   const result: NewTransactionInput[] = [];
   for (const row of parsedRows) {
     let amount = row.amount;
     if (amount > 0) {
-      // A type cell that names a direction decides the sign row by row. When it
-      // does not (an unrecognised label, an empty cell, or no type column at
-      // all), a sheet with no category column is a spending export: its
-      // positive amounts are expenses. A sheet with a category column is the
-      // older mixed-sign format, which already encodes the direction in the
-      // amount, so a positive row there stays income.
-      //
-      // The sign alone is not evidence of a convention: a bank statement uses
-      // positive amounts for deposits and a card statement uses them for
-      // charges, and both can carry negative rows (spending and refunds). Only
-      // the type cell says which side a positive amount is on.
-      const spendingExport = columns.category === undefined;
-      const namesIncome = INCOME_KINDS.has(row.kind);
-      if (EXPENSE_KINDS.has(row.kind) || (!namesIncome && spendingExport)) {
+      // A type cell that names a direction decides the sign row by row. Without
+      // one, an uncategorised sheet follows the convention the user picked, and
+      // a sheet with a category column is the older mixed-sign format, which
+      // already encodes the direction in the amount.
+      if (EXPENSE_KINDS.has(row.kind)) {
         amount = -amount;
+      } else if (!INCOME_KINDS.has(row.kind) && uncategorized) {
+        if ((positiveSign ?? "expense") === "expense") amount = -amount;
       }
     }
     result.push({
@@ -264,7 +297,7 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
     });
   }
   if (!result.length) throw new Error("No se encontraron movimientos válidos en la hoja.");
-  return result;
+  return { rows: result, needsSignChoice };
 }
 
 async function readRows(file: File): Promise<Row[]> {
@@ -287,9 +320,25 @@ async function readRows(file: File): Promise<Row[]> {
   return rows;
 }
 
-export async function readTransactionSpreadsheet(file: File, currency: NewTransactionInput["currency"]): Promise<NewTransactionInput[]> {
+export async function readTransactionSpreadsheet(
+  file: File,
+  currency: NewTransactionInput["currency"],
+  options?: { positiveSign?: PositiveSign },
+): Promise<NewTransactionInput[]> {
+  return (await readTransactionSpreadsheetDetailed(file, currency, options)).rows;
+}
+
+/**
+ * Same read as `readTransactionSpreadsheet`, plus whether the file leaves the
+ * sign convention open so the caller can ask before importing.
+ */
+export async function readTransactionSpreadsheetDetailed(
+  file: File,
+  currency: NewTransactionInput["currency"],
+  options?: { positiveSign?: PositiveSign },
+): Promise<TransactionSpreadsheet> {
   const rows = await readRows(file);
-  return rowsToTransactions(rows, currency);
+  return rowsToTransactions(rows, currency, options?.positiveSign);
 }
 
 export type ImportedCategory = { name: string; value: number };

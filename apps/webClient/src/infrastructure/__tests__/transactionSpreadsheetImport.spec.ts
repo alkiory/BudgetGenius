@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { readTransactionSpreadsheet } from "../transactionSpreadsheetImport";
+import {
+  readTransactionSpreadsheet,
+  readTransactionSpreadsheetDetailed,
+} from "../transactionSpreadsheetImport";
 
 // The user's bank export: no category column, no type column, dd/mm/yyyy dates
 // and positive amounts that all describe spending.
@@ -159,6 +162,65 @@ describe("bank export import", () => {
     expect(result.map((row) => [row.description, row.amount])).toEqual([
       ["Payroll", 1800],
       ["Groceries", -75],
+    ]);
+  });
+
+  it("asks which side a positive amount is on when the file has no type column", async () => {
+    // Same shape, opposite meaning: a bank statement puts deposits on the
+    // positive side, a card statement puts charges there. Nothing in the file
+    // says which, so the caller has to ask before the signs reach the ledger.
+    const bank = ["Date,Description,Amount", "2026-11-02,Payroll,1800", "2026-11-04,Groceries,-75"].join("\n");
+    const card = ["Date,Description,Amount", "2026-11-02,Groceries,75", "2026-11-04,Merchandise refund,-20"].join("\n");
+
+    for (const csv of [bank, card]) {
+      const parsed = await readTransactionSpreadsheetDetailed(new File([csv], "statement.csv"), "EUR");
+      expect(parsed.needsSignChoice).toBe(true);
+    }
+  });
+
+  it("does not ask when the amounts already say which side they are on", async () => {
+    const unsignedBank = [
+      "Date,Description,Amount",
+      "2026-11-02,Groceries,75",
+      "2026-11-04,Coffee,3",
+    ].join("\n");
+    const labelled = [
+      "Date;Description;Amount;Transaction Type",
+      "2026-11-02;Payroll;1800;Deposit",
+      "2026-11-04;Groceries;-75;POS",
+    ].join("\n");
+
+    const unsigned = await readTransactionSpreadsheetDetailed(new File([unsignedBank], "bank.csv"), "EUR");
+    expect(unsigned.needsSignChoice).toBe(false);
+    expect(unsigned.rows.map((row) => row.amount)).toEqual([-75, -3]);
+
+    const typed = await readTransactionSpreadsheetDetailed(new File([labelled], "bank.csv"), "EUR");
+    expect(typed.needsSignChoice).toBe(false);
+    expect(typed.rows.map((row) => row.amount)).toEqual([1800, -75]);
+  });
+
+  it("uses the chosen convention for an unlabelled signed statement", async () => {
+    const bank = ["Date,Description,Amount", "2026-11-02,Payroll,1800", "2026-11-04,Groceries,-75"].join("\n");
+    const card = ["Date,Description,Amount", "2026-11-02,Groceries,75", "2026-11-04,Merchandise refund,-20"].join("\n");
+
+    const asBank = await readTransactionSpreadsheet(
+      new File([bank], "bank.csv"),
+      "EUR",
+      { positiveSign: "income" },
+    );
+    expect(asBank.map((row) => [row.description, row.amount])).toEqual([
+      ["Payroll", 1800],
+      ["Groceries", -75],
+    ]);
+
+    const asCard = await readTransactionSpreadsheet(
+      new File([card], "card.csv"),
+      "EUR",
+      { positiveSign: "expense" },
+    );
+    expect(asCard.map((row) => [row.description, row.amount])).toEqual([
+      ["Groceries", -75],
+      ["Merchandise refund", -20],
     ]);
   });
 
