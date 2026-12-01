@@ -39,6 +39,15 @@ export class UserService {
     return this.userRepository.findById(id);
   }
 
+  /**
+   * Confirms the account still exists. A failed query is raised rather than
+   * answered `false`, so callers can tell a deleted account from a database
+   * they could not read.
+   */
+  async existsById(id: number): Promise<boolean> {
+    return this.userRepository.existsById(id);
+  }
+
   async register(
     name: string,
     surname: string,

@@ -10,8 +10,9 @@ import {
   resolveBaseUrl,
 } from '@domain/superadmin/provider-endpoint';
 import { openSecret } from '@infrastructure/crypto/secret-box';
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { createHash } from 'crypto';
 import OpenAI from 'openai';
 import { Repository } from 'typeorm';
 
@@ -39,6 +40,12 @@ export interface FinnyAdminStatusView extends FinnyStatusView {
 
 /** How long a recorded provider failure keeps a key out of the healthy set. */
 const FAILURE_WINDOW_MS = 15 * 60_000;
+
+/** A repeated question with unchanged data reuses the answer already paid for.
+ * The context hash is part of the cache key, and a hit only counts while that
+ * exchange is still the latest turn of the thread — see `isLatestExchange`.
+ */
+const ANSWER_CACHE_TTL_SECONDS = 30 * 60;
 
 export class FinnyConfigError extends Error {
   constructor(
@@ -71,6 +78,7 @@ interface ProviderCandidate {
 export class AiService {
   private readonly clients = new Map<string, OpenAI>();
   private readonly HISTORY_PREFIX = 'ai_history:';
+  private readonly ANSWER_PREFIX = 'ai_answer:';
   private readonly MAX_HISTORY_MESSAGES = 10; // Guardamos 5 vueltas (User + AI)
 
   constructor(
@@ -94,10 +102,42 @@ export class AiService {
       );
     }
 
+    // The account is read before anything else: a token that outlives the
+    // account it was issued for must not reach Finny, not even through a
+    // reply cached before the deletion.
     const user = await this.userService.getById(userId);
+    if (!user) {
+      // `getById` answers `null` both for a deleted row and for a query it could
+      // not run, and the client ends the session on a 401: confirm with a lookup
+      // that raises, so only a truly deleted account is refused and a failed
+      // read reaches the client as a retryable error instead of a logout.
+      if (await this.userService.existsById(userId)) {
+        throw new InternalServerErrorException(
+          'Could not read the account.',
+        );
+      }
+      throw new UnauthorizedException('Account no longer exists.');
+    }
 
     // 1. Recuperar historial de Redis
     const history = await this.getHistory(userId);
+
+    // A repeated question against the same figures returns the stored answer
+    // instead of paying the provider twice. Only the exchange the provider
+    // already answered as its latest turn may be replayed: with another topic
+    // in between, the transcript no longer matches the reply, so the same words
+    // would come back with the figures of the old subject and the next
+    // follow-up would be read against the wrong turn.
+    const answerCacheKey = this.answerCacheKey(
+      userId,
+      userQuery,
+      contextData,
+    );
+    const cachedAnswer = await this.readCachedAnswer(answerCacheKey);
+    if (cachedAnswer && this.isLatestExchange(history, userQuery, cachedAnswer)) {
+      // The thread is left untouched: this exchange is already at its end.
+      return cachedAnswer;
+    }
 
     // 2. Construir el System Prompt dinámico
     const systemPrompt = this.buildSystemPrompt(user, contextData);
@@ -123,6 +163,7 @@ export class AiService {
           candidate.model,
         );
         await this.saveToHistory(userId, userQuery, aiResponse);
+        void this.cacheAnswer(answerCacheKey, aiResponse);
         void this.providerKeys
           .update(
             { id: candidate.id, configVersion: candidate.configVersion },
@@ -282,7 +323,13 @@ export class AiService {
        - If they ask in English, respond in English.
     2. **Persona:** Professional yet friendly. Use "tú" in Spanish.
     3. **Scope:** Only personal finances within the app.
-    4. **Formatting:** Use Markdown (bold, lists, headers) for readability.
+    4. **Formatting:** Answer in short, clean Markdown for a narrow chat panel:
+       - Start with one or two sentences that answer directly: no preamble, no restating the question.
+       - Then at most 3 sections, each with a short "### " heading and one to three short sentences or "- " bullets.
+       - Use **bold** only for the key label or number of a line, like "- **Balance:** -305,00 €".
+       - Never use tables, code blocks, nested lists, stacked "---" separators, or more than one emoji in the whole answer.
+       - Keep the same units the context uses and do not invent figures that are not there.
+       - Finish with at most one short question or a single next step. Stay under ~150 words unless the user asks for detail.
     5. **Privacy:** Do not mention specific sensitive ID numbers, just trends and summaries.
 
     **Context of ${user.name}:**
@@ -290,13 +337,25 @@ export class AiService {
     - Specific Data analyzed: ${JSON.stringify(financialData)}
 
     **Forbidden:** No specific stock advice. No predictions. Always add a small disclaimer if suggesting the investment module.
+
+    If the conversation history already contains an answer to the same question, do not repeat it: say what changed, or answer the new angle only.
     `;
   }
 
   // --- Lógica de Historial (Redis) ---
   private async getHistory(userId: number): Promise<any[]> {
     const key = `${this.HISTORY_PREFIX}${userId}`;
-    const data = await this.redis.get(key);
+    let data: string | null;
+    try {
+      data = await this.redis.get(key);
+    } catch (error) {
+      // Without the thread the provider loses its context, but the answer the
+      // user is waiting for must still be produced.
+      this.logger.warn(
+        `Could not read Finny's thread: ${(error as Error).message}`,
+      );
+      return [];
+    }
     if (!data) return [];
     try {
       const parsed = JSON.parse(data);
@@ -314,17 +373,79 @@ export class AiService {
     userQuery: string,
     aiResponse: string,
   ) {
-    const history = await this.getHistory(userId);
-    history.push({ role: 'user', content: userQuery });
-    history.push({ role: 'assistant', content: aiResponse });
+    try {
+      const history = await this.getHistory(userId);
+      history.push({ role: 'user', content: userQuery });
+      history.push({ role: 'assistant', content: aiResponse });
 
-    // Mantener solo los últimos N mensajes
-    const trimmedHistory = history.slice(-this.MAX_HISTORY_MESSAGES);
-    await this.redis.set(
-      `${this.HISTORY_PREFIX}${userId}`,
-      JSON.stringify(trimmedHistory),
-      3600, // Expira en 1 hora de inactividad
+      // Mantener solo los últimos N mensajes
+      const trimmedHistory = history.slice(-this.MAX_HISTORY_MESSAGES);
+      await this.redis.set(
+        `${this.HISTORY_PREFIX}${userId}`,
+        JSON.stringify(trimmedHistory),
+        3600, // Expira en 1 hora de inactividad
+      );
+    } catch (error) {
+      // The reply already exists: losing the thread costs the next turn its
+      // context, not this answer, and must not be mistaken for a provider fault.
+      this.logger.warn(
+        `Could not save Finny's thread: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * True when the provider's latest turn is this same question answered the
+   * same way, which is the only exchange a cached reply can stand in for without
+   * the thread and the answer disagreeing. The answer is compared too: the same
+   * question asked against other figures is a different exchange.
+   */
+  private isLatestExchange(
+    history: any[],
+    userQuery: string,
+    cachedAnswer: string,
+  ): boolean {
+    if (history.length < 2) return false;
+    const [question, answer] = history.slice(-2);
+    return (
+      question?.role === 'user' &&
+      answer?.role === 'assistant' &&
+      normalizeQuestion(String(question.content ?? '')) ===
+        normalizeQuestion(userQuery) &&
+      String(answer.content ?? '').trim() === cachedAnswer.trim()
     );
+  }
+
+  // --- Caché de respuestas (Redis) ---
+  private answerCacheKey(
+    userId: number,
+    userQuery: string,
+    contextData: unknown,
+  ): string {
+    const fingerprint = createHash('sha256')
+      .update(
+        `${normalizeQuestion(userQuery)}\n${stableStringify(contextData)}`,
+      )
+      .digest('hex');
+    return `${this.ANSWER_PREFIX}${userId}:${fingerprint}`;
+  }
+
+  /** A Redis outage may cost a provider call; it must never cost the answer. */
+  private async readCachedAnswer(key: string): Promise<string | null> {
+    try {
+      const cached = await this.redis.get(key);
+      return cached && cached.trim().length > 0 ? cached : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async cacheAnswer(key: string, answer: string): Promise<void> {
+    try {
+      await this.redis.set(key, answer, ANSWER_CACHE_TTL_SECONDS);
+    } catch {
+      // Best effort: the answer was already produced and returned.
+    }
   }
 
   // --- Proveedor (cualquier API compatible con OpenAI) ---
@@ -351,6 +472,27 @@ export class AiService {
     });
     return response.choices[0].message?.content || '';
   }
+}
+
+/** Same question, different spacing or casing: the stored answer still fits. */
+function normalizeQuestion(question: string): string {
+  return question.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** Key-order-independent JSON, so the same figures hash to the same cache key
+ * even when the rail builds the context object in a different order. */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null';
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(',')}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, entry]) => entry !== undefined)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`);
+  return `{${entries.join(',')}}`;
 }
 
 /**

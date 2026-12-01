@@ -41,8 +41,10 @@ export default defineConfig({
     environment: "node",
     include: [
       "src/**/__tests__/**/*.spec.ts",
+      "src/**/__tests__/**/*.spec.tsx",
       "src/**/__tests__/**/*.test.ts",
       "src/**/*.spec.ts",
+      "src/**/*.spec.tsx",
       "src/**/*.test.ts",
     ],
     // Explicit imports of describe/it/expect/vi at the call sites —

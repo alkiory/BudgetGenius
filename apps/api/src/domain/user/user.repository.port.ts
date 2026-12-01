@@ -15,6 +15,13 @@ export interface UserRepositoryPort {
 
   findById(id: number): Promise<User | null>;
 
+  /**
+   * Whether the row exists, without loading it. Unlike `findById`, a database
+   * error is raised: a caller that acts on "this account is gone" must not
+   * confuse it with "the database could not answer".
+   */
+  existsById(id: number): Promise<boolean>;
+
   updateUser(id: number, updateUserDto: UserDto): Promise<User>;
 
   deleteUser(id: number): Promise<void>;
