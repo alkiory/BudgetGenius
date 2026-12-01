@@ -24,17 +24,20 @@ export const HttpTransactionRepository: TransactionRepository = {
     return response.data;
   },
 
-  async importTransactions(transactions) {
-    // One key per import, carried through the offline queue and every replay:
-    // the API stores a receipt keyed by (userId, Idempotency-Key) inside the
+  async importTransactions(transactions, options) {
+    // The API stores a receipt keyed by (userId, Idempotency-Key) inside the
     // same transaction as the rows, so a retry that arrives after a timeout
-    // returns the stored outcome instead of inserting the rows twice.
+    // returns the stored outcome instead of inserting the rows twice. The
+    // caller passes a key derived from the file it is importing, so uploading
+    // that same file again replays too; a random key stays as the fallback for
+    // callers that have no file to hash.
+    const idempotencyKey = options?.idempotencyKey ?? crypto.randomUUID();
     const response = await api.post(
       "/transactions/import",
       { transactions },
       {
         timeout: LONG_REQUEST_TIMEOUT_MS,
-        headers: { "Idempotency-Key": crypto.randomUUID() },
+        headers: { "Idempotency-Key": idempotencyKey },
       },
     );
     return response.data;

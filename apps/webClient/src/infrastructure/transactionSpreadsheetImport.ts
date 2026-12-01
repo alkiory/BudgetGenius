@@ -7,11 +7,32 @@ type Row = Cell[];
 const normalize = (value: Cell) => String(value ?? "").trim().toLocaleLowerCase();
 const HEADER_NAMES: Record<string, string[]> = {
   date: ["fecha", "date", "transaction date", "fecha movimiento"],
-  description: ["descripción", "descripcion", "description", "concepto", "detalle", "merchant"],
+  description: ["descripción", "descripcion", "description", "concepto", "detalle", "merchant", "establecimiento"],
   category: ["categoría", "categoria", "category", "categoría del movimiento"],
   amount: ["importe", "monto", "cantidad", "amount", "value", "valor"],
   type: ["tipo", "type", "ingreso/gasto", "income/expense"],
 };
+
+// Bank exports often merge two labels into one header, e.g.
+// "Establecimiento/concepto". Each side is checked on its own so the header
+// resolves to the column the app needs.
+const splitHeader = (name: string) =>
+  name
+    .split(/[/|]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+const matchesHeader = (name: string, aliases: Set<string>) =>
+  splitHeader(name).some((part) =>
+    [...aliases].some(
+      (alias) => part === alias || part.startsWith(`${alias} `) || part.startsWith(`${alias} (`),
+    ),
+  );
+
+// A transaction always needs a category, but not every export has one. Rows
+// from spreadsheets without a category column land in the generic bucket the
+// user can reassign later, instead of failing the whole import.
+const FALLBACK_CATEGORY = "Other";
 
 function parseCsv(text: string): Row[] {
   const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
@@ -91,12 +112,14 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
     rows[i].forEach((cell, index) => {
       const name = normalize(cell);
       for (const [key, names] of Object.entries(aliases)) {
-        if ([...names].some((alias) => name === alias || name.startsWith(`${alias} `) || name.startsWith(`${alias} (`))) {
+        if (matchesHeader(name, names)) {
           candidate[key] = index;
         }
       }
     });
-    if (["date", "description", "category", "amount"].every((key) => key in candidate)) { headerIndex = i; columns = candidate; break; }
+    // `category` is optional: some exports (bank statements, for instance)
+    // only carry date, establishment/concept and amount.
+    if (["date", "description", "amount"].every((key) => key in candidate)) { headerIndex = i; columns = candidate; break; }
   }
   if (headerIndex < 0) {
     const isCategorySummary = rows.some((row) =>
@@ -114,12 +137,19 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
   for (const row of rows.slice(headerIndex + 1)) {
     const date = dateValue(row[columns.date]);
     const description = String(row[columns.description] ?? "").trim();
-    const category = String(row[columns.category] ?? "").trim();
+    const category =
+      (columns.category !== undefined ? String(row[columns.category] ?? "").trim() : "") ||
+      FALLBACK_CATEGORY;
     let amount = amountValue(row[columns.amount]);
-    if (!date || !description || !category || amount === null || amount === 0) continue;
-    if (amount > 0 && columns.type !== undefined) {
-      const kind = normalize(row[columns.type]);
-      if (["gasto", "expense", "egreso"].includes(kind)) amount = -amount;
+    if (!date || !description || amount === null || amount === 0) continue;
+    if (amount > 0) {
+      // A sheet without a type column is a spending export (bank statement,
+      // card summary): its positive amounts are expenses. Sheets that do carry
+      // a type column keep deciding the sign row by row.
+      const kind = columns.type !== undefined ? normalize(row[columns.type]) : "";
+      if (columns.type === undefined || ["gasto", "expense", "egreso"].includes(kind)) {
+        amount = -amount;
+      }
     }
     result.push({ date, description, category, amount, currency, recurrence: null });
   }

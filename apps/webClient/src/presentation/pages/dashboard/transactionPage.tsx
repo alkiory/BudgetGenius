@@ -6,6 +6,7 @@ import {
   readCategorySpreadsheet,
   readTransactionSpreadsheet,
 } from "@infrastructure/transactionSpreadsheetImport";
+import { spreadsheetImportKey } from "@infrastructure/spreadsheetImportKey";
 import { useQueryClient } from "@tanstack/react-query";
 import { AddTransactionModal } from "@presentation/components/dashboard/transaction/add-transaction-modal";
 import {
@@ -62,6 +63,10 @@ export default function TransactionsPage() {
     if (!file) return;
     setIsImporting(true);
     try {
+      // Derived from the file itself, so uploading the same spreadsheet a
+      // second time answers from the stored receipt instead of inserting the
+      // rows again.
+      const idempotencyKey = await spreadsheetImportKey(file, currency);
       const rows = await readTransactionSpreadsheet(
         file,
         currency as "EUR" | "USD" | "COP",
@@ -82,14 +87,22 @@ export default function TransactionsPage() {
         if (!categoryMap.has(key)) categoryMap.set(key, { name: row.category, value: 0 });
       }
       await HttpExpenseCategoryRepository.importMany([...categoryMap.values()]);
-      const result = await HttpTransactionRepository.importTransactions(rows);
+      const result = await HttpTransactionRepository.importTransactions(rows, {
+        idempotencyKey,
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
         queryClient.invalidateQueries({ queryKey: ["recent-summary"] }),
         queryClient.invalidateQueries({ queryKey: ["user-expense-categories"] }),
       ]);
-      toast.success(t("transactions.importSpreadsheetSuccess", { count: result.created }));
+      toast.success(
+        result.replayed && result.created === 0
+          ? t("transactions.importSpreadsheetAlreadyImported", {
+              count: result.createdCount ?? rows.length,
+            })
+          : t("transactions.importSpreadsheetSuccess", { count: result.created }),
+      );
     } catch (error) {
       console.error("Transaction import failed:", error);
       const errorCode = error instanceof Error ? error.message : "";

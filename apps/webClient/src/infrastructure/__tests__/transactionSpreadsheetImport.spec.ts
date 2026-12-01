@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
+import { readTransactionSpreadsheet } from "../transactionSpreadsheetImport";
+
+// The user's bank export: no category column, no type column, dd/mm/yyyy dates
+// and positive amounts that all describe spending.
+const BANK_ROWS: unknown[][] = [
+  ["Fecha", "Establecimiento/concepto", "Estado", "Importe"],
+  ["30/11/2026", "DIA 7814", "Resto", 19.84],
+  ["28/11/2026", "DIA 7814", "Resto", 22.17],
+  ["26/11/2026", "LA TAHONA DE NAVA", "Resto", 1.25],
+  ["24/11/2026", "DIA 7814", "Resto", 7.18],
+  ["23/11/2026", "FRUTERIA ANA", "Resto", 7.1],
+  ["22/11/2026", "ALIMENTACION LIN", "Resto", 6.25],
+  ["21/11/2026", "MI HELADO FAVORITO SL", "Resto", 11.8],
+  ["21/11/2026", "HM ES0113", "Resto", 67.24],
+];
+
+const xlsxFile = (rows: unknown[][]) => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), "Movimientos");
+  const buffer = XLSX.write(book, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  return new File([buffer], "movimientos.xlsx");
+};
+
+describe("bank export import", () => {
+  it("reads the composite header and imports every row as an expense", async () => {
+    const result = await readTransactionSpreadsheet(xlsxFile(BANK_ROWS), "EUR");
+
+    expect(result).toHaveLength(8);
+    expect(result[0]).toEqual({
+      date: "2026-11-30",
+      description: "DIA 7814",
+      category: "Other",
+      amount: -19.84,
+      currency: "EUR",
+      recurrence: null,
+    });
+    expect(result.map((row) => row.date)).toEqual([
+      "2026-11-30",
+      "2026-11-28",
+      "2026-11-26",
+      "2026-11-24",
+      "2026-11-23",
+      "2026-11-22",
+      "2026-11-21",
+      "2026-11-21",
+    ]);
+    expect(result.every((row) => row.amount < 0)).toBe(true);
+    expect(result.at(-1)).toMatchObject({ description: "HM ES0113", amount: -67.24 });
+  });
+
+  it("imports the same shape from a csv with decimal commas", async () => {
+    const csv = [
+      "Fecha;Establecimiento/concepto;Estado;Importe",
+      "26/11/2026;LA TAHONA DE NAVA;Resto;1,25",
+      "21/11/2026;HM ES0113;Resto;67,24",
+    ].join("\n");
+    const result = await readTransactionSpreadsheet(new File([csv], "movimientos.csv"), "EUR");
+
+    expect(result.map((row) => [row.date, row.description, row.amount])).toEqual([
+      ["2026-11-26", "LA TAHONA DE NAVA", -1.25],
+      ["2026-11-21", "HM ES0113", -67.24],
+    ]);
+  });
+
+  it("keeps the sign the type column asks for when the sheet has one", async () => {
+    const rows = [
+      ["Fecha", "Descripción", "Categoría", "Importe", "Tipo"],
+      ["01/11/2026", "Nomina", "Salary", 1800, "Ingreso"],
+      ["02/11/2026", "Alquiler", "Housing", 750, "Gasto"],
+    ];
+    const result = await readTransactionSpreadsheet(xlsxFile(rows), "EUR");
+
+    expect(result.map((row) => [row.category, row.amount])).toEqual([
+      ["Salary", 1800],
+      ["Housing", -750],
+    ]);
+  });
+});
