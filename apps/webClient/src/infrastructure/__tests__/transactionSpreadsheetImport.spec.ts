@@ -162,6 +162,29 @@ describe("bank export import", () => {
     ]);
   });
 
+  it("keeps card charges as spending even when the file carries a refund", async () => {
+    // Card statements put charges on the positive side and refunds on the
+    // negative one. A negative row is not evidence that positives are income.
+    const csv = ["Date,Description,Amount", "2026-11-02,Groceries,75", "2026-11-04,Merchandise refund,-20"].join("\n");
+    const result = await readTransactionSpreadsheet(new File([csv], "card.csv"), "EUR");
+
+    expect(result.map((row) => [row.description, row.amount])).toEqual([
+      ["Groceries", -75],
+      ["Merchandise refund", -20],
+    ]);
+  });
+
+  it("reads card direction labels as evidence", async () => {
+    const csv = [
+      "Date;Description;Amount;Type",
+      "2026-11-02;Groceries;75;Purchase",
+      "2026-11-04;Merchandise refund;20;Refund",
+    ].join("\n");
+    const result = await readTransactionSpreadsheet(new File([csv], "card.csv"), "EUR");
+
+    expect(result.map((row) => row.amount)).toEqual([-75, 20]);
+  });
+
   it("keeps the spending fallback when a statement's type cell names no direction", async () => {
     const csv = [
       "Date;Merchant;Amount;Transaction Type",

@@ -77,6 +77,12 @@ const EXPENSE_KINDS = new Set([
   "egreso",
   "debit",
   "debito",
+  "purchase",
+  "purchases",
+  "compra",
+  "compras",
+  "charge",
+  "cargo",
 ]);
 const INCOME_KINDS = new Set([
   "ingreso",
@@ -90,6 +96,10 @@ const INCOME_KINDS = new Set([
   "deposits",
   "direct deposit",
   "deposito",
+  "refund",
+  "refunds",
+  "reembolso",
+  "devolucion",
 ]);
 
 const foldAccents = (value: string) =>
@@ -222,11 +232,6 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
     parsedRows.push({ date, description, category, amount, kind });
   }
 
-  // A statement can carry its direction in the sign instead of in the type
-  // column: if any row is negative, the file already says which side is which,
-  // so an unrecognised label ("POS", "Direct Deposit") must not flip the
-  // positive rows into spending.
-  const signedSheet = parsedRows.some((row) => row.amount < 0);
 
   const result: NewTransactionInput[] = [];
   for (const row of parsedRows) {
@@ -234,12 +239,16 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
     if (amount > 0) {
       // A type cell that names a direction decides the sign row by row. When it
       // does not (an unrecognised label, an empty cell, or no type column at
-      // all), a sheet with no category column is a spending export only while
-      // it is unsigned: there every positive amount is an expense. A signed
-      // sheet — or one with a category column, the older mixed-sign format —
-      // already carries the direction in the amount, so a positive row stays
-      // income.
-      const spendingExport = columns.category === undefined && !signedSheet;
+      // all), a sheet with no category column is a spending export: its
+      // positive amounts are expenses. A sheet with a category column is the
+      // older mixed-sign format, which already encodes the direction in the
+      // amount, so a positive row there stays income.
+      //
+      // The sign alone is not evidence of a convention: a bank statement uses
+      // positive amounts for deposits and a card statement uses them for
+      // charges, and both can carry negative rows (spending and refunds). Only
+      // the type cell says which side a positive amount is on.
+      const spendingExport = columns.category === undefined;
       const namesIncome = INCOME_KINDS.has(row.kind);
       if (EXPENSE_KINDS.has(row.kind) || (!namesIncome && spendingExport)) {
         amount = -amount;
