@@ -85,6 +85,11 @@ const INCOME_KINDS = new Set([
   "credit",
   "credito",
   "abono",
+  // Bank exports name an incoming transfer a deposit.
+  "deposit",
+  "deposits",
+  "direct deposit",
+  "deposito",
 ]);
 
 const foldAccents = (value: string) =>
@@ -195,33 +200,59 @@ function rowsToTransactions(rows: Row[], currency: NewTransactionInput["currency
         : "TRANSACTION_COLUMNS_NOT_FOUND",
     );
   }
-  const result: NewTransactionInput[] = [];
+  const parsedRows: Array<{
+    date: string;
+    description: string;
+    category: string;
+    amount: number;
+    kind: string;
+  }> = [];
   for (const row of rows.slice(headerIndex + 1)) {
     const date = dateValue(row[columns.date]);
     const description = String(row[columns.description] ?? "").trim();
     const category =
       (columns.category !== undefined ? String(row[columns.category] ?? "").trim() : "") ||
       FALLBACK_CATEGORY;
-    let amount = amountValue(row[columns.amount]);
+    const amount = amountValue(row[columns.amount]);
     if (!date || !description || amount === null || amount === 0) continue;
+    const kind =
+      columns.type !== undefined
+        ? foldAccents(normalize(row[columns.type])).replace(/\s+/g, " ")
+        : "";
+    parsedRows.push({ date, description, category, amount, kind });
+  }
+
+  // A statement can carry its direction in the sign instead of in the type
+  // column: if any row is negative, the file already says which side is which,
+  // so an unrecognised label ("POS", "Direct Deposit") must not flip the
+  // positive rows into spending.
+  const signedSheet = parsedRows.some((row) => row.amount < 0);
+
+  const result: NewTransactionInput[] = [];
+  for (const row of parsedRows) {
+    let amount = row.amount;
     if (amount > 0) {
       // A type cell that names a direction decides the sign row by row. When it
-      // does not (an unrecognized label, an empty cell, or no type column at
-      // all), a sheet with no category column is still a spending export (bank
-      // statement, card summary): its positive amounts are expenses. A sheet
-      // that does have a category column is the older mixed-sign format, which
-      // already encodes the direction in the amount, so positive stays income.
-      const kind =
-        columns.type !== undefined
-          ? foldAccents(normalize(row[columns.type])).replace(/\s+/g, " ")
-          : "";
-      const spendingExport = columns.category === undefined;
-      const namesIncome = INCOME_KINDS.has(kind);
-      if (EXPENSE_KINDS.has(kind) || (!namesIncome && spendingExport)) {
+      // does not (an unrecognised label, an empty cell, or no type column at
+      // all), a sheet with no category column is a spending export only while
+      // it is unsigned: there every positive amount is an expense. A signed
+      // sheet — or one with a category column, the older mixed-sign format —
+      // already carries the direction in the amount, so a positive row stays
+      // income.
+      const spendingExport = columns.category === undefined && !signedSheet;
+      const namesIncome = INCOME_KINDS.has(row.kind);
+      if (EXPENSE_KINDS.has(row.kind) || (!namesIncome && spendingExport)) {
         amount = -amount;
       }
     }
-    result.push({ date, description, category, amount, currency, recurrence: null });
+    result.push({
+      date: row.date,
+      description: row.description,
+      category: row.category,
+      amount,
+      currency,
+      recurrence: null,
+    });
   }
   if (!result.length) throw new Error("No se encontraron movimientos válidos en la hoja.");
   return result;

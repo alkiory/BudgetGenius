@@ -145,6 +145,23 @@ describe("bank export import", () => {
     ]);
   });
 
+  it("keeps a signed statement's deposit as income", async () => {
+    // The file already says which side is which through the sign; the type
+    // column only names the operation, and "Direct Deposit" is not something to
+    // turn into spending.
+    const csv = [
+      "Date;Merchant;Amount;Transaction Type",
+      "2026-11-02;Payroll;1800;Direct Deposit",
+      "2026-11-02;Groceries;-75;POS",
+    ].join("\n");
+    const result = await readTransactionSpreadsheet(new File([csv], "statement.csv"), "EUR");
+
+    expect(result.map((row) => [row.description, row.amount])).toEqual([
+      ["Payroll", 1800],
+      ["Groceries", -75],
+    ]);
+  });
+
   it("keeps the spending fallback when a statement's type cell names no direction", async () => {
     const csv = [
       "Date;Merchant;Amount;Transaction Type",
