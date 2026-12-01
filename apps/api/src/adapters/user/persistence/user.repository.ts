@@ -84,6 +84,14 @@ export class UserRepositoryImpl implements UserRepositoryPort {
     }
   }
 
+  async existsById(id: number): Promise<boolean> {
+    // Deliberately not wrapped: `findById` answers `null` for a query it could
+    // not run, which is survivable for a page that can show an error state, but
+    // a caller that refuses access on "not found" needs the failure to surface,
+    // so a database hiccup never reads as a deleted account.
+    return this.repo.existsBy({ id });
+  }
+
   async updateToken(id: number, refreshToken: string): Promise<void> {
     await this.repo.update(id, { refreshToken });
   }

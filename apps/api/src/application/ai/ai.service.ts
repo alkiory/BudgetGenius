@@ -10,7 +10,7 @@ import {
   resolveBaseUrl,
 } from '@domain/superadmin/provider-endpoint';
 import { openSecret } from '@infrastructure/crypto/secret-box';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
 import OpenAI from 'openai';
@@ -106,7 +106,18 @@ export class AiService {
     // account it was issued for must not reach Finny, not even through a
     // reply cached before the deletion.
     const user = await this.userService.getById(userId);
-    if (!user) throw new UnauthorizedException('Account no longer exists.');
+    if (!user) {
+      // `getById` answers `null` both for a deleted row and for a query it could
+      // not run, and the client ends the session on a 401: confirm with a lookup
+      // that raises, so only a truly deleted account is refused and a failed
+      // read reaches the client as a retryable error instead of a logout.
+      if (await this.userService.existsById(userId)) {
+        throw new InternalServerErrorException(
+          'Could not read the account.',
+        );
+      }
+      throw new UnauthorizedException('Account no longer exists.');
+    }
 
     // 1. Recuperar historial de Redis
     const history = await this.getHistory(userId);
@@ -123,7 +134,7 @@ export class AiService {
       contextData,
     );
     const cachedAnswer = await this.readCachedAnswer(answerCacheKey);
-    if (cachedAnswer && this.isLatestExchange(history, userQuery)) {
+    if (cachedAnswer && this.isLatestExchange(history, userQuery, cachedAnswer)) {
       // The thread is left untouched: this exchange is already at its end.
       return cachedAnswer;
     }
@@ -384,18 +395,24 @@ export class AiService {
   }
 
   /**
-   * True when the provider's latest turn is this same question, which is the
-   * only exchange a cached reply can stand in for without the thread and the
-   * answer disagreeing.
+   * True when the provider's latest turn is this same question answered the
+   * same way, which is the only exchange a cached reply can stand in for without
+   * the thread and the answer disagreeing. The answer is compared too: the same
+   * question asked against other figures is a different exchange.
    */
-  private isLatestExchange(history: any[], userQuery: string): boolean {
+  private isLatestExchange(
+    history: any[],
+    userQuery: string,
+    cachedAnswer: string,
+  ): boolean {
     if (history.length < 2) return false;
     const [question, answer] = history.slice(-2);
     return (
       question?.role === 'user' &&
       answer?.role === 'assistant' &&
       normalizeQuestion(String(question.content ?? '')) ===
-        normalizeQuestion(userQuery)
+        normalizeQuestion(userQuery) &&
+      String(answer.content ?? '').trim() === cachedAnswer.trim()
     );
   }
 

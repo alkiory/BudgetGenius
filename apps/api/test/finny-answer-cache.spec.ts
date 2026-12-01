@@ -39,6 +39,7 @@ const buildService = () => {
   const logger = { warn: jest.fn(), error: jest.fn(), log: jest.fn() };
   const userService = {
     getById: jest.fn().mockResolvedValue({ name: 'Test', overviews: {} }),
+    existsById: jest.fn().mockResolvedValue(true),
   };
   const redis = {
     get: jest.fn(async (key: string) => store.get(key) ?? null),
@@ -190,6 +191,27 @@ describe('AiService — answer cache', () => {
     expect(call).toHaveBeenCalledTimes(3);
   });
 
+  it('does not replay an answer the same question got for other figures', async () => {
+    const { service } = buildService();
+    // A -> B -> A with the same words: the A reply is cached and the question
+    // matches, but the thread's latest answer is the B one, so replaying A would
+    // leave the transcript and the rail telling different things.
+    const call = jest
+      .spyOn(service as any, 'callOpenAI')
+      .mockResolvedValueOnce('Con 300 € de saldo.')
+      .mockResolvedValueOnce('Con 120 € de saldo.')
+      .mockResolvedValueOnce('Con 300 € de saldo, otra vez.');
+
+    await service.analyzeFinancialData(7, '¿Cómo va mi balance?', { balance: -300 });
+    await service.analyzeFinancialData(7, '¿Cómo va mi balance?', { balance: -120 });
+    const third = await service.analyzeFinancialData(7, '¿Cómo va mi balance?', {
+      balance: -300,
+    });
+
+    expect(third).toBe('Con 300 € de saldo, otra vez.');
+    expect(call).toHaveBeenCalledTimes(3);
+  });
+
   it('refuses a deleted account before the cache can answer', async () => {
     const { service, userService } = buildService();
     jest.spyOn(service as any, 'callOpenAI').mockResolvedValue('Respuesta.');
@@ -198,10 +220,26 @@ describe('AiService — answer cache', () => {
     // still valid.
     await service.analyzeFinancialData(7, 'hola', CONTEXT);
     userService.getById.mockResolvedValue(null);
+    userService.existsById.mockResolvedValue(false);
 
     await expect(
       service.analyzeFinancialData(7, 'hola', CONTEXT),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('does not refuse the session when the account could not be read', async () => {
+    const { service, userService } = buildService();
+    // `getById` answers null for a query it could not run; the client logs out on
+    // a 401, so an unreadable database must surface as a retryable failure.
+    userService.getById.mockResolvedValue(null);
+    userService.existsById.mockRejectedValue(new Error('ETIMEDOUT'));
+
+    const error = await service
+      .analyzeFinancialData(7, 'hola', CONTEXT)
+      .catch((thrown: Error) => thrown);
+
+    expect(error).not.toBeInstanceOf(UnauthorizedException);
+    expect((error as Error).message).toBe('ETIMEDOUT');
   });
 
   it('does not cache the provider-failure message', async () => {
@@ -240,7 +278,10 @@ describe('AiService — answer cache', () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 
-  it('still answers when Redis is down for the thread as well', async () => {
+  it('still answers when the thread cannot be read or written', async () => {
+    // Service-level scope: this suite drives `analyzeFinancialData` directly, so
+    // it proves Finny recovers once a request reaches it. The Redis-backed rate
+    // limiter that runs in front of the route is not exercised here.
     const { service, redis } = buildService();
     redis.get.mockRejectedValue(new Error('ECONNREFUSED'));
     redis.set.mockRejectedValue(new Error('ECONNREFUSED'));
