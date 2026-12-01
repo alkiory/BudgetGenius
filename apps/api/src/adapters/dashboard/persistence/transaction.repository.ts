@@ -8,7 +8,45 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, MoreThan, Repository } from 'typeorm';
+import { EntityManager, LessThan, MoreThan, Repository } from 'typeorm';
+
+/** One row of an imported spreadsheet, as the import service normalizes it. */
+type ImportedRow = {
+  date: Date;
+  description: string;
+  category: string;
+  amount: number;
+  recurrence: string | null;
+};
+
+/** One category an import carries, created with the rows it belongs to. */
+type ImportedCategory = { name: string; value: number };
+
+/**
+ * Frozen identity of a spreadsheet row, stored with the transaction it
+ * created.
+ *
+ * Edits rewrite `description`, `category` and `amount` in place, so a replay
+ * that matched those live values saw an edited row as missing and inserted the
+ * original next to it. This key is written once at insertion and never
+ * updated, so a replay compares like with like.
+ */
+export const importRowKey = (row: {
+  date: Date | string;
+  description: string;
+  category: string;
+  amount: number;
+  recurrence: string | null;
+}): string =>
+  JSON.stringify([
+    typeof row.date === 'string'
+      ? row.date.slice(0, 10)
+      : row.date.toISOString().slice(0, 10),
+    row.description,
+    row.category,
+    Number(Number(row.amount).toFixed(2)),
+    row.recurrence ?? null,
+  ]);
 
 @Injectable()
 export class TransactionRepository {
@@ -170,15 +208,31 @@ export class TransactionRepository {
   async findImportReceipt(
     userId: number,
     idempotencyKey: string,
-  ): Promise<{ payloadHash: string; createdCount: number } | null> {
-    const rows: Array<{ payloadHash: string; createdCount: number }> =
-      await this.repo.query(
-        `SELECT "payloadHash", "createdCount"
-           FROM "bg_public"."transaction_import_receipts"
-          WHERE "userId" = $1 AND "idempotencyKey" = $2`,
-        [userId, idempotencyKey],
-      );
-    return rows[0] ?? null;
+  ): Promise<{
+    id: number;
+    payloadHash: string;
+    createdCount: number;
+    fingerprintVersion: number;
+  } | null> {
+    const rows: Array<{
+      id: number;
+      payloadHash: string;
+      createdCount: number;
+      fingerprintVersion: number;
+    }> = await this.repo.query(
+      `SELECT "id", "payloadHash", "createdCount", "fingerprintVersion"
+         FROM "bg_public"."transaction_import_receipts"
+        WHERE "userId" = $1 AND "idempotencyKey" = $2`,
+      [userId, idempotencyKey],
+    );
+    const row = rows[0];
+    return row
+      ? {
+          ...row,
+          id: Number(row.id),
+          fingerprintVersion: Number(row.fingerprintVersion),
+        }
+      : null;
   }
 
   /**
@@ -189,39 +243,168 @@ export class TransactionRepository {
   async insertImportWithReceipt({
     userId,
     items,
+    categories = [],
     idempotencyKey,
     payloadHash,
   }: {
     userId: number;
-    items: Array<{
-      date: Date;
-      description: string;
-      category: string;
-      amount: number;
-      recurrence: string | null;
-    }>;
+    items: ImportedRow[];
+    categories?: ImportedCategory[];
     idempotencyKey: string;
     payloadHash: string;
   }): Promise<number> {
     return this.repo.manager.transaction(async (manager) => {
       const now = new Date();
+      // `fingerprintVersion` 2 means this receipt's hash covers the rows and
+      // the categories the import writes; receipts from before that carry the
+      // column default and are compared with rows alone.
+      const [receipt]: Array<{ id: number }> = await manager.query(
+        `INSERT INTO "bg_public"."transaction_import_receipts"
+           ("userId", "idempotencyKey", "payloadHash", "createdCount", "tracksRows", "fingerprintVersion")
+         VALUES ($1, $2, $3, $4, true, 2)
+         RETURNING "id"`,
+        [userId, idempotencyKey, payloadHash, items.length],
+      );
+      const receiptId = Number(receipt.id);
       if (items.length > 0) {
         await manager.getRepository(Transaction).insert(
           items.map((item) => ({
             ...item,
+            importReceiptId: receiptId,
+            importSourceKey: importRowKey(item),
             user: { id: userId },
             createdAt: now,
             updatedAt: now,
           })),
         );
       }
-      await manager.query(
-        `INSERT INTO "bg_public"."transaction_import_receipts"
-           ("userId", "idempotencyKey", "payloadHash", "createdCount")
-         VALUES ($1, $2, $3, $4)`,
-        [userId, idempotencyKey, payloadHash, items.length],
-      );
+      // The categories travel with the rows: a request whose category list is
+      // rejected fails validation before anything is written, so the ledger
+      // never keeps transactions whose categories were refused.
+      await this.insertImportCategories(manager, userId, categories);
       return items.length;
+    });
+  }
+
+  /** Creates the categories of an import outside the receipt path. */
+  async insertCategories(
+    userId: number,
+    categories: ImportedCategory[],
+  ): Promise<void> {
+    if (!categories.length) return;
+    await this.insertImportCategories(this.repo.manager, userId, categories);
+  }
+
+  /**
+   * Creates the categories an import carries, skipping names the user already
+   * has. Runs inside the caller's transaction, so rows, receipt and categories
+   * are written or refused together.
+   */
+  private async insertImportCategories(
+    manager: EntityManager,
+    userId: number,
+    categories: ImportedCategory[],
+  ): Promise<void> {
+    if (!categories.length) return;
+    const existing: Array<{ name: string }> = await manager.query(
+      `SELECT "name" FROM "bg_public"."expense_categories" WHERE "userId" = $1`,
+      [userId],
+    );
+    const known = new Set(
+      existing.map((row) => row.name.trim().toLocaleLowerCase()),
+    );
+    const now = new Date();
+    for (const category of categories) {
+      const name = category.name.trim();
+      const key = name.toLocaleLowerCase();
+      if (!name || known.has(key)) continue;
+      known.add(key);
+      await manager.query(
+        `INSERT INTO "bg_public"."expense_categories"
+           ("name", "value", "userId", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5)`,
+        [name, category.value, userId, now, now],
+      );
+    }
+  }
+
+  /**
+   * Inserts the rows of a replayed import that no longer exist.
+   *
+   * Only the receipt's own rows are compared — the rest of the ledger is
+   * irrelevant — so a full deletion puts the whole import back and a partial
+   * one puts back just the deleted lines, without duplicating the survivors.
+   * The receipt row is locked while reconciling, so two simultaneous
+   * re-uploads of the same file cannot insert the same missing row twice.
+   */
+  async reconcileImport({
+    userId,
+    receiptId,
+    items,
+  }: {
+    userId: number;
+    receiptId: number;
+    items: ImportedRow[];
+  }): Promise<number> {
+    return this.repo.manager.transaction(async (manager) => {
+      const receipts: Array<{ id: number; tracksRows: boolean }> =
+        await manager.query(
+          `SELECT "id", "tracksRows"
+             FROM "bg_public"."transaction_import_receipts"
+            WHERE "id" = $1 AND "userId" = $2
+            FOR UPDATE`,
+          [receiptId, userId],
+        );
+      const receipt = receipts[0];
+      if (!receipt) return 0;
+
+      // A receipt written before rows were tracked cannot say what it created:
+      // its rows carry no source key, so an empty set does not mean "all were
+      // deleted". Those receipts keep the plain zero-insert replay instead of
+      // reinserting a batch that is most likely still there.
+      if (!receipt.tracksRows) return 0;
+
+      // The comparison uses the key frozen at insertion, not the row's current
+      // values: an edited transaction is still the same spreadsheet row.
+      const existing: Array<{ importSourceKey: string | null }> =
+        await manager.query(
+          `SELECT "importSourceKey"
+             FROM "bg_public"."transactions"
+            WHERE "userId" = $1 AND "importReceiptId" = $2`,
+          [userId, receiptId],
+        );
+
+      const present = new Map<string, number>();
+      for (const row of existing) {
+        if (!row.importSourceKey) continue;
+        present.set(
+          row.importSourceKey,
+          (present.get(row.importSourceKey) ?? 0) + 1,
+        );
+      }
+      const missing = items.filter((item) => {
+        const key = importRowKey(item);
+        const count = present.get(key) ?? 0;
+        if (count > 0) {
+          present.set(key, count - 1);
+          return false;
+        }
+        return true;
+      });
+      if (!missing.length) return 0;
+
+      const now = new Date();
+      await manager.getRepository(Transaction).insert(
+        missing.map((item) => ({
+          ...item,
+          importReceiptId: receiptId,
+          importSourceKey: importRowKey(item),
+          user: { id: userId },
+          createdAt: now,
+          updatedAt: now,
+        })),
+      );
+      return missing.length;
     });
   }
 

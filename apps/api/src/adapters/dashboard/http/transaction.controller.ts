@@ -150,6 +150,7 @@ export class TransactionController {
       req.user.userId,
       dto.transactions,
       idempotencyKey,
+      dto.categories,
     );
   }
   // #endregion Create Transaction

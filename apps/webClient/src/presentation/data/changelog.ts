@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.16",
+    date: "2026-12-01",
+    highlight: true,
+    title: {
+      en: "Your bank statements come in as they are",
+      es: "Tus extractos del banco entran tal cual",
+    },
+    description: {
+      en: "You can now import a sheet with only the date, the establishment or concept, and the amount, like the exports your bank gives you: those amounts are recorded as expenses, land in the Other category, and you can reassign them whenever you like. Headers that join two names with a slash are also recognised.",
+      es: "Ya puedes importar una hoja con solo la fecha, el establecimiento o concepto y el importe, como los extractos que te da el banco: esos importes se registran como gastos, entran en la categoría «Other» y los reclasificas cuando quieras. También se reconocen los encabezados que unen dos nombres con una barra.",
+    },
+  },
+  {
     version: "1.14",
     date: "2026-11-28",
-    highlight: true,
     title: {
       en: "Your edits wait for the connection",
       es: "Tus cambios esperan a la conexión",

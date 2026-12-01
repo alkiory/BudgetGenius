@@ -3,11 +3,14 @@ import { HttpTransactionRepository } from "@adapters/http/transaction.repository
 import { HttpExpenseCategoryRepository } from "@adapters/http/expense-category.repository";
 import { RootState } from "@adapters/store/rootStore";
 import {
+  PositiveSign,
   readCategorySpreadsheet,
-  readTransactionSpreadsheet,
+  readTransactionSpreadsheetDetailed,
 } from "@infrastructure/transactionSpreadsheetImport";
+import { spreadsheetImportKey } from "@infrastructure/spreadsheetImportKey";
 import { useQueryClient } from "@tanstack/react-query";
 import { AddTransactionModal } from "@presentation/components/dashboard/transaction/add-transaction-modal";
+import { ImportSignModal } from "@presentation/components/dashboard/transaction/import-sign-modal";
 import {
   FilterCriteria,
   FilterModal,
@@ -33,6 +36,11 @@ export default function TransactionsPage() {
   const importInput = useRef<HTMLInputElement>(null);
   const categoryImportInput = useRef<HTMLInputElement>(null);
   const [isImporting, setIsImporting] = useState(false);
+  // Resolver of the question asked when a file has no type column and mixes
+  // signs: until the user answers, nothing is written.
+  const [askPositiveSign, setAskPositiveSign] = useState<
+    ((sign: PositiveSign | null) => void) | null
+  >(null);
   // The API defaults to 50 rows. A spreadsheet import can contain up to
   // 1,000 transactions, so load that supported import size for the table's
   // own client-side pagination and filters.
@@ -62,10 +70,31 @@ export default function TransactionsPage() {
     if (!file) return;
     setIsImporting(true);
     try {
-      const rows = await readTransactionSpreadsheet(
+      // Derived from the file itself, so uploading the same spreadsheet a
+      // second time answers from the stored receipt instead of inserting the
+      // rows again.
+      const idempotencyKey = await spreadsheetImportKey(file);
+      const parsed = await readTransactionSpreadsheetDetailed(
         file,
         currency as "EUR" | "USD" | "COP",
       );
+      let rows = parsed.rows;
+      if (parsed.needsSignChoice) {
+        // A statement without a type column cannot say whether a positive amount
+        // is a deposit (bank) or a purchase (card), so the user picks before the
+        // signs reach the ledger.
+        const choice = await new Promise<PositiveSign | null>((resolve) =>
+          setAskPositiveSign(() => resolve),
+        );
+        if (!choice) return;
+        rows = (
+          await readTransactionSpreadsheetDetailed(
+            file,
+            currency as "EUR" | "USD" | "COP",
+            { positiveSign: choice },
+          )
+        ).rows;
+      }
       let importedCategories: Awaited<ReturnType<typeof readCategorySpreadsheet>> = [];
       try {
         importedCategories = await readCategorySpreadsheet(file);
@@ -81,15 +110,28 @@ export default function TransactionsPage() {
         const key = row.category.trim().toLocaleLowerCase();
         if (!categoryMap.has(key)) categoryMap.set(key, { name: row.category, value: 0 });
       }
-      await HttpExpenseCategoryRepository.importMany([...categoryMap.values()]);
-      const result = await HttpTransactionRepository.importTransactions(rows);
+      // The workbook's categories travel with the rows: the API validates both
+      // parts before writing either and commits them together, so a rejected
+      // category list cannot leave the ledger holding transactions whose
+      // categories were refused, and a replay never re-creates a category the
+      // user has since deleted.
+      const result = await HttpTransactionRepository.importTransactions(rows, {
+        idempotencyKey,
+        categories: [...categoryMap.values()],
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
         queryClient.invalidateQueries({ queryKey: ["recent-summary"] }),
         queryClient.invalidateQueries({ queryKey: ["user-expense-categories"] }),
       ]);
-      toast.success(t("transactions.importSpreadsheetSuccess", { count: result.created }));
+      toast.success(
+        result.replayed && result.created === 0
+          ? t("transactions.importSpreadsheetAlreadyImported", {
+              count: result.createdCount ?? rows.length,
+            })
+          : t("transactions.importSpreadsheetSuccess", { count: result.created }),
+      );
     } catch (error) {
       console.error("Transaction import failed:", error);
       const errorCode = error instanceof Error ? error.message : "";
@@ -303,6 +345,20 @@ export default function TransactionsPage() {
         onApplyFilters={handleApplyFilters}
         currentFilters={filters}
       />
+
+      {askPositiveSign && (
+        <ImportSignModal
+          isOpen
+          onChoose={(sign) => {
+            askPositiveSign(sign);
+            setAskPositiveSign(null);
+          }}
+          onClose={() => {
+            askPositiveSign(null);
+            setAskPositiveSign(null);
+          }}
+        />
+      )}
 
       {/* This is the pagination that will be implemented in the future */}
       {/* <div>

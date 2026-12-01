@@ -19,6 +19,8 @@ const makeTransactionRepo = () => ({
   linkBudgetCategories: jest.fn().mockResolvedValue(0),
   findImportReceipt: jest.fn().mockResolvedValue(null),
   insertImportWithReceipt: jest.fn().mockResolvedValue(0),
+  reconcileImport: jest.fn().mockResolvedValue(0),
+  insertCategories: jest.fn().mockResolvedValue(undefined),
   findBestBudgetCategoryId: jest.fn().mockResolvedValue(null),
   findOwnedBudgetCategoryId: jest.fn().mockResolvedValue(null),
   // The update path reads the current row to keep a savings deposit linked;
@@ -194,7 +196,9 @@ describe('TransactionService — D2.2 attribution', () => {
       transactionRepo.insertImportWithReceipt.mock.calls[0][0];
 
     transactionRepo.findImportReceipt.mockResolvedValue({
+      id: 7,
       payloadHash,
+      fingerprintVersion: 2,
       createdCount: 1,
     });
     const replay = await service.importTransactions(
@@ -209,7 +213,175 @@ describe('TransactionService — D2.2 attribution', () => {
       skippedDuplicates: 0,
       replayed: true,
     });
+    expect(transactionRepo.reconcileImport).toHaveBeenCalledWith({
+      userId: 1,
+      receiptId: 7,
+      items: [expect.objectContaining({ description: 'Cena' })],
+    });
     expect(transactionRepo.insertImportWithReceipt).toHaveBeenCalledTimes(1);
+    // Nothing was missing, so the retry inserts nothing and does not relink.
+    expect(transactionRepo.linkBudgetCategories).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the deleted rows of a replayed import back', async () => {
+    const items = [
+      {
+        date: '2026-11-10',
+        description: 'Cena',
+        category: 'Restaurantes',
+        amount: -12,
+      },
+    ] as never;
+
+    transactionRepo.insertImportWithReceipt.mockResolvedValue(1);
+    await service.importTransactions(1, items, 'import-key-1234');
+    const { payloadHash } =
+      transactionRepo.insertImportWithReceipt.mock.calls[0][0];
+
+    transactionRepo.findImportReceipt.mockResolvedValue({
+      id: 7,
+      payloadHash,
+      fingerprintVersion: 2,
+      createdCount: 1,
+    });
+    transactionRepo.reconcileImport.mockResolvedValue(1);
+
+    const replay = await service.importTransactions(
+      1,
+      items,
+      'import-key-1234',
+    );
+
+    expect(replay).toEqual({
+      created: 1,
+      createdCount: 1,
+      skippedDuplicates: 0,
+      replayed: true,
+    });
+    // Restored rows deserve the same budget attribution as a fresh import.
+    expect(transactionRepo.linkBudgetCategories).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes the workbook categories inside the receipt transaction', async () => {
+    await service.importTransactions(
+      1,
+      [
+        {
+          date: '2026-11-10',
+          description: 'Cena',
+          category: 'Restaurantes',
+          amount: -12,
+        },
+      ] as never,
+      'import-key-1234',
+      [{ name: 'Restaurantes', value: 0 }],
+    );
+
+    // Categories travel with the rows so both are validated and written
+    // together, instead of a second request that can fail on its own.
+    expect(transactionRepo.insertImportWithReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categories: [{ name: 'Restaurantes', value: 0 }],
+      }),
+    );
+  });
+
+  it('does not recreate categories when the import is replayed', async () => {
+    const items = [
+      {
+        date: '2026-11-10',
+        description: 'Cena',
+        category: 'Restaurantes',
+        amount: -12,
+      },
+    ] as never;
+
+    const categories = [{ name: 'Restaurantes', value: 0 }];
+    transactionRepo.insertImportWithReceipt.mockResolvedValue(1);
+    await service.importTransactions(1, items, 'import-key-1234', categories);
+    const { payloadHash } =
+      transactionRepo.insertImportWithReceipt.mock.calls[0][0];
+
+    transactionRepo.findImportReceipt.mockResolvedValue({
+      id: 7,
+      payloadHash,
+      fingerprintVersion: 2,
+      createdCount: 1,
+    });
+    transactionRepo.insertImportWithReceipt.mockClear();
+    transactionRepo.insertCategories.mockClear();
+
+    await service.importTransactions(1, items, 'import-key-1234', categories);
+
+    // A category the user deleted since the import must stay deleted.
+    expect(transactionRepo.insertCategories).not.toHaveBeenCalled();
+    expect(transactionRepo.insertImportWithReceipt).not.toHaveBeenCalled();
+  });
+
+  it('replays when the same categories come back with the same rows', async () => {
+    const items = [
+      {
+        date: '2026-11-10',
+        description: 'Cena',
+        category: 'Restaurantes',
+        amount: -12,
+      },
+    ] as never;
+    const categories = [{ name: 'Restaurantes', value: 750 }];
+
+    transactionRepo.insertImportWithReceipt.mockResolvedValue(1);
+    await service.importTransactions(1, items, 'import-key-1234', categories);
+    const { payloadHash } =
+      transactionRepo.insertImportWithReceipt.mock.calls[0][0];
+
+    transactionRepo.findImportReceipt.mockResolvedValue({
+      id: 7,
+      payloadHash,
+      fingerprintVersion: 2,
+      createdCount: 1,
+    });
+
+    const replay = await service.importTransactions(
+      1,
+      items,
+      'import-key-1234',
+      categories,
+    );
+
+    expect(replay).toMatchObject({ replayed: true, created: 0 });
+  });
+
+  it('rejects a reused key whose category values changed', async () => {
+    const items = [
+      {
+        date: '2026-11-10',
+        description: 'Alquiler',
+        category: 'Housing',
+        amount: -750,
+      },
+    ] as never;
+
+    transactionRepo.insertImportWithReceipt.mockResolvedValue(1);
+    await service.importTransactions(1, items, 'import-key-1234', [
+      { name: 'Housing', value: 750 },
+    ]);
+    const { payloadHash } =
+      transactionRepo.insertImportWithReceipt.mock.calls[0][0];
+
+    transactionRepo.findImportReceipt.mockResolvedValue({
+      id: 7,
+      payloadHash,
+      fingerprintVersion: 2,
+      createdCount: 1,
+    });
+
+    // The categories are part of what the import writes, so a changed batch is
+    // a different payload — not a replay that silently keeps the old value.
+    await expect(
+      service.importTransactions(1, items, 'import-key-1234', [
+        { name: 'Housing', value: 800 },
+      ]),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('rejects a reused key with a different payload', async () => {

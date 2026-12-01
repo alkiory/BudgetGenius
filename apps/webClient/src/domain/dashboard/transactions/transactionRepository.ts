@@ -27,7 +27,19 @@ export interface TransactionRepository {
   }): Promise<Transaction>;
   importTransactions(
     transactions: NewTransactionInput[],
-  ): Promise<{ created: number }>;
+    // The import carries an idempotency key so retries and re-uploads of the
+    // same file replay the stored outcome instead of inserting twice, and the
+    // workbook's categories so both are written together.
+    options?: {
+      idempotencyKey?: string;
+      categories?: Array<{ name: string; value: number }>;
+    },
+  ): Promise<{
+    created: number;
+    createdCount?: number;
+    skippedDuplicates?: number;
+    replayed?: boolean;
+  }>;
   updateTransaction({
     dto,
   }: {
