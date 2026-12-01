@@ -9,6 +9,7 @@
 
 import { AiService } from '@application/ai/ai.service';
 import { sealSecret } from '@infrastructure/crypto/secret-box';
+import { UnauthorizedException } from '@nestjs/common';
 
 const keyRow = (secret: string) => ({
   id: 1,
@@ -149,6 +150,60 @@ describe('AiService — answer cache', () => {
     expect(call).toHaveBeenCalledTimes(2);
   });
 
+  it('does not reuse an answer once another topic came after it', async () => {
+    const { service, store } = buildService();
+    // The rail sends the question alone; the provider reads the thread to
+    // resolve "there". Replaying the grocery reply for a follow-up asked after
+    // the transport topic would answer about the wrong category.
+    const call = jest
+      .spyOn(service as any, 'callOpenAI')
+      .mockResolvedValueOnce('En alimentación gastaste 120 €.')
+      .mockResolvedValueOnce('En transporte gastaste 40 €.')
+      .mockResolvedValueOnce('En alimentación gastaste 120 €.');
+
+    await service.analyzeFinancialData(7, '¿Cuánto gasté en alimentación?', CONTEXT);
+    await service.analyzeFinancialData(7, '¿Cuánto gasté en transporte?', CONTEXT);
+    const third = await service.analyzeFinancialData(
+      7,
+      '¿Cuánto gasté en alimentación?',
+      CONTEXT,
+    );
+
+    expect(third).toBe('En alimentación gastaste 120 €.');
+    expect(call).toHaveBeenCalledTimes(3);
+    // The provider saw the whole thread, with the replayed answer recorded as a
+    // real turn instead of being skipped.
+    expect(JSON.parse(store.get('ai_history:7') ?? '[]')).toHaveLength(6);
+  });
+
+  it('replays a question only while it is the latest turn', async () => {
+    const { service } = buildService();
+    const call = jest
+      .spyOn(service as any, 'callOpenAI')
+      .mockResolvedValue('Respuesta.');
+
+    await service.analyzeFinancialData(7, 'hola', CONTEXT);
+    await service.analyzeFinancialData(7, 'hola', CONTEXT);
+    await service.analyzeFinancialData(7, 'otra cosa', CONTEXT);
+    await service.analyzeFinancialData(7, 'hola', CONTEXT);
+
+    expect(call).toHaveBeenCalledTimes(3);
+  });
+
+  it('refuses a deleted account before the cache can answer', async () => {
+    const { service, userService } = buildService();
+    jest.spyOn(service as any, 'callOpenAI').mockResolvedValue('Respuesta.');
+
+    // The reply is in the cache, then the account is deleted while its token is
+    // still valid.
+    await service.analyzeFinancialData(7, 'hola', CONTEXT);
+    userService.getById.mockResolvedValue(null);
+
+    await expect(
+      service.analyzeFinancialData(7, 'hola', CONTEXT),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('does not cache the provider-failure message', async () => {
     const { service, redis } = buildService();
     const call = jest
@@ -182,6 +237,21 @@ describe('AiService — answer cache', () => {
     await expect(
       service.analyzeFinancialData(7, 'hola', CONTEXT),
     ).resolves.toBe('Respuesta.');
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it('still answers when Redis is down for the thread as well', async () => {
+    const { service, redis } = buildService();
+    redis.get.mockRejectedValue(new Error('ECONNREFUSED'));
+    redis.set.mockRejectedValue(new Error('ECONNREFUSED'));
+    const call = jest
+      .spyOn(service as any, 'callOpenAI')
+      .mockResolvedValue('Respuesta.');
+
+    await expect(
+      service.analyzeFinancialData(7, 'hola', CONTEXT),
+    ).resolves.toBe('Respuesta.');
+    // The failed write must not be reported as a provider fault either.
     expect(call).toHaveBeenCalledTimes(1);
   });
 });

@@ -10,7 +10,7 @@ import {
   resolveBaseUrl,
 } from '@domain/superadmin/provider-endpoint';
 import { openSecret } from '@infrastructure/crypto/secret-box';
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
 import OpenAI from 'openai';
@@ -42,7 +42,9 @@ export interface FinnyAdminStatusView extends FinnyStatusView {
 const FAILURE_WINDOW_MS = 15 * 60_000;
 
 /** A repeated question with unchanged data reuses the answer already paid for.
- * The context hash is part of the cache key, so edited figures miss. */
+ * The context hash is part of the cache key, and a hit only counts while that
+ * exchange is still the latest turn of the thread — see `isLatestExchange`.
+ */
 const ANSWER_CACHE_TTL_SECONDS = 30 * 60;
 
 export class FinnyConfigError extends Error {
@@ -100,21 +102,31 @@ export class AiService {
       );
     }
 
+    // The account is read before anything else: a token that outlives the
+    // account it was issued for must not reach Finny, not even through a
+    // reply cached before the deletion.
+    const user = await this.userService.getById(userId);
+    if (!user) throw new UnauthorizedException('Account no longer exists.');
+
+    // 1. Recuperar historial de Redis
+    const history = await this.getHistory(userId);
+
     // A repeated question against the same figures returns the stored answer
-    // instead of paying the provider twice. The thread is left untouched: the
-    // exchange is already in the history from the call that produced it.
+    // instead of paying the provider twice. Only the exchange the provider
+    // already answered as its latest turn may be replayed: with another topic
+    // in between, the transcript no longer matches the reply, so the same words
+    // would come back with the figures of the old subject and the next
+    // follow-up would be read against the wrong turn.
     const answerCacheKey = this.answerCacheKey(
       userId,
       userQuery,
       contextData,
     );
     const cachedAnswer = await this.readCachedAnswer(answerCacheKey);
-    if (cachedAnswer) return cachedAnswer;
-
-    const user = await this.userService.getById(userId);
-
-    // 1. Recuperar historial de Redis
-    const history = await this.getHistory(userId);
+    if (cachedAnswer && this.isLatestExchange(history, userQuery)) {
+      // The thread is left untouched: this exchange is already at its end.
+      return cachedAnswer;
+    }
 
     // 2. Construir el System Prompt dinámico
     const systemPrompt = this.buildSystemPrompt(user, contextData);
@@ -322,7 +334,17 @@ export class AiService {
   // --- Lógica de Historial (Redis) ---
   private async getHistory(userId: number): Promise<any[]> {
     const key = `${this.HISTORY_PREFIX}${userId}`;
-    const data = await this.redis.get(key);
+    let data: string | null;
+    try {
+      data = await this.redis.get(key);
+    } catch (error) {
+      // Without the thread the provider loses its context, but the answer the
+      // user is waiting for must still be produced.
+      this.logger.warn(
+        `Could not read Finny's thread: ${(error as Error).message}`,
+      );
+      return [];
+    }
     if (!data) return [];
     try {
       const parsed = JSON.parse(data);
@@ -340,16 +362,40 @@ export class AiService {
     userQuery: string,
     aiResponse: string,
   ) {
-    const history = await this.getHistory(userId);
-    history.push({ role: 'user', content: userQuery });
-    history.push({ role: 'assistant', content: aiResponse });
+    try {
+      const history = await this.getHistory(userId);
+      history.push({ role: 'user', content: userQuery });
+      history.push({ role: 'assistant', content: aiResponse });
 
-    // Mantener solo los últimos N mensajes
-    const trimmedHistory = history.slice(-this.MAX_HISTORY_MESSAGES);
-    await this.redis.set(
-      `${this.HISTORY_PREFIX}${userId}`,
-      JSON.stringify(trimmedHistory),
-      3600, // Expira en 1 hora de inactividad
+      // Mantener solo los últimos N mensajes
+      const trimmedHistory = history.slice(-this.MAX_HISTORY_MESSAGES);
+      await this.redis.set(
+        `${this.HISTORY_PREFIX}${userId}`,
+        JSON.stringify(trimmedHistory),
+        3600, // Expira en 1 hora de inactividad
+      );
+    } catch (error) {
+      // The reply already exists: losing the thread costs the next turn its
+      // context, not this answer, and must not be mistaken for a provider fault.
+      this.logger.warn(
+        `Could not save Finny's thread: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * True when the provider's latest turn is this same question, which is the
+   * only exchange a cached reply can stand in for without the thread and the
+   * answer disagreeing.
+   */
+  private isLatestExchange(history: any[], userQuery: string): boolean {
+    if (history.length < 2) return false;
+    const [question, answer] = history.slice(-2);
+    return (
+      question?.role === 'user' &&
+      answer?.role === 'assistant' &&
+      normalizeQuestion(String(question.content ?? '')) ===
+        normalizeQuestion(userQuery)
     );
   }
 

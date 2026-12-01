@@ -130,11 +130,15 @@ const components: Components = {
 
 export function FinnyMarkdown({ content }: { content: string }) {
   const fence = WRAPPING_FENCE.exec(content);
+  // A reply that opens and closes two separate blocks matches the same pattern
+  // with everything between them inside; stripping both ends would leave the
+  // inner fences unbalanced and turn the prose between them into code.
+  const singleBlock = fence !== null && !fence[1].includes("```");
 
   return (
     <div className="space-y-2">
       <Markdown allowedElements={ALLOWED_ELEMENTS} components={components}>
-        {fence ? fence[1] : content}
+        {singleBlock ? fence[1] : content}
       </Markdown>
     </div>
   );

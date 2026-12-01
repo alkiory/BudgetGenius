@@ -30,7 +30,27 @@ const ANSWER_WRAPPED_IN_FENCE = "```markdown\n" + ANSWER_WITH_RULES + "\n```";
 const render = (content: string) =>
   renderToStaticMarkup(<FinnyMarkdown content={content} />);
 
+const TWO_BLOCKS = [
+  "```json",
+  '{"a":1}',
+  "```",
+  "",
+  "Entre bloques.",
+  "",
+  "```json",
+  '{"b":2}',
+  "```",
+].join("\n");
+
 describe("FinnyMarkdown", () => {
+  it("keeps two separate code blocks from swallowing the prose between them", () => {
+    const html = render(TWO_BLOCKS);
+
+    expect(html.match(/<pre/g)).toHaveLength(2);
+    // The sentence stays prose: only one block is unwrapped, never both ends.
+    expect(html).toMatch(/<\/pre>[\s\S]*Entre bloques\.[\s\S]*<pre/);
+  });
+
   it("renders headings, bullets and bold labels instead of raw Markdown", () => {
     const html = render(ANSWER_WITH_RULES);
 
