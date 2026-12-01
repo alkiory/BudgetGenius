@@ -31,6 +31,23 @@ const calendarDay = (value: Date | string): string =>
     ? value.slice(0, 10)
     : value.toISOString().slice(0, 10);
 
+/**
+ * Deterministic form of the categories an import writes, so the receipt can
+ * fingerprint them: the same batch sent in another order is the same write,
+ * and a changed value is a different one.
+ */
+const canonicalCategories = (
+  categories: Array<{ name: string; value: number }>,
+): string =>
+  JSON.stringify(
+    [...categories]
+      .map((category) => ({
+        name: category.name.trim(),
+        value: Number(category.value),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.value - b.value),
+  );
+
 /** Case-insensitive category key used to detect an unchanged category. */
 const categoryKey = (name: string | undefined): string =>
   (name ?? '').trim().toLowerCase();
@@ -81,11 +98,16 @@ export class TransactionService {
    * Exact duplicate lines inside the same payload are dropped and reported
    * as `skippedDuplicates` (two identical coffees on different days are
    * still kept: the date is part of the identity).
+   *
+   * `categories` are the workbook's own categories. They are written with the
+   * rows and the receipt, so both halves are validated together and a replay
+   * never re-creates a category the user deleted after the import.
    */
   async importTransactions(
     userId: number,
     items: ImportTransactionItemDto[],
     idempotencyKey?: string,
+    categories?: Array<{ name: string; value: number }>,
   ) {
     const user = await this.userRepo.findById(userId);
     if (!user) throw new NotFoundException('User not found');
@@ -118,32 +140,52 @@ export class TransactionService {
         );
       }
 
-      const payloadHash = createHash('sha256')
-        .update(
-          JSON.stringify(
-            deduped.map((item) => ({
-              date: calendarDay(item.date),
-              description: item.description,
-              category: item.category,
-              amount: item.amount,
-              recurrence: item.recurrence,
-            })),
-          ),
-        )
+      const rowsPayload = JSON.stringify(
+        deduped.map((item) => ({
+          date: calendarDay(item.date),
+          description: item.description,
+          category: item.category,
+          amount: item.amount,
+          recurrence: item.recurrence,
+        })),
+      );
+      // Version 2 covers the categories written with the rows. Version 1 (the
+      // column default, kept by every receipt written before that) hashed the
+      // rows alone, so a retry of an older import still matches while a reused
+      // key with a changed category batch is a conflict instead of a silent
+      // "already imported".
+      const payloadHash = createHash('sha256').update(rowsPayload).digest('hex');
+      const payloadFingerprint = createHash('sha256')
+        .update(`${rowsPayload}\n${canonicalCategories(categories ?? [])}`)
         .digest('hex');
+      const expectedHash = (version: number) =>
+        version >= 2 ? payloadFingerprint : payloadHash;
 
       const existing = await this.transactionRepo.findImportReceipt(
         userId,
         key,
       );
       if (existing) {
-        if (existing.payloadHash !== payloadHash) {
+        if (existing.payloadHash !== expectedHash(existing.fingerprintVersion)) {
           throw new ConflictException(
             'Idempotency-Key reused with a different payload',
           );
         }
+        // A retry is answered from the receipt, but the rows it created can
+        // have been deleted since. Reconcile only what is missing from that
+        // receipt's own set: an ordinary retry still inserts nothing, while a
+        // full or partial deletion comes back without duplicating the rows
+        // that survived.
+        const restored = await this.transactionRepo.reconcileImport({
+          userId,
+          receiptId: existing.id,
+          items: deduped,
+        });
+        if (restored > 0) {
+          await this.transactionRepo.linkBudgetCategories(userId);
+        }
         return {
-          created: 0,
+          created: restored,
           createdCount: existing.createdCount,
           skippedDuplicates,
           replayed: true,
@@ -154,8 +196,9 @@ export class TransactionService {
         await this.transactionRepo.insertImportWithReceipt({
           userId,
           items: deduped,
+          categories: categories ?? [],
           idempotencyKey: key,
-          payloadHash,
+          payloadHash: payloadFingerprint,
         });
       } catch (error) {
         // Concurrent retry won the unique constraint: replay its receipt if
@@ -167,7 +210,10 @@ export class TransactionService {
             userId,
             key,
           );
-          if (winner?.payloadHash === payloadHash) {
+          if (
+            winner &&
+            winner.payloadHash === expectedHash(winner.fingerprintVersion)
+          ) {
             return {
               created: 0,
               createdCount: winner.createdCount,
@@ -193,6 +239,7 @@ export class TransactionService {
     }
 
     await this.transactionRepo.createMany(deduped, userId);
+    await this.transactionRepo.insertCategories(userId, categories ?? []);
     await this.transactionRepo.linkBudgetCategories(userId);
     return { created: deduped.length, skippedDuplicates, replayed: false };
   }

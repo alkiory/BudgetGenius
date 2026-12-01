@@ -2,6 +2,22 @@
 
 ---
 
+## [v1.16.1] — 2026-12-01
+
+### Fixed
+
+- mirror a card statement's refunds too (`f663404`)
+- ask which side a positive amount is on (`4526124`)
+- read card statements by their labels, not by the sign (`0326ee2`)
+- keep signed statement deposits as income (`1578218`)
+- read annotated and debit/credit direction columns (`8798918`)
+- stop rejecting long memos and stale category batches (`b181f2b`)
+- keep imported rows identifiable after edits and retries (`0a286c6`)
+- import bank statements without losing income or repeats (`a69f532`)
+- import bank statements and skip a repeated upload (`4d76038`)
+
+---
+
 ## [v1.16.0] — 2026-11-30
 
 ### Added
