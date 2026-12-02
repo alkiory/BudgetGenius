@@ -22,7 +22,9 @@ import {
   Calendar,
   Check,
   CreditCard,
+  Pause,
   Pencil,
+  Play,
   Plus,
   RefreshCw,
   Trash2,
@@ -210,6 +212,7 @@ export function ScheduledPaymentsPanel() {
 
   const { data: payments, isLoading } = useScheduledPayments();
   const payPayment = usePayScheduledPayment();
+  const updatePayment = useUpdateScheduledPayment();
   const deletePayment = useDeleteScheduledPayment();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -251,6 +254,28 @@ export function ScheduledPaymentsPanel() {
     });
   };
 
+  /**
+   * Pausing keeps the schedule and its date; it just stops counting as
+   * pending. Reactivating puts it back in the list with the same figures.
+   */
+  const handleToggleActive = (payment: ScheduledPayment) => {
+    updatePayment.mutate(
+      { id: payment.id, payment: { active: !payment.active } },
+      {
+        onSuccess: () =>
+          successToast(
+            payment.active
+              ? t("payments.pausedToast", { name: payment.name })
+              : t("payments.resumedToast", { name: payment.name }),
+            3000,
+            "payment-toggled",
+          ),
+        onError: () =>
+          errorToast(t("payments.toggleError"), 3000, "payment-toggled"),
+      },
+    );
+  };
+
   const handleDelete = (payment: ScheduledPayment) => {
     confirmToast(t("payments.deleteConfirm", { name: payment.name }), {
       onConfirm: async () => {
@@ -266,8 +291,12 @@ export function ScheduledPaymentsPanel() {
     });
   };
 
-  const pending = (payments ?? []).filter((payment) => payment.active);
-  const dueSoon = pending.filter((payment) => {
+  const activePayments = (payments ?? []).filter((payment) => payment.active);
+  const pausedPayments = (payments ?? []).filter((payment) => !payment.active);
+  // Paused schedules stay visible at the end of the list, so they can be
+  // brought back instead of disappearing the moment they are paused.
+  const orderedPayments = [...activePayments, ...pausedPayments];
+  const dueSoon = activePayments.filter((payment) => {
     const days = daysUntil(payment.nextDueDate);
     return days >= 0 && days <= 30;
   });
@@ -306,7 +335,7 @@ export function ScheduledPaymentsPanel() {
 
       {isLoading ? (
         <Loader />
-      ) : pending.length > 0 ? (
+      ) : orderedPayments.length > 0 ? (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
@@ -314,7 +343,7 @@ export function ScheduledPaymentsPanel() {
                 {t("payments.pendingCount")}
               </p>
               <p className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
-                {pending.length}
+                {activePayments.length}
               </p>
             </div>
             <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
@@ -336,8 +365,9 @@ export function ScheduledPaymentsPanel() {
           </div>
 
           <ul className="space-y-3">
-            {pending.map((payment) => {
+            {orderedPayments.map((payment) => {
               const due = dueLabel(payment.nextDueDate);
+              const isPaused = !payment.active;
               const isIncome = payment.direction === "income";
               const cardLabel = payment.card
                 ? payment.card.last4
@@ -347,7 +377,11 @@ export function ScheduledPaymentsPanel() {
               return (
                 <li
                   key={payment.id}
-                  className="rounded-2xl border border-slate-200/80 bg-white/70 p-4 transition-colors hover:border-teal-500/40 dark:border-white/10 dark:bg-white/[0.03]"
+                  className={`rounded-2xl border bg-white/70 p-4 transition-colors dark:bg-white/[0.03] ${
+                    isPaused
+                      ? "border-dashed border-slate-300/80 opacity-70 dark:border-white/15"
+                      : "border-slate-200/80 hover:border-teal-500/40 dark:border-white/10"
+                  }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex min-w-0 items-start gap-3">
@@ -380,6 +414,11 @@ export function ScheduledPaymentsPanel() {
                               {t("payments.income")}
                             </span>
                           )}
+                          {isPaused && (
+                            <span className="rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                              {t("payments.paused")}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -405,16 +444,32 @@ export function ScheduledPaymentsPanel() {
                     </div>
                   </div>
 
-                  <div className="mt-3 flex justify-end gap-2 border-t border-slate-200/70 pt-3 dark:border-white/[0.07]">
+                  <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-200/70 pt-3 dark:border-white/[0.07]">
+                    {!isPaused && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1"
+                        onClick={() => handlePay(payment)}
+                        disabled={payPayment.isPending}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {t("payments.markPaid")}
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
                       className="gap-1"
-                      onClick={() => handlePay(payment)}
-                      disabled={payPayment.isPending}
+                      onClick={() => handleToggleActive(payment)}
+                      disabled={updatePayment.isPending}
                     >
-                      <Check className="h-3.5 w-3.5" />
-                      {t("payments.markPaid")}
+                      {isPaused ? (
+                        <Play className="h-3.5 w-3.5" />
+                      ) : (
+                        <Pause className="h-3.5 w-3.5" />
+                      )}
+                      {isPaused ? t("payments.resume") : t("payments.pause")}
                     </Button>
                     <button
                       type="button"

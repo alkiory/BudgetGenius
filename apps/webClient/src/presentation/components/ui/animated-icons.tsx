@@ -46,7 +46,9 @@ import { MailIcon as MailGlyph } from "@animateicons/react/lucide/mail-icon";
 import { MenuIcon as MenuGlyph } from "@animateicons/react/lucide/menu-icon";
 import { MoonIcon as MoonGlyph } from "@animateicons/react/lucide/moon-icon";
 import { PanelRightCloseIcon as PanelRightCloseGlyph } from "@animateicons/react/lucide/panel-right-close-icon";
+import { PauseIcon as PauseGlyph } from "@animateicons/react/lucide/pause-icon";
 import { PencilIcon as PencilGlyph } from "@animateicons/react/lucide/pencil-icon";
+import { PlayIcon as PlayGlyph } from "@animateicons/react/lucide/play-icon";
 import { PhoneIcon as PhoneGlyph } from "@animateicons/react/lucide/phone-icon";
 import { ChartPieIcon as PieChartGlyph } from "@animateicons/react/lucide/chart-pie-icon";
 import { PiggyBankIcon as PiggyBankGlyph } from "@animateicons/react/lucide/piggy-bank-icon";
@@ -118,7 +120,9 @@ const Mail = createAnimatedIcon(MailGlyph);
 const Menu = createAnimatedIcon(MenuGlyph);
 const Moon = createAnimatedIcon(MoonGlyph);
 const PanelRightClose = createAnimatedIcon(PanelRightCloseGlyph);
+const Pause = createAnimatedIcon(PauseGlyph);
 const Pencil = createAnimatedIcon(PencilGlyph);
+const Play = createAnimatedIcon(PlayGlyph);
 const Phone = createAnimatedIcon(PhoneGlyph);
 const PieChart = createAnimatedIcon(PieChartGlyph);
 const PiggyBank = createAnimatedIcon(PiggyBankGlyph);
@@ -193,12 +197,14 @@ export {
   Menu,
   Moon,
   PanelRightClose,
+  Pause,
   Pencil,
   Phone,
   PieChart,
   PieChart as PieChartIcon,
   PiggyBank,
   Utensils as Pizza,
+  Play,
   Plus,
   RefreshCw,
   Send,
