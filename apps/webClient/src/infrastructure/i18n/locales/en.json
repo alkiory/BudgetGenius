@@ -709,7 +709,7 @@
   "landing": {
     "heroBadge": "100% Free · All features included",
     "heroTitle": "Take control of your money — 100% free.",
-    "heroSubtitle": "Track expenses, plan budgets, hit your goals — and chat with Finny, your bilingual AI sidekick. Every feature, included from day one. No paywall, no card.",
+    "heroSubtitle": "Track expenses, plan budgets, hit your goals and ask Finny, your bilingual AI sidekick. My Kinyuu keeps the whole picture in one place, on the web and on Android.",
     "getStarted": "Start free",
     "seeHowItWorks": "See how it works",
     "featuresTitle": "Everything you need to manage your money",
@@ -739,7 +739,7 @@
     "sectionFeatures": {
       "badge": "Features",
       "title": "Everything you need, nothing you don't",
-      "subtitle": "Three My Kinyuu pillars that keep your money on track, every day.",
+      "subtitle": "The three things My Kinyuu does for your money, every day.",
       "items": {
         "track": {
           "eyebrow": "01 / Track",
@@ -852,7 +852,7 @@
     "sectionFinalCta": {
       "badge": "Get started",
       "title": "Your money is waiting.",
-      "subtitle": "Sign up in under a minute. No card, no commitment. Every feature included from day one."
+      "subtitle": "Create your My Kinyuu account in under a minute — no card, no commitment, every feature already included."
     },
     "hamburger": {
       "open": "Open menu",
