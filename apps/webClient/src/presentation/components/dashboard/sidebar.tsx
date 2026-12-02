@@ -22,6 +22,7 @@ import {
   ChevronRight,
   Menu,
   User,
+  Wallet,
 } from "@presentation/components/ui/animated-icons";
 import { catalogHref } from "@presentation/utils/catalog";
 import { RoutePaths } from "@presentation/utils/routes";
@@ -73,6 +74,12 @@ const navigation: NavItem[] = [
     href: RoutePaths.App + "/" + RoutePaths.Income,
     icon: DollarSign,
     i18nKey: "routes.app.dashboard.income",
+  },
+  {
+    key: "cards",
+    href: RoutePaths.App + "/" + RoutePaths.Cards,
+    icon: Wallet,
+    i18nKey: "routes.app.dashboard.cards",
   },
   {
     key: "family",

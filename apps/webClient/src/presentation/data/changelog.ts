@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.21",
+    version: "1.22",
     date: "2026-12-02",
     highlight: true,
+    title: {
+      en: "Your cards, with their balance in sight",
+      es: "Tus tarjetas, con su saldo a la vista",
+    },
+    description: {
+      en: "There is a new Cards section where you type in your debit and credit cards yourself: a name, the last four digits, what you have available and, on credit cards, the limit the bank approved. You can edit any of those figures whenever you like and remove a card when you stop using it. Nothing connects to your bank, so the numbers are yours to keep up to date.",
+      es: "Hay una sección nueva de Tarjetas donde tú mismo añades tus tarjetas de débito y crédito: un nombre, los últimos cuatro dígitos, lo que tienes disponible y, en las de crédito, el límite que aprobó el banco. Puedes editar cualquiera de esos datos cuando quieras y quitar una tarjeta cuando dejes de usarla. No se conecta con tu banco, así que los números los mantienes tú al día.",
+    },
+  },
+  {
+    version: "1.21",
+    date: "2026-12-02",
     title: {
       en: "Invite with a QR and make it yours with a photo",
       es: "Invita con un QR y ponle tu foto",
