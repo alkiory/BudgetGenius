@@ -36,68 +36,41 @@ const policyHref = lang === "en" ? "/cookie-policy/" : "/es/cookie-policy/";
   </div>
 </aside>
 
-<script is:inline>
-  (() => {
-    const KEY = "mykinyuu.cookieConsent";
-    const VERSION = 1;
-    const root = document.getElementById("cookie-consent");
-    if (!root) return;
+<script>
+  import {
+    clearCookieConsent,
+    readCookieConsent,
+    saveCookieConsent,
+  } from "../../../webClient/src/infrastructure/cookie-consent";
 
-    const read = () => {
-      try {
-        return JSON.parse(localStorage.getItem(KEY) || "null");
-      } catch {
-        return null;
-      }
-    };
+  const root = document.getElementById("cookie-consent");
 
-    const isStored = (value) =>
-      Boolean(value) &&
-      value.version === VERSION &&
-      (value.choice === "all" || value.choice === "essential");
-
+  if (root) {
     const show = () => {
       root.hidden = false;
     };
-
     const hide = () => {
       root.hidden = true;
     };
 
-    const save = (choice) => {
-      try {
-        localStorage.setItem(
-          KEY,
-          JSON.stringify({
-            version: VERSION,
-            choice,
-            at: new Date().toISOString(),
-          }),
-        );
-      } catch {
-        /* storage can be blocked; the choice still applies to this visit */
-      }
-      hide();
-    };
-
-    if (!isStored(read())) show();
+    if (!readCookieConsent()) show();
 
     root.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-consent]");
-      if (!button) return;
-      save(button.dataset.consent);
+      const button = (event.target as HTMLElement).closest<HTMLElement>(
+        "[data-consent]",
+      );
+      const choice = button?.dataset.consent;
+      if (choice !== "all" && choice !== "essential") return;
+      saveCookieConsent(choice);
+      hide();
     });
 
     // The cookie policy page offers a way back to this notice.
     document.addEventListener("cookie-consent:open", () => {
-      try {
-        localStorage.removeItem(KEY);
-      } catch {
-        /* nothing to clear */
-      }
+      clearCookieConsent();
       show();
     });
-  })();
+  }
 </script>
 
 <style>

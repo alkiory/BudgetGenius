@@ -1,5 +1,6 @@
 import { getAnalytics, isSupported } from "firebase/analytics";
 import { initializeApp, type FirebaseApp } from "firebase/app";
+import { hasAnalyticsConsent } from "./cookie-consent";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -31,43 +32,26 @@ if (hasRequiredConfig) {
   );
 }
 
-/**
- * The landing consent notice stores the visitor's answer under this key. In
- * production both surfaces share an origin, so a reader who picked "Essential
- * only" is honoured here by not loading Analytics at all. With no stored
- * answer the previous behaviour is kept, because the in-app APK has no notice
- * of its own yet.
- */
-export const COOKIE_CONSENT_KEY = "mykinyuu.cookieConsent";
-const COOKIE_CONSENT_VERSION = 1;
-
-function declinedAnalytics(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const raw = window.localStorage.getItem(COOKIE_CONSENT_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { version?: number; choice?: string };
-    return parsed.version === COOKIE_CONSENT_VERSION && parsed.choice === "essential";
-  } catch {
-    return false;
-  }
-}
-
 let analytics: ReturnType<typeof getAnalytics> | null = null;
 
-if (
-  app &&
-  typeof window !== "undefined" &&
-  typeof document !== "undefined" &&
-  !declinedAnalytics()
-) {
+/**
+ * Loads Analytics only once the visitor has accepted every cookie. The landing
+ * and the app both write the answer through infrastructure/cookie-consent, so
+ * either surface can grant it. Exported so the app's notice starts Analytics
+ * in the same visit instead of waiting for a reload.
+ */
+export function startAnalytics(): void {
+  if (analytics || !app) return;
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (!hasAnalyticsConsent()) return;
+
   isSupported()
     .then((supported) => {
-      if (!supported) {
+      if (!supported || analytics || !app) {
         return;
       }
       try {
-        analytics = getAnalytics(app as FirebaseApp);
+        analytics = getAnalytics(app);
       } catch (e) {
         console.warn("Firebase Analytics could not be initialized.", e);
       }
@@ -76,5 +60,7 @@ if (
       console.warn("Could not check Firebase Analytics support.", e);
     });
 }
+
+startAnalytics();
 
 export { app, analytics };
