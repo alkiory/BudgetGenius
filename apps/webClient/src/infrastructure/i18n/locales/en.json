@@ -5,7 +5,7 @@
     "other": "Other"
   },
   "app": {
-    "name": "Budget Genius",
+    "name": "My Kinyuu",
     "tagline": "Smart personal finance management"
   },
   "splash": {
@@ -92,12 +92,12 @@
   },
   "auth": {
     "welcomeBack": "Welcome back",
-    "signInToAccount": "Sign in to your Budget Genius account",
+    "signInToAccount": "Sign in to your My Kinyuu account",
     "signIn": "Sign in",
     "signUp": "Sign up",
     "logIn": "Log in",
     "createAccount": "Create an account",
-    "startTracking": "Start tracking your finances with Budget Genius",
+    "startTracking": "Start tracking your finances with My Kinyuu",
     "email": "Email",
     "password": "Password",
     "firstName": "First name",
@@ -131,7 +131,7 @@
       "step2": "Firebase Console → Project settings → Android app → add the SHA-1 under 'SHA certificate fingerprints'.",
       "step3": "Re-download google-services.json and place it at apps/mobile/android/app/google-services.json.",
       "step4": "Run pnpm --filter mobile sync and rebuild the APK.",
-      "step5": "Settings → Apps → BudgetGenius → Storage → Clear data, then try sign-in again.",
+      "step5": "Settings → Apps → My Kinyuu → Storage → Clear data, then try sign-in again.",
       "ctaClose": "Close",
       "ctaRetry": "Try again"
     }
@@ -362,7 +362,7 @@
     "exportExcel": "Export as Excel",
     "exportSuccess": "Report export started",
     "exportNativeDialogTitle": "Save or share report",
-    "exportNativeDialogSubtitle": "BudgetGenius report",
+    "exportNativeDialogSubtitle": "My Kinyuu report",
     "exportSavedNative": "Report saved — pick a destination to share or save the file",
     "exportError": "Failed to export report",
     "filter": "Filter",
@@ -645,11 +645,11 @@
   "appUpdate": {
     "title": "New version available",
     "description": "Version {{version}} is ready. The app will download the package and open Android's installer; you only need to confirm the installation.",
-    "notificationTitle": "BudgetGenius update",
+    "notificationTitle": "My Kinyuu update",
     "notificationBody": "Version {{version}} is available. Tap to update.",
     "updateNow": "Update now",
     "downloading": "Downloading…",
-    "permissionHint": "Android needs your permission to install the update: enable \"Install unknown apps\" for BudgetGenius and try again.",
+    "permissionHint": "Android needs your permission to install the update: enable \"Install unknown apps\" for My Kinyuu and try again.",
     "openSettings": "Open settings",
     "downloadError": "The update could not be downloaded. Check your connection and try again."
   },
@@ -689,7 +689,7 @@
     "passwordRateLimited": "Too many attempts with your current password. Wait a few minutes and try again.",
     "passwordUpdateError": "Could not update your password. Please try again.",
     "notificationPreferences": "Notification Preferences",
-    "notificationPreferencesDesc": "Manage how and when you receive notifications from Budget Genius.",
+    "notificationPreferencesDesc": "Manage how and when you receive notifications from My Kinyuu.",
     "emailNotifications": "Email Notifications",
     "emailNotificationsDesc": "Receive email notifications for important updates and activity.",
     "pushNotifications": "Push Notifications",
@@ -720,7 +720,7 @@
     "financialGoals": "Financial Goals",
     "financialGoalsDesc": "Set savings goals and track your progress toward achieving them.",
     "finalCta": "Ready to take control of your money — for free?",
-    "finalCtaDesc": "Join thousands managing their finances with Budget Genius — completely free, no card, no catch.",
+    "finalCtaDesc": "Join thousands managing their finances with My Kinyuu — completely free, no card, no catch.",
     "noCreditCard": "No credit card required. Every feature included.",
     "features": "Features",
     "detectedTimezoneLabel": "Detected timezone: {{tz}}",
@@ -729,7 +729,7 @@
     "support": "Support",
     "allRightsReserved": "All rights reserved.",
     "developedBy": "Developed by",
-    "dashboardTitle": "Budget Genius Dashboard",
+    "dashboardTitle": "My Kinyuu Dashboard",
     "heroBadgeSub": "Multi-currency · Bilingual EN+ES · 100% free",
     "goToDashboard": "Go to dashboard",
     "heroTitleLead": "Manage your",
@@ -739,7 +739,7 @@
     "sectionFeatures": {
       "badge": "Features",
       "title": "Everything you need, nothing you don't",
-      "subtitle": "Three BudgetGenius pillars that keep your money on track, every day.",
+      "subtitle": "Three My Kinyuu pillars that keep your money on track, every day.",
       "items": {
         "track": {
           "eyebrow": "01 / Track",
@@ -775,7 +775,7 @@
         "02": {
           "label": "Step 02",
           "title": "Set budgets and goals",
-          "description": "Pick a category, set a limit, and link a saving goal. BudgetGenius tracks the math as you go."
+          "description": "Pick a category, set a limit, and link a saving goal. My Kinyuu tracks the math as you go."
         },
         "03": {
           "label": "Step 03",
@@ -792,7 +792,7 @@
     "sectionSecurity": {
       "badge": "Trust & Security",
       "title": "Your money, your data, your control",
-      "subtitle": "Real protections, not marketing claims. Here's exactly how BudgetGenius keeps your information safe.",
+      "subtitle": "Real protections, not marketing claims. Here's exactly how My Kinyuu keeps your information safe.",
       "items": {
         "auth": {
           "title": "Multi-provider authentication",
@@ -812,7 +812,7 @@
         },
         "transparency": {
           "title": "Transparent per-transaction view",
-          "description": "Every amount, category, and date is editable. Since BudgetGenius is 100% free, there's never a paywall in your way."
+          "description": "Every amount, category, and date is editable. Since My Kinyuu is 100% free, there's never a paywall in your way."
         }
       }
     },
@@ -822,7 +822,7 @@
       "subtitle": "If your question isn't below, write us at support@budgetgenius.com.",
       "items": {
         "reallyFree": {
-          "question": "Is BudgetGenius really 100% free?",
+          "question": "Is My Kinyuu really 100% free?",
           "answer": "Yes. Every feature — transactions, budgets, goals, reports, Finny — is included for every user. No trial, no card, no paywall. We don't sell ads or your data."
         },
         "dataStorage": {
@@ -831,13 +831,13 @@
         },
         "mobileApp": {
           "question": "Is there a mobile app?",
-          "answerPre": "Yes — BudgetGenius is available as a native Android app, with the same experience as the web. ",
+          "answerPre": "Yes — My Kinyuu is available as a native Android app, with the same experience as the web. ",
           "answerLink": "Download it from the section below",
           "answerPost": " — An iOS version is in the works."
         },
         "bankConnection": {
           "question": "Do you connect to my bank?",
-          "answer": "No. BudgetGenius is manual-entry by design. Your data never leaves us, and we never use it for credit decisions. This is a feature, not a limitation."
+          "answer": "No. My Kinyuu is manual-entry by design. Your data never leaves us, and we never use it for credit decisions. This is a feature, not a limitation."
         },
         "language": {
           "question": "Does Finny speak Spanish?",
@@ -867,7 +867,7 @@
     },
     "sectionDownloadApp": {
       "badge": "Get the app",
-      "title": "Take BudgetGenius in your pocket",
+      "title": "Take My Kinyuu in your pocket",
       "subtitle": "Download the Android app and manage your finances from anywhere — even offline.",
       "buttonLabel": "Download for Android",
       "comingSoonLabel": "Coming soon",
@@ -878,13 +878,13 @@
     },
     "sectionTestimonials": {
       "badge": "Trusted by users",
-      "title": "People trust BudgetGenius with their money",
-      "subtitle": "Honest feedback from people managing their money with BudgetGenius.",
+      "title": "People trust My Kinyuu with their money",
+      "subtitle": "Honest feedback from people managing their money with My Kinyuu.",
       "cta": "Be one of the first",
       "regionAria": "Customer testimonials carousel",
       "placeholder": {
         "name": "Reserved slot",
-        "role": "Early BudgetGenius user",
+        "role": "Early My Kinyuu user",
         "rating": "★★★★★ (5/5 expected)",
         "body": "Your testimonial could live here. Drop us a line and yours could appear in this column as soon as it's published."
       },
@@ -895,7 +895,7 @@
             "id": "susan",
             "name": "Susan P.",
             "rating": "★★★★★ (5/5)",
-            "body": "I wasn't clear on what I was spending daily, and with BudgetGenius I now have an overview of my finances. I can see where everything goes — amazing."
+            "body": "I wasn't clear on what I was spending daily, and with My Kinyuu I now have an overview of my finances. I can see where everything goes — amazing."
           },
           {
             "id": "nestor",
@@ -927,7 +927,7 @@
     },
     "changelog": {
       "badge": "What's new",
-      "title": "What's new in BudgetGenius",
+      "title": "What's new in My Kinyuu",
       "subtitle": "How the app got better, one release at a time.",
       "regionAria": "Changelog timeline",
       "footerLink": "What's new",
@@ -938,7 +938,7 @@
     }
   },
   "demo": {
-    "title": "See how Budget Genius works",
+    "title": "See how My Kinyuu works",
     "subtitle": "Explore our intuitive interface on desktop and mobile",
     "desktop": "Desktop",
     "mobile": "Mobile",
@@ -950,8 +950,8 @@
     "desktopExperienceDesc": "Our desktop interface provides a comprehensive view of your finances with powerful tools for tracking, analyzing, and planning.",
     "mobileExperience": "Mobile Experience",
     "mobileExperienceDesc": "Take your finances on the go with our mobile-optimized interface, designed for easy tracking and management.",
-    "desktopScreenshotAlt": "Screenshot of the Budget Genius desktop dashboard",
-    "mobileScreenshotAlt": "Screenshot of the Budget Genius mobile app",
+    "desktopScreenshotAlt": "Screenshot of the My Kinyuu desktop dashboard",
+    "mobileScreenshotAlt": "Screenshot of the My Kinyuu mobile app",
     "monthlyOverview": "Monthly Overview",
     "incomeVsExpenses": "Income vs. Expenses",
     "monthlySummary": "Monthly Summary",
@@ -981,7 +981,7 @@
     "title": "Contact Us",
     "support": "Contact support",
     "backToHome": "Back to Home",
-    "pageDescription": "Interested in Budget Genius for your organization? Fill out the form and our sales team will get back to you shortly.",
+    "pageDescription": "Interested in My Kinyuu for your organization? Fill out the form and our sales team will get back to you shortly.",
     "enterpriseSecurity": "Enterprise-grade security",
     "enterpriseSecurityDesc": "Bank-level encryption and security protocols to protect your financial data.",
     "teamCollaboration": "Team collaboration",
@@ -1016,7 +1016,7 @@
     "lastUpdated": "Last updated: May 15, 2023",
     "email": "Email:",
     "address": "Address:",
-    "privacyPolicyLead": "At Budget Genius, we take your privacy seriously. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our service.",
+    "privacyPolicyLead": "At My Kinyuu, we take your privacy seriously. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our service.",
     "privacyInfoCollect": "Information We Collect",
     "privacyInfoCollectIntro": "We collect information that you provide directly to us when you:",
     "privacyInfoCollectList": [
@@ -1039,7 +1039,7 @@
       "Detect and prevent fraudulent or unauthorized activity"
     ],
     "privacyAI": "AI and Machine Learning",
-    "privacyAIIntro": "Budget Genius uses artificial intelligence and machine learning to analyze your financial data and provide personalized insights. Our AI systems:",
+    "privacyAIIntro": "My Kinyuu uses artificial intelligence and machine learning to analyze your financial data and provide personalized insights. Our AI systems:",
     "privacyAIList": [
       "Analyze spending patterns to categorize transactions",
       "Identify potential savings opportunities",
@@ -1065,8 +1065,8 @@
     "privacyContact": "Contact Us",
     "privacyContactBody": "If you have any questions about this Privacy Policy, please contact us at:",
     "privacyContactEmail": "privacy@budgetgenius.com",
-    "privacyContactAddress": "Budget Genius Inc., 123 Financial Street, Suite 100, San Francisco, CA 94107",
-    "tosLead": "These Terms of Service (\"Terms\") govern your access to and use of Budget Genius, including our website, mobile applications, and services (collectively, the \"Service\"). Please read these Terms carefully before using our Service.",
+    "privacyContactAddress": "My Kinyuu Inc., 123 Financial Street, Suite 100, San Francisco, CA 94107",
+    "tosLead": "These Terms of Service (\"Terms\") govern your access to and use of My Kinyuu, including our website, mobile applications, and services (collectively, the \"Service\"). Please read these Terms carefully before using our Service.",
     "tosAcceptance": "Acceptance of Terms",
     "tosAcceptanceBody": "By accessing or using our Service, you agree to be bound by these Terms. If you do not agree to these Terms, you may not access or use the Service.",
     "tosChanges": "Changes to Terms",
@@ -1074,21 +1074,21 @@
     "tosAccountRegistration": "Account Registration",
     "tosAccountRegistrationBody": "To use certain features of the Service, you must register for an account. When you register, you agree to provide accurate, current, and complete information about yourself and to update such information as necessary. You are responsible for safeguarding your account credentials and for all activities that occur under your account.",
     "tosFinancialData": "Financial Data and Third-Party Services",
-    "tosFinancialDataBody": "Budget Genius may allow you to connect your financial accounts from third-party financial institutions. By connecting these accounts, you authorize Budget Genius to access and store your account information. You acknowledge that:",
+    "tosFinancialDataBody": "My Kinyuu may allow you to connect your financial accounts from third-party financial institutions. By connecting these accounts, you authorize My Kinyuu to access and store your account information. You acknowledge that:",
     "tosFinancialDataList": [
-      "Budget Genius does not review your financial data for accuracy",
-      "Budget Genius is not responsible for the products and services offered by third-party financial institutions",
+      "My Kinyuu does not review your financial data for accuracy",
+      "My Kinyuu is not responsible for the products and services offered by third-party financial institutions",
       "You are responsible for complying with the terms and conditions of your agreements with third-party financial institutions"
     ],
     "tosAI": "AI-Powered Features",
-    "tosAIBody": "Budget Genius uses artificial intelligence to analyze your financial data and provide insights and recommendations. You acknowledge that:",
+    "tosAIBody": "My Kinyuu uses artificial intelligence to analyze your financial data and provide insights and recommendations. You acknowledge that:",
     "tosAIList": [
       "AI-generated insights are for informational purposes only and do not constitute financial advice",
       "You should consult with qualified financial professionals before making significant financial decisions",
       "AI predictions and recommendations are based on historical data and may not accurately predict future outcomes"
     ],
     "tosUserContent": "User Content",
-    "tosUserContentBody": "You retain all rights to any content you submit, post, or display on or through the Service (\"User Content\"). By submitting User Content, you grant Budget Genius a worldwide, non-exclusive, royalty-free license to use, reproduce, modify, adapt, publish, and display such User Content for the purpose of providing and improving the Service.",
+    "tosUserContentBody": "You retain all rights to any content you submit, post, or display on or through the Service (\"User Content\"). By submitting User Content, you grant My Kinyuu a worldwide, non-exclusive, royalty-free license to use, reproduce, modify, adapt, publish, and display such User Content for the purpose of providing and improving the Service.",
     "tosProhibitedConduct": "Prohibited Conduct",
     "tosProhibitedConductIntro": "You agree not to:",
     "tosProhibitedConductList": [
@@ -1110,7 +1110,7 @@
     "tosContact": "Contact Us",
     "tosContactBody": "If you have any questions about these Terms, please contact us at:",
     "tosContactEmail": "legal@budgetgenius.com",
-    "tosContactAddress": "Budget Genius Inc., 123 Financial Street, Suite 100, San Francisco, CA 94107"
+    "tosContactAddress": "My Kinyuu Inc., 123 Financial Street, Suite 100, San Francisco, CA 94107"
   },
   "errors": {
     "notFound": "Page not found",
@@ -1119,7 +1119,7 @@
     "errorDesc": "Something went wrong. Please try again.",
     "sessionExpired": "Your session has expired due to inactivity",
     "sessionExpiredTitle": "Session Expired",
-    "sessionExpiredDescription": "We've lost connection to the server or your session has expired. Please log in again to continue using Budget Genius.",
+    "sessionExpiredDescription": "We've lost connection to the server or your session has expired. Please log in again to continue using My Kinyuu.",
     "userNotFound": "User not found",
     "notFoundDescription": "Sorry, we couldn't find the page you're looking for. It might have been moved, deleted, or never existed.",
     "errorTitle": "Something went wrong",

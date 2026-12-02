@@ -71,7 +71,7 @@ export interface DownloadResult {
 }
 
 const NATIVE_DIALOG_FALLBACK_TITLE = "Save or share report";
-const NATIVE_DIALOG_FALLBACK_TEXT = "BudgetGenius report";
+const NATIVE_DIALOG_FALLBACK_TEXT = "My Kinyuu report";
 
 /**
  * Save or share a binary blob as `filename`. Web uses the standard
