@@ -28,12 +28,16 @@ export function CookieConsentNotice() {
     setAnswered(true);
   };
 
+  // On a phone the bottom-right corner belongs to the floating stack (menu,
+  // quick-add, Finny), so the notice sits on top of it with the shared
+  // --floating-stack-top plus a little air; from md that stack is gone and the
+  // launcher moves out of the card's width, so it can go back to the edge.
   return (
     <aside
       role="dialog"
       aria-modal="false"
       aria-labelledby="cookie-consent-title"
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+      className="fixed inset-x-3 bottom-[calc(var(--floating-stack-top)+0.5rem)] z-50 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:bottom-6"
     >
       <h2 id="cookie-consent-title" className="text-base font-semibold">
         {t("contact.cookieConsentTitle")}

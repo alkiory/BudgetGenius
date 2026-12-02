@@ -10,7 +10,7 @@ import { queryClient } from "./infrastructure/queryClient";
 import { ThemeProvider } from "@adapters/hooks/themeContext";
 import { store } from "@adapters/store/rootStore";
 import "./infrastructure/i18n/i18n";
-import { app, analytics } from "@infrastructure/firebaseConfig";
+import { app } from "@infrastructure/firebaseConfig";
 // Explicitly import @capacitor/core so Vite keeps it in the bundle even when
 // no other module imports it from the main entry. The Capacitor native bridge
 // injects `window.Capacitor` before our scripts run, but only if `@capacitor/
@@ -21,9 +21,6 @@ import "@capacitor/core";
 
 // Opcional: Para verificar que Firebase se inicializó correctamente
 console.debug("Firebase App initialized:", app);
-if (analytics) {
-  console.debug("Firebase Analytics initialized.");
-}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
