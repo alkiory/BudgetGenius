@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.22",
+    version: "1.23",
     date: "2026-12-02",
     highlight: true,
+    title: {
+      en: "The payments that come back, with their date",
+      es: "Los pagos que vuelven, con su fecha",
+    },
+    description: {
+      en: "There is a new Scheduled payments section for everything that repeats: card bills, services, subscriptions and your payroll. You type in the concept, whether it is money going out or coming in, how much, how often and when it is next due, and you can attach one of your cards. When the day arrives, mark it as done: if a card is attached, its balance moves on its own, and the panel sets the next date for you and shows what is due in the next 30 days. Nothing connects to your bank.",
+      es: "Hay una sección nueva de Pagos programados para todo lo que se repite: recibos de tarjeta, servicios, suscripciones y tu nómina. Escribes el concepto, si es dinero que sale o que entra, cuánto, cada cuánto y cuándo toca la próxima vez, y puedes asociar una de tus tarjetas. Cuando llega el día, márcalo como realizado: si tiene tarjeta asociada, su saldo se mueve solo, y el panel te pone la fecha siguiente y te enseña lo que toca en los próximos 30 días. No se conecta con tu banco.",
+    },
+  },
+  {
+    version: "1.22",
+    date: "2026-12-02",
     title: {
       en: "Your cards, with their balance in sight",
       es: "Tus tarjetas, con su saldo a la vista",

@@ -32,6 +32,7 @@ import { SuperAdminModule } from '@infrastructure/superadmin/superadmin.module';
 import { SyncModule } from '@infrastructure/sync/sync.module';
 import { GroupModule } from '@infrastructure/group/group.module';
 import { CardsModule } from '@infrastructure/cards/cards.module';
+import { ScheduledPaymentsModule } from '@infrastructure/payments/scheduled-payments.module';
 import { NotificationsModule } from '@infrastructure/notifications/notifications.module';
 import { AppCatalogModule } from '@infrastructure/catalog/app-catalog.module';
 
@@ -137,6 +138,7 @@ import { AppCatalogModule } from '@infrastructure/catalog/app-catalog.module';
     SyncModule,
     GroupModule,
     CardsModule,
+    ScheduledPaymentsModule,
     NotificationsModule,
     AppCatalogModule,
   ],
