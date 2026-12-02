@@ -2,6 +2,14 @@
 
 ---
 
+## [v1.18.1] — 2026-12-02
+
+### Fixed
+
+- make the cookie table readable on a phone (`a349899`)
+
+---
+
 ## [v1.18.0] — 2026-12-02
 
 ### Added
