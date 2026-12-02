@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, LessThan, MoreThan, Repository } from 'typeorm';
+import { rowOwner } from './row-owner';
 
 /** One row of an imported spreadsheet, as the import service normalizes it. */
 type ImportedRow = {
@@ -534,7 +535,7 @@ export class TransactionRepository {
       where.amount = LessThan(0);
     }
 
-    const [transactions, total] = await this.repo.findAndCount({
+    const [rows, total] = await this.repo.findAndCount({
       where,
       skip: offset,
       take: limit,
@@ -543,9 +544,32 @@ export class TransactionRepository {
         createdAt: 'DESC',
         id: 'DESC',
       },
+      // The list now mixes the caller's rows with the ones their family
+      // published, so each row carries its owner's label. The select keeps
+      // that lookup to the name: the password hash and the refresh token are
+      // never read for a list response.
+      relations: { user: true },
+      select: {
+        id: true,
+        date: true,
+        description: true,
+        category: true,
+        budgetCategoryId: true,
+        amount: true,
+        recurrence: true,
+        isSavingsDeposit: true,
+        importReceiptId: true,
+        importSourceKey: true,
+        createdAt: true,
+        updatedAt: true,
+        user: { id: true, name: true, surname: true },
+      },
     });
     return {
-      transactions,
+      transactions: rows.map(({ user, ...transaction }) => ({
+        ...transaction,
+        owner: rowOwner(user),
+      })),
       meta: {
         total,
         offset,

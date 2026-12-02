@@ -1,5 +1,6 @@
 import { OverviewRepository } from '@adapters/dashboard/persistence/overview.repository';
 import { TransactionRepository } from '@adapters/dashboard/persistence/transaction.repository';
+import { OwnedRow } from '@adapters/dashboard/persistence/row-owner';
 import { Transaction } from '@domain/dashboard/transaction.entity';
 import { BudgetCategory } from '@domain/dashboard/budget-category.entity';
 import { Budget } from '@domain/dashboard/budget.entity';
@@ -8,7 +9,7 @@ import { DataSource } from 'typeorm';
 import { FamilyScopeService } from '@application/group/family-scope.service';
 
 export interface RecentSummary {
-  transactions: Transaction[];
+  transactions: Array<OwnedRow<Transaction>>;
   aggregate: {
     income: number;
     expense: number;

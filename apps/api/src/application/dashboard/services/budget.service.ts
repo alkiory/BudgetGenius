@@ -7,6 +7,10 @@ import {
   BudgetRepository,
   ReconciliationRow,
 } from '@adapters/dashboard/persistence/budget.repository';
+import {
+  OwnedRow,
+  rowOwner,
+} from '@adapters/dashboard/persistence/row-owner';
 import { Budget } from '@domain/dashboard/budget.entity';
 import {
   CreateBudgetCategoryDto,
@@ -305,7 +309,7 @@ export class BudgetService {
     }
   }
 
-  async getBudgets(userId: number): Promise<Budget[]> {
+  async getBudgets(userId: number): Promise<Array<OwnedRow<Budget>>> {
     const user = await this.userRepo.findById(userId);
 
     if (!user) {
@@ -357,7 +361,10 @@ export class BudgetService {
       );
     }
 
-    return budgets;
+    return budgets.map(({ user, ...budget }) => ({
+      ...budget,
+      owner: rowOwner(user),
+    }));
   }
 
   async getBudget(id: number, userId: number): Promise<Budget> {

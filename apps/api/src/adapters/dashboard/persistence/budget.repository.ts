@@ -177,7 +177,25 @@ export class BudgetRepository {
   async findByUsers(userIds: number[]): Promise<Budget[]> {
     return this.repo.find({
       where: { user: { id: In(userIds) } },
-      relations: ['categories'],
+      // `user` is loaded for the label only, and the select limits it to the
+      // name: the owner's password hash and refresh token must not reach the
+      // family list response.
+      relations: { categories: true, user: true },
+      select: {
+        id: true,
+        name: true,
+        period: true,
+        startDate: true,
+        endDate: true,
+        type: true,
+        goalKey: true,
+        totalAllocated: true,
+        totalSpent: true,
+        createdAt: true,
+        updatedAt: true,
+        categories: true,
+        user: { id: true, name: true, surname: true },
+      },
     });
   }
 
