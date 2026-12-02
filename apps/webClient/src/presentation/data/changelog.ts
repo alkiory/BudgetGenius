@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.18",
+    date: "2026-12-02",
+    highlight: true,
+    title: {
+      en: "A new name: My Kinyuu",
+      es: "Un nombre nuevo: My Kinyuu",
+    },
+    description: {
+      en: "The app you use for your money is now called My Kinyuu. Everything stays where it was — your transactions, your budgets, your goals and Finny — and nothing about how it works changes; only the name moves on to the app’s next step.",
+      es: "La app que usas para tu dinero ahora se llama My Kinyuu. Todo sigue donde estaba — tus transacciones, tus presupuestos, tus metas y Finny — y no cambia nada de cómo funciona; solo el nombre avanza con el siguiente paso de la app.",
+    },
+  },
+  {
     version: "1.17",
     date: "2026-12-01",
-    highlight: true,
     title: {
       en: "Finny’s answers are easier to read",
       es: "Las respuestas de Finny se leen mejor",

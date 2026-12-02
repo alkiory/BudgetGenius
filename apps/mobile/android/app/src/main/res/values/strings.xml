@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">BudgetGenius</string>
-    <string name="title_activity_main">BudgetGenius</string>
+    <string name="app_name">My Kinyuu</string>
+    <string name="title_activity_main">My Kinyuu</string>
     <string name="package_name">com.budgetgenius.mobile</string>
     <string name="custom_url_scheme">com.budgetgenius.mobile</string>
     <string name="app_updates_channel">App updates</string>
-    <string name="app_updates_channel_description">New versions of BudgetGenius</string>
+    <string name="app_updates_channel_description">New versions of My Kinyuu</string>
 </resources>

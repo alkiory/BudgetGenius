@@ -6,7 +6,7 @@ const DEV_MODE = process.env.CAP_DEV === 'true';
 
 const config: CapacitorConfig = {
   appId: 'com.budgetgenius.mobile',
-  appName: 'BudgetGenius',
+  appName: 'My Kinyuu',
   webDir: '../webClient/dist',
   android: {
     allowMixedContent: true,

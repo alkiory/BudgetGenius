@@ -103,7 +103,7 @@ export class AuthController {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Redirecting to BudgetGenius…</title>
+<title>Redirecting to My Kinyuu…</title>
 <meta http-equiv="refresh" content="0;url=${redirectUrl
         .replace(/&/g, '&amp;')
         .replace(/"/g, '&quot;')
@@ -115,7 +115,7 @@ export class AuthController {
 </style>
 </head>
 <body>
-<p>Redirecting back to BudgetGenius…</p>
+<p>Redirecting back to My Kinyuu…</p>
 <script>window.location.replace('${redirectUrl}');</script>
 </body>
 </html>`);
