@@ -2,6 +2,34 @@
 
 ---
 
+## [v1.19.0] — 2026-12-02
+
+### Added
+
+- let visitors choose which cookies My Kinyuu keeps (`270ed26`)
+
+### Changed
+
+- share the cookie consent between landing and app (`a319c67`)
+
+---
+
+## [v1.18.1] — 2026-12-02
+
+### Fixed
+
+- make the cookie table readable on a phone (`a349899`)
+
+---
+
+## [v1.18.0] — 2026-12-02
+
+### Added
+
+- rename the visible product to My Kinyuu (`af2e139`)
+
+---
+
 ## [v1.17.0] — 2026-12-01
 
 ### Added
