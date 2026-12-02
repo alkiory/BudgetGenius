@@ -24,7 +24,7 @@ export class OverviewRepository {
   constructor(private readonly ds: DataSource) {}
 
   async getExpensesByCategory(
-    userId: number,
+    userIds: number[],
   ): Promise<{ name: string; value: number }[]> {
     return (
       this.ds
@@ -34,7 +34,7 @@ export class OverviewRepository {
         .addSelect('SUM(tx.amount)', 'value')
         .leftJoin(BudgetCategory, 'bc', 'bc.id = tx."budgetCategoryId"')
         .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
-        .where('tx.userId = :userId', { userId })
+        .where('tx.userId = ANY(:userIds)', { userIds })
         .andWhere('tx.amount < 0')
         // Savings deposits are transfers: visible in the ledger, never spending.
         .andWhere(DEPOSIT_FILTER)
@@ -55,7 +55,7 @@ export class OverviewRepository {
    * Expense field is the absolute value (positive number) regardless of
    * how it's stored in the database.
    */
-  async getAllTimeAggregate(userId: number): Promise<TransactionAggregate> {
+  async getAllTimeAggregate(userIds: number[]): Promise<TransactionAggregate> {
     const row = await this.ds
       .getRepository(Transaction)
       .createQueryBuilder('tx')
@@ -69,7 +69,7 @@ export class OverviewRepository {
       )
       .leftJoin(BudgetCategory, 'bc', 'bc.id = tx."budgetCategoryId"')
       .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
-      .where('tx.userId = :userId', { userId })
+      .where('tx.userId = ANY(:userIds)', { userIds })
       // A deposit into a savings goal is still the user's money, so it must
       // not reduce the net total the dashboard shows.
       .andWhere(DEPOSIT_FILTER)

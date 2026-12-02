@@ -60,7 +60,7 @@ describe('savings exclusion in aggregates', () => {
     };
     const repo = new OverviewRepository(dataSource as any);
 
-    await repo.getExpensesByCategory(1);
+    await repo.getExpensesByCategory([1]);
 
     expect(joins).toContain('bc:bc.id = tx."budgetCategoryId"');
     expect(filters).toContain(

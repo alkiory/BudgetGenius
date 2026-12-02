@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Budget } from '@domain/dashboard/budget.entity';
 import { BudgetCategory } from '@domain/dashboard/budget-category.entity';
 import { Transaction } from '@domain/dashboard/transaction.entity';
@@ -62,7 +62,7 @@ export class BudgetRepository {
    * merges the result with each category's manual baseline.
    */
   async sumExpenseAmountsByBudget(
-    userId: number,
+    userIds: number[],
   ): Promise<Array<{ budgetId: number; category: string; total: number }>> {
     const linked = await this.transactionRepo
       .createQueryBuilder('t')
@@ -71,7 +71,7 @@ export class BudgetRepository {
       .select('b.id', 'budgetId')
       .addSelect('LOWER(bc.name)', 'category')
       .addSelect('SUM(ABS(t.amount))', 'total')
-      .where('t."userId" = :userId', { userId })
+      .where('t."userId" = ANY(:userIds)', { userIds })
       .andWhere('t.amount < 0')
       .andWhere("b.type = 'spending'")
       .groupBy('b.id')
@@ -96,7 +96,7 @@ export class BudgetRepository {
              ON b."userId" = t."userId"
             AND b."type" = 'spending'
             AND t."date" BETWEEN b."startDate" AND b."endDate"
-          WHERE t."userId" = $1
+          WHERE t."userId" = ANY($1)
             AND t."amount" < 0
             AND t."budgetCategoryId" IS NULL
           ORDER BY t."id", lower(t.category),
@@ -107,7 +107,7 @@ export class BudgetRepository {
        SELECT budget_id AS "budgetId", category, SUM(ABS(amount)) AS total
          FROM attributed
         GROUP BY budget_id, category`,
-      [userId],
+      [userIds],
     )) as Array<{ budgetId: string; category: string; total: string }>;
 
     const totals = new Map<
@@ -142,7 +142,7 @@ export class BudgetRepository {
    * move the goal on the next read, with no second write to forget.
    */
   async sumLinkedSavingsByCategory(
-    userId: number,
+    userIds: number[],
   ): Promise<Array<{ categoryId: number; total: number }>> {
     const rows = await this.transactionRepo
       .createQueryBuilder('t')
@@ -150,7 +150,7 @@ export class BudgetRepository {
       .innerJoin(Budget, 'b', 'b.id = bc."budgetId"')
       .select('bc.id', 'categoryId')
       .addSelect('SUM(ABS(t.amount))', 'total')
-      .where('t."userId" = :userId', { userId })
+      .where('t."userId" = ANY(:userIds)', { userIds })
       .andWhere('t.amount < 0')
       .andWhere("b.type = 'savings'")
       .groupBy('bc.id')
@@ -165,6 +165,18 @@ export class BudgetRepository {
   async findByUser(userId: number): Promise<Budget[]> {
     return this.repo.find({
       where: { user: { id: userId } },
+      relations: ['categories'],
+    });
+  }
+
+  /**
+   * The family view of budgets: the caller's plus the ones their relatives
+   * chose to publish. The ids come from `FamilyScopeService`, so a member who
+   * kept budgets private is simply not in this list.
+   */
+  async findByUsers(userIds: number[]): Promise<Budget[]> {
+    return this.repo.find({
+      where: { user: { id: In(userIds) } },
       relations: ['categories'],
     });
   }

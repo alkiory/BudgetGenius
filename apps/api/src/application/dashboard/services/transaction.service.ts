@@ -11,6 +11,7 @@ import { UpdateTransactionDto } from '../dto/update-transaction.dto';
 import { User } from '@domain/user/user.entity';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { ImportTransactionItemDto } from '../dto/import-transactions.dto';
+import { FamilyScopeService } from '@application/group/family-scope.service';
 
 /**
  * Money is stored with two decimals. Historical rows written by the
@@ -57,6 +58,7 @@ export class TransactionService {
   constructor(
     private readonly transactionRepo: TransactionRepository,
     private readonly userRepo: UserRepositoryImpl,
+    private readonly family: FamilyScopeService,
   ) {}
 
   async createTransaction(
@@ -261,6 +263,10 @@ export class TransactionService {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
+    // The ledger the caller is allowed to list: their own rows plus the ones
+    // their family published. Private members never enter the query.
+    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+
     // Query the database directly instead of relying on an eager-loaded relation.
     // Phase 3 (T3.3): forward the optional `type` filter to the repository,
     // which applies a sign-convention where-clause (MoreThan(0) / LessThan(0))
@@ -270,6 +276,7 @@ export class TransactionService {
       offset,
       limit,
       userId,
+      userIds,
       type,
     });
   }

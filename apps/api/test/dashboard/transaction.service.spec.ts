@@ -4,6 +4,7 @@ import { NotFoundException } from '@nestjs/common';
 import { TransactionService } from '@application/dashboard/services/transaction.service';
 import { TransactionRepository } from '@adapters/dashboard/persistence/transaction.repository';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
+import { FamilyScopeService } from '@application/group/family-scope.service';
 
 describe('TransactionService', () => {
   let service: TransactionService;
@@ -44,6 +45,10 @@ describe('TransactionService', () => {
               .fn()
               .mockResolvedValue({ id: 1, email: 'test@test.com' }),
           },
+        },
+        {
+          provide: FamilyScopeService,
+          useValue: { visibleUserIds: jest.fn(async (id: number) => [id]) },
         },
       ],
     }).compile();
