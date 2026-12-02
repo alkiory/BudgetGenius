@@ -11,6 +11,7 @@ const t = getCopy(lang);
 const labels = ui[lang];
 const home = lang === "en" ? "/" : "/es/";
 const changelogHref = lang === "en" ? "/changelog/" : "/es/changelog/";
+const cookiesHref = lang === "en" ? "/cookie-policy/" : "/es/cookie-policy/";
 const year = new Date().getFullYear();
 ---
 
@@ -32,6 +33,7 @@ const year = new Date().getFullYear();
         <a href={`${home}#security`}>{t.sectionSecurity.badge}</a>
         <a href="/privacy-policy">{labels.privacy}</a>
         <a href="/terms-and-conditions">{labels.terms}</a>
+        <a href={cookiesHref}>{labels.cookies}</a>
         <a href={changelogHref}>{t.changelog.footerLink}</a>
         <a href="mailto:support@budgetgenius.com">{labels.support}</a>
       </nav>

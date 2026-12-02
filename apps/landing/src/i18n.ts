@@ -12,6 +12,13 @@ const locales = { en, es } as const;
  */
 export const getCopy = (lang: Lang) => locales[lang].landing;
 
+/**
+ * Legal copy (privacy, terms, cookies) lives in the same SPA catalogue, so the
+ * static page and the in-app cookie notice read the exact same text instead of
+ * drifting apart.
+ */
+export const getLegalCopy = (lang: Lang) => locales[lang].contact;
+
 /** Small strings that only exist on the static landing. */
 export const ui = {
   en: {
@@ -27,6 +34,7 @@ export const ui = {
     footerNav: "Footer",
     privacy: "Privacy",
     terms: "Terms",
+    cookies: "Cookies",
     support: "Support",
     skip: "Skip to content",
     finnyAlt: "Finny, the My Kinyuu AI financial sidekick",
@@ -47,6 +55,7 @@ export const ui = {
     footerNav: "Pie de página",
     privacy: "Privacidad",
     terms: "Términos",
+    cookies: "Cookies",
     support: "Soporte",
     skip: "Ir al contenido",
     finnyAlt: "Finny, el asistente financiero con IA de My Kinyuu",
