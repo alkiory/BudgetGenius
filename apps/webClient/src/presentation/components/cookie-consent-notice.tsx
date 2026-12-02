@@ -1,0 +1,84 @@
+import { Button } from "@presentation/components/ui/button";
+import { landingHref } from "@presentation/utils/routes";
+import {
+  readCookieConsent,
+  saveCookieConsent,
+  type CookieConsentChoice,
+} from "@infrastructure/cookie-consent";
+import { startAnalytics } from "@infrastructure/firebaseConfig";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+/**
+ * The app shows the same notice as the landing, on the same stored answer, so
+ * nobody has to visit the marketing site to have a say. The three links point
+ * at the landing, which is where the legal pages live.
+ */
+export function CookieConsentNotice() {
+  const { t } = useTranslation();
+  const [answered, setAnswered] = useState(
+    () => readCookieConsent() !== null,
+  );
+
+  if (answered) return null;
+
+  const answer = (choice: CookieConsentChoice) => {
+    saveCookieConsent(choice);
+    if (choice === "all") startAnalytics();
+    setAnswered(true);
+  };
+
+  return (
+    <aside
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="cookie-consent-title"
+      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+    >
+      <h2 id="cookie-consent-title" className="text-base font-semibold">
+        {t("contact.cookieConsentTitle")}
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        {t("contact.cookieConsentBody")}
+      </p>
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <a
+          className="whitespace-nowrap text-teal-700 underline underline-offset-4 dark:text-teal-300"
+          href={landingHref("/privacy-policy")}
+        >
+          {t("contact.privacyPolicy")}
+        </a>
+        <a
+          className="whitespace-nowrap text-teal-700 underline underline-offset-4 dark:text-teal-300"
+          href={landingHref("/cookie-policy/")}
+        >
+          {t("contact.cookiePolicy")}
+        </a>
+        <a
+          className="whitespace-nowrap text-teal-700 underline underline-offset-4 dark:text-teal-300"
+          href={landingHref("/terms-and-conditions")}
+        >
+          {t("contact.termsOfService")}
+        </a>
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button
+          className="flex-1"
+          variant="default"
+          size="lg"
+          onClick={() => answer("all")}
+        >
+          {t("contact.cookieConsentAccept")}
+        </Button>
+        <Button
+          className="flex-1"
+          variant="outline"
+          size="lg"
+          onClick={() => answer("essential")}
+        >
+          {t("contact.cookieConsentEssential")}
+        </Button>
+      </div>
+    </aside>
+  );
+}

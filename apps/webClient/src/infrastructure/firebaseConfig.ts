@@ -1,5 +1,6 @@
 import { getAnalytics, isSupported } from "firebase/analytics";
 import { initializeApp, type FirebaseApp } from "firebase/app";
+import { hasAnalyticsConsent } from "./cookie-consent";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -33,14 +34,24 @@ if (hasRequiredConfig) {
 
 let analytics: ReturnType<typeof getAnalytics> | null = null;
 
-if (app && typeof window !== "undefined" && typeof document !== "undefined") {
+/**
+ * Loads Analytics only once the visitor has accepted every cookie. The landing
+ * and the app both write the answer through infrastructure/cookie-consent, so
+ * either surface can grant it. Exported so the app's notice starts Analytics
+ * in the same visit instead of waiting for a reload.
+ */
+export function startAnalytics(): void {
+  if (analytics || !app) return;
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (!hasAnalyticsConsent()) return;
+
   isSupported()
     .then((supported) => {
-      if (!supported) {
+      if (!supported || analytics || !app) {
         return;
       }
       try {
-        analytics = getAnalytics(app as FirebaseApp);
+        analytics = getAnalytics(app);
       } catch (e) {
         console.warn("Firebase Analytics could not be initialized.", e);
       }
@@ -49,5 +60,7 @@ if (app && typeof window !== "undefined" && typeof document !== "undefined") {
       console.warn("Could not check Firebase Analytics support.", e);
     });
 }
+
+startAnalytics();
 
 export { app, analytics };
