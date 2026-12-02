@@ -471,7 +471,8 @@
         "budgets": "Budgets",
         "reports": "Reports",
         "income": "Income",
-        "cards": "Cards"
+        "cards": "Cards",
+        "payments": "Scheduled payments"
       }
     }
   },
@@ -669,6 +670,48 @@
     "saveError": "We could not save the card. Try again.",
     "deleteError": "We could not delete the card. Try again.",
     "deleteConfirm": "Delete “{{name}}”? This cannot be undone."
+  },
+  "payments": {
+    "title": "Scheduled payments",
+    "description": "Keep your bills, subscriptions and payroll with the date they are due. Nothing is connected to a bank.",
+    "add": "New schedule",
+    "edit": "Edit schedule",
+    "delete": "Delete",
+    "name": "Concept",
+    "namePlaceholder": "Netflix, rent, payroll…",
+    "direction": "Type",
+    "expense": "Payment",
+    "income": "Income",
+    "amount": "Amount",
+    "frequency": "How often",
+    "frequencies": {
+      "weekly": "Every week",
+      "biweekly": "Every two weeks",
+      "monthly": "Every month",
+      "yearly": "Every year"
+    },
+    "nextDate": "Next date",
+    "card": "Card",
+    "cardHint": "If you pick a card, marking the payment as done updates its balance. Without a card, only the date moves on.",
+    "noCard": "No card",
+    "noCardShort": "No card",
+    "pendingCount": "Pending",
+    "toPay30": "To pay (30 days)",
+    "toReceive30": "To receive (30 days)",
+    "markPaid": "Mark as done",
+    "paid": "“{{name}}” for {{date}} marked as done. Your next date is set.",
+    "payError": "We could not record the payment. Try again.",
+    "created": "Schedule created.",
+    "updated": "Schedule updated.",
+    "deleted": "Schedule deleted.",
+    "saveError": "We could not save the schedule. Try again.",
+    "deleteError": "We could not delete the schedule. Try again.",
+    "deleteConfirm": "Delete “{{name}}”? This cannot be undone.",
+    "empty": "You have no scheduled payments yet",
+    "emptyHint": "Add a bill, a subscription or your payroll and you will see here when it is due and how much it is.",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel"
   },
   "sidebar": {
     "family": "Family",

@@ -8,6 +8,7 @@ import { AddTransactionModal } from "@presentation/components/dashboard/transact
 import {
   BarChart3,
   Building,
+  Calendar,
   CreditCard,
   DollarSign,
   FileText,
@@ -80,6 +81,12 @@ const navigation: NavItem[] = [
     href: RoutePaths.App + "/" + RoutePaths.Cards,
     icon: Wallet,
     i18nKey: "routes.app.dashboard.cards",
+  },
+  {
+    key: "payments",
+    href: RoutePaths.App + "/" + RoutePaths.Payments,
+    icon: Calendar,
+    i18nKey: "routes.app.dashboard.payments",
   },
   {
     key: "family",

@@ -471,7 +471,8 @@
         "budgets": "Presupuestos",
         "reports": "Informes",
         "income": "Ingresos",
-        "cards": "Tarjetas"
+        "cards": "Tarjetas",
+        "payments": "Pagos programados"
       }
     }
   },
@@ -669,6 +670,48 @@
     "saveError": "No pudimos guardar la tarjeta. Inténtalo de nuevo.",
     "deleteError": "No pudimos eliminar la tarjeta. Inténtalo de nuevo.",
     "deleteConfirm": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer."
+  },
+  "payments": {
+    "title": "Pagos programados",
+    "description": "Registra tus pagos, suscripciones y tu nómina con la fecha en que tocan. No se conecta con ningún banco.",
+    "add": "Nueva programación",
+    "edit": "Editar programación",
+    "delete": "Eliminar",
+    "name": "Concepto",
+    "namePlaceholder": "Netflix, alquiler, nómina…",
+    "direction": "Tipo",
+    "expense": "Pago",
+    "income": "Ingreso",
+    "amount": "Importe",
+    "frequency": "Cada cuánto",
+    "frequencies": {
+      "weekly": "Cada semana",
+      "biweekly": "Cada dos semanas",
+      "monthly": "Cada mes",
+      "yearly": "Cada año"
+    },
+    "nextDate": "Próxima fecha",
+    "card": "Tarjeta",
+    "cardHint": "Si eliges una tarjeta, marcar el pago como realizado actualiza su saldo. Sin tarjeta, solo avanza la fecha.",
+    "noCard": "Sin tarjeta",
+    "noCardShort": "Sin tarjeta",
+    "pendingCount": "Pendientes",
+    "toPay30": "Por pagar (30 días)",
+    "toReceive30": "Por cobrar (30 días)",
+    "markPaid": "Marcar como realizado",
+    "paid": "«{{name}}» del {{date}} marcado como realizado. Ya tienes la siguiente fecha.",
+    "payError": "No pudimos registrar el pago. Inténtalo de nuevo.",
+    "created": "Programación creada.",
+    "updated": "Programación actualizada.",
+    "deleted": "Programación eliminada.",
+    "saveError": "No pudimos guardar la programación. Inténtalo de nuevo.",
+    "deleteError": "No pudimos eliminar la programación. Inténtalo de nuevo.",
+    "deleteConfirm": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer.",
+    "empty": "Todavía no tienes pagos programados",
+    "emptyHint": "Añade un recibo, una suscripción o tu nómina y verás aquí cuándo toca y cuánto es.",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "cancel": "Cancelar"
   },
   "sidebar": {
     "family": "Familia",
