@@ -13,6 +13,14 @@ export type Transaction = {
   /** Optional legacy response metadata; the user's setting controls display currency. */
   currency?: Currency;
   recurrence: string | null;
+  /**
+   * Account the row belongs to. The list can include rows published by other
+   * family members, so the label says whose line it is.
+   */
+  owner?: {
+    userId: number | null;
+    name: string;
+  };
 };
 
 // Phase 3 (T3.7 — type centralization): shape of a brand-new transaction

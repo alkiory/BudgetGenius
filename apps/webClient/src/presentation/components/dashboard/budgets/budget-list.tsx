@@ -1,12 +1,18 @@
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
+import { RootState } from "@adapters/store/rootStore";
 import { Budget } from "@domain/dashboard/budgets/budget.entity";
 import Loader from "@presentation/components/loader";
+import {
+  CalendarIcon,
+  Pencil,
+  Trash2,
+} from "@presentation/components/ui/animated-icons";
 import { OverBudgetIcon } from "@presentation/components/ui/budget-status";
 import { Button } from "@presentation/components/ui/button";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
-import { CalendarIcon, Pencil, Trash2 } from "@presentation/components/ui/animated-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
 
 interface BudgetListProps {
   budgets: Budget[];
@@ -34,6 +40,7 @@ export function BudgetList({
   // all of that into a single `useSelector` call.
   const settings = useUserSettings();
   const locale = settings?.locale || "en-US";
+  const currentUser = useSelector((state: RootState) => state.auth.user);
 
   const handleSelectBudget = (budget: Budget) => {
     setActiveBudget(budget);
@@ -165,6 +172,13 @@ export function BudgetList({
                     {new Date(budget.endDate).toLocaleDateString(locale)}
                   </span>
                 </div>
+
+                {budget.owner?.name &&
+                  budget.owner.userId !== currentUser?.id && (
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {t("budgets.sharedBy", { name: budget.owner.name })}
+                    </p>
+                  )}
 
                 <div className="mt-4">
                   <div className="flex items-start justify-between gap-3 text-sm">

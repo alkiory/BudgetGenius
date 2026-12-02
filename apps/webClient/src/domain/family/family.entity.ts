@@ -1,0 +1,32 @@
+/** What a member of a family can be. */
+export type FamilyRole = "owner" | "member";
+
+/** Which of a member's numbers the rest of the family is allowed to see. */
+export interface MemberSharing {
+  transactions: boolean;
+  budgets: boolean;
+}
+
+export interface FamilyMember {
+  userId: number;
+  name: string;
+  role: FamilyRole;
+  joinedAt: string;
+  sharing: MemberSharing;
+}
+
+export interface Family {
+  id: number;
+  name: string;
+  ownerId: number | null;
+  /** The caller's role, so the panel knows whether they manage the family. */
+  role: FamilyRole;
+  seatsLeft: number;
+  members: FamilyMember[];
+}
+
+/** One-use code that lets another person into the family. */
+export interface FamilyInvite {
+  code: string;
+  expiresAt: string;
+}

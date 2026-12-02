@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.19",
+    version: "1.20",
     date: "2026-12-02",
     highlight: true,
+    title: {
+      en: "Your family, in one panel",
+      es: "Tu familia, en un solo panel",
+    },
+    description: {
+      en: "You can now create a family inside My Kinyuu and invite up to two more people with a one-use code. Each person decides separately whether to share their transactions and their budgets, sees what the others share, changes it whenever they like and can leave at any time. In the shared lists, every line now says whose it is.",
+      es: "Ya puedes crear una familia dentro de My Kinyuu e invitar hasta a dos personas más con un código de un solo uso. Cada una decide por separado si comparte sus transacciones y sus presupuestos, ve lo que comparten los demás, lo cambia cuando quiere y puede salir en cualquier momento. En las listas compartidas, cada fila dice ahora de quién es.",
+    },
+  },
+  {
+    version: "1.19",
+    date: "2026-12-02",
     title: {
       en: "You choose which cookies stay",
       es: "Tú eliges qué cookies se quedan",

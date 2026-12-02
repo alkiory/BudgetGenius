@@ -5,6 +5,7 @@ export enum RouteNames {
   Dashboard = "Dashboard",
   Transactions = "Transactions",
   Budgets = "Budgets",
+  Family = "Family",
   Reports = "Reports",
   Income = "Income",
   Profile = "Profile",
@@ -39,6 +40,7 @@ export enum RoutePaths {
   Transactions = "dashboard/transactions",
   Reports = "dashboard/reports",
   Budgets = "dashboard/budgets",
+  Family = "dashboard/family",
   Income = "dashboard/income",
   // Catalogue pages registered from the backoffice (`/app/catalog/:key`)
   Catalog = "catalog",

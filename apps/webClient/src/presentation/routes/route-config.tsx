@@ -74,6 +74,9 @@ const TransactionsPage = lazy(
 const IncomePage = lazy(
   () => import("@presentation/pages/dashboard/incomePage"),
 );
+const FamilyPage = lazy(
+  () => import("@presentation/pages/dashboard/familyPage"),
+);
 const CatalogPage = lazy(
   () => import("@presentation/pages/catalog/catalogPage"),
 );
@@ -194,6 +197,7 @@ const RouteConfig = () => {
             />
             <Route path={RoutePaths.Income} element={<IncomePage />} />
             <Route path={RoutePaths.Budgets} element={<BudgetsPage />} />
+            <Route path={RoutePaths.Family} element={<FamilyPage />} />
             <Route path={RoutePaths.Reports} element={<ReportsPage />} />
             {/* Catalogue screens authored in the backoffice, and the
                 backoffice itself — both superadmin-only. The API enforces
