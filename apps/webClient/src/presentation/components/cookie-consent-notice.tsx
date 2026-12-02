@@ -28,10 +28,9 @@ export function CookieConsentNotice() {
     setAnswered(true);
   };
 
-  // On a phone the bottom-right corner belongs to the floating stack (menu,
-  // quick-add, Finny), so the notice sits on top of it with the shared
-  // --floating-stack-top plus a little air; from md that stack is gone and the
-  // launcher moves out of the card's width, so it can go back to the edge.
+  // Finny owns the bottom-right corner on a phone, so the notice sits above it:
+  // --floating-stack-top is derived from the launcher's own offset. From md the
+  // launcher moves out of the card's width, so the notice can use the edge.
   return (
     <aside
       role="dialog"
