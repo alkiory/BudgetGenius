@@ -2,6 +2,14 @@
 
 ---
 
+## [v1.18.0] — 2026-12-02
+
+### Added
+
+- rename the visible product to My Kinyuu (`af2e139`)
+
+---
+
 ## [v1.17.0] — 2026-12-01
 
 ### Added
