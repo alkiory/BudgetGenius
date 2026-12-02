@@ -1,4 +1,5 @@
 import { RoutePaths } from "@presentation/utils/routes";
+import { LegalPageLinks } from "@presentation/components/legal/legal-page-links";
 import { ArrowLeft } from "@presentation/components/ui/animated-icons";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -30,6 +31,7 @@ export default function TermsOfServicePage() {
           <p className="mt-2 text-slate-500 dark:text-slate-400">
             {t("contact.lastUpdated")}
           </p>
+          <LegalPageLinks />
         </div>
 
         <div className="prose gap-5 dark:prose-invert prose-headings:font-semibold prose-headings:tracking-tight prose-lead:text-slate-500 dark:prose-lead:text-slate-400 prose-a:text-teal-600 dark:prose-a:text-teal-400">
