@@ -29,6 +29,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { TestController } from '@adapters/app.controller';
 import { SuperAdminModule } from '@infrastructure/superadmin/superadmin.module';
 import { SyncModule } from '@infrastructure/sync/sync.module';
+import { GroupModule } from '@infrastructure/group/group.module';
 import { NotificationsModule } from '@infrastructure/notifications/notifications.module';
 import { AppCatalogModule } from '@infrastructure/catalog/app-catalog.module';
 
@@ -129,6 +130,7 @@ import { AppCatalogModule } from '@infrastructure/catalog/app-catalog.module';
     CoreModule,
     SuperAdminModule,
     SyncModule,
+    GroupModule,
     NotificationsModule,
     AppCatalogModule,
   ],
