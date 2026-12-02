@@ -1016,6 +1016,45 @@
     "lastUpdated": "Última actualización: 15 de mayo de 2023",
     "email": "Correo electrónico:",
     "address": "Dirección:",
+    "cookiePolicy": "Política de cookies",
+    "cookiePolicyLastUpdated": "Última actualización: 2 de diciembre de 2026",
+    "cookiePolicyLead": "Esta Política de cookies explica qué cookies y tecnologías similares usa My Kinyuu, para qué las usamos y cómo puedes controlarlas. Complementa nuestra Política de privacidad.",
+    "cookiePolicyWhatTitle": "Qué son las cookies",
+    "cookiePolicyWhatBody": "Una cookie es un archivo pequeño que un sitio guarda en tu navegador. Permite que el sitio recuerde algo entre páginas o visitas, por ejemplo si has iniciado sesión. Las tecnologías similares —el almacenamiento local, por ejemplo— cumplen la misma función sin un archivo por cada valor.",
+    "cookiePolicyUseTitle": "Cookies que usa My Kinyuu",
+    "cookiePolicyUseIntro": "La lista es corta a propósito. Estas son las cookies que puedes encontrar hoy:",
+    "cookiePolicyTableHead": [
+      "Nombre",
+      "Para qué",
+      "Duración"
+    ],
+    "cookiePolicyRows": [
+      [
+        "accessToken",
+        "Mantiene tu sesión abierta mientras te mueves por la app.",
+        "7 días"
+      ],
+      [
+        "refreshToken",
+        "Renueva la sesión para no pedirte que inicies sesión en cada visita.",
+        "7 días"
+      ],
+      [
+        "_ga, _ga_*",
+        "Cuenta las visitas y el uso de las funciones, mediante Google Analytics para Firebase.",
+        "Hasta 2 años"
+      ]
+    ],
+    "cookiePolicyStorageTitle": "Otros datos guardados en tu navegador",
+    "cookiePolicyStorageBody": "Además de las cookies, My Kinyuu guarda algunos valores en el almacenamiento local del navegador: el tema y el idioma que elegiste, si ya viste el recorrido y las novedades, el anuncio que descartaste, dónde dejaste el acceso a Finny, un identificador de dispositivo que mantiene tu sesión coherente y las transacciones que registras sin conexión hasta que llegan al servidor. Nada de esto se usa para publicidad.",
+    "cookiePolicyNoAdsTitle": "Lo que no hacemos",
+    "cookiePolicyNoAdsBody": "No usamos cookies de publicidad ni de perfilado. No vendemos tus datos ni compartimos tu información financiera con terceros para marketing.",
+    "cookiePolicyManageTitle": "Cómo controlar las cookies",
+    "cookiePolicyManageBody": "Hoy ese control está en tu navegador: sus ajustes permiten borrar o bloquear cookies en cualquier momento, y si bloqueas las estrictamente necesarias no podrás mantener la sesión abierta. Cuando haya un aviso de cookies, te permitirá aceptar o rechazar todo lo que no sea estrictamente necesario, y esta página, enlazada desde el pie, mantendrá al día la lista de cookies en uso.",
+    "cookiePolicyChangesTitle": "Cambios en esta política",
+    "cookiePolicyChangesBody": "Si empezamos a usar una cookie nueva o cambiamos su duración, actualizaremos esta página y su fecha antes de que el cambio entre en vigor.",
+    "cookiePolicyContactTitle": "Dudas",
+    "cookiePolicyContactBody": "Si algo aquí no está claro, escríbenos a",
     "privacyPolicyLead": "En My Kinyuu, nos tomamos tu privacidad en serio. Esta Política de Privacidad explica cómo recopilamos, usamos, divulgamos y protegemos tu información cuando utilizas nuestro servicio.",
     "privacyInfoCollect": "Información que Recopilamos",
     "privacyInfoCollectIntro": "Recopilamos información que nos proporcionas directamente cuando:",

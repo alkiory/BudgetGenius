@@ -1,0 +1,15 @@
+---
+import Base from "../layouts/Base.astro";
+import CookiePolicy from "../components/CookiePolicy.astro";
+import { getLegalCopy } from "../i18n";
+
+const legal = getLegalCopy("en");
+---
+
+<Base
+  lang="en"
+  title={`${legal.cookiePolicy} — My Kinyuu`}
+  description={legal.cookiePolicyLead}
+>
+  <CookiePolicy lang="en" />
+</Base>

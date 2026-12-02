@@ -31,6 +31,14 @@
         "destination": "/app/index.html"
       },
       {
+        "source": "/cookie-policy",
+        "destination": "/cookie-policy/index.html"
+      },
+      {
+        "source": "/es/cookie-policy",
+        "destination": "/es/cookie-policy/index.html"
+      },
+      {
         "source": "/changelog",
         "destination": "/changelog/index.html"
       },
