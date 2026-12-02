@@ -239,7 +239,8 @@ export default function SplashPage() {
 
         <div className="flex flex-col items-center">
           <span className="text-3xl font-bold tracking-tight">
-            Budget<span className="text-teal-300">Genius</span>
+            My{" "}
+            <span className="text-teal-300">Kinyuu</span>
           </span>
           <span
             className={`mt-1 text-xs uppercase tracking-[0.2em] text-white/70 transition-opacity duration-500 ${stage >= 2 ? "opacity-100" : "opacity-0"
