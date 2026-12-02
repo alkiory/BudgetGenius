@@ -1,4 +1,9 @@
-import { ConflictException, GoneException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  GoneException,
+  NotFoundException,
+} from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test } from '@nestjs/testing';
 import { DataSource, QueryFailedError } from 'typeorm';
@@ -6,6 +11,8 @@ import {
   GROUP_MEMBER_LIMIT,
   GroupService,
 } from '@application/group/group.service';
+import { GroupEventsService } from '@application/group/group-events.service';
+import { MediaService } from '@application/superadmin/media.service';
 import { Group } from '@domain/group/group.entity';
 import { GroupInvite } from '@domain/group/group-invite.entity';
 import { GroupMember } from '@domain/group/group-member.entity';
@@ -43,6 +50,8 @@ async function setup() {
     create: (value: unknown) => value,
     save: jest.fn(async (value: Record<string, unknown>) => ({ id: 3, ...value })),
   };
+  const events = { publish: jest.fn(), stream: jest.fn() };
+  const media = { saveImage: jest.fn() };
 
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -54,10 +63,22 @@ async function setup() {
         provide: DataSource,
         useValue: { transaction: (run: (m: unknown) => unknown) => run(manager) },
       },
+      { provide: GroupEventsService, useValue: events },
+      // Image storage validates and writes the file; the photo tests only
+      // assert that the saved path is what reaches the group row.
+      { provide: MediaService, useValue: media },
     ],
   }).compile();
 
-  return { service: moduleRef.get(GroupService), members, groups, invites, manager };
+  return {
+    service: moduleRef.get(GroupService),
+    members,
+    groups,
+    invites,
+    manager,
+    events,
+    media,
+  };
 }
 
 /** One member row as `getMine` reads it after a successful write. */
@@ -69,7 +90,7 @@ const membershipRow = (
   userId,
   role,
   joinedAt: new Date('2026-12-02T10:00:00.000Z'),
-  user: { name: role === 'owner' ? 'Ana' : 'Luis' },
+  user: { name: role === 'owner' ? 'Ana' : 'Luis', imageUrl: null },
   sharesTransactions: sharing.transactions,
   sharesBudgets: sharing.budgets,
 });
@@ -376,5 +397,81 @@ describe('GroupService', () => {
     await expect(service.updateSharing(USER_ID, { budgets: true })).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('shows the family photo and each member\'s own photo', async () => {
+    const { service, members, groups } = await setup();
+    members.findOne.mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'owner' });
+    groups.findOne.mockResolvedValue({
+      id: 42,
+      name: 'Casa',
+      ownerId: USER_ID,
+      imageUrl: '/api/media/team.png',
+    });
+    members.find.mockResolvedValue([
+      {
+        ...membershipRow('owner'),
+        user: { name: 'Ana', imageUrl: '/api/media/ana.png' },
+      },
+      { ...membershipRow('member', 5), user: { name: 'Luis', imageUrl: null } },
+    ]);
+
+    const view = await service.getMine(USER_ID);
+
+    expect(view.imageUrl).toBe('/api/media/team.png');
+    expect(view.members.map((member) => member.imageUrl)).toEqual([
+      '/api/media/ana.png',
+      null,
+    ]);
+  });
+
+  it('lets the owner change the family photo and tells the family', async () => {
+    const { service, members, groups, events, media } = await setup();
+    members.findOne
+      .mockResolvedValueOnce({ userId: USER_ID, groupId: 42, role: 'owner' })
+      .mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'owner' });
+    media.saveImage.mockReturnValue({ url: '/api/media/team.png' });
+    groups.findOne.mockResolvedValue({
+      id: 42,
+      name: 'Casa',
+      ownerId: USER_ID,
+      imageUrl: '/api/media/team.png',
+    });
+    members.find.mockResolvedValue([membershipRow('owner')]);
+
+    const view = await service.setImage(USER_ID, 'data:image/png;base64,AAAA');
+
+    expect(media.saveImage).toHaveBeenCalledWith('data:image/png;base64,AAAA');
+    expect(groups.update).toHaveBeenCalledWith(
+      { id: 42 },
+      { imageUrl: '/api/media/team.png' },
+    );
+    expect(events.publish).toHaveBeenCalledWith(42);
+    expect(view.imageUrl).toBe('/api/media/team.png');
+  });
+
+  it('refuses the family photo from a member who is not the owner', async () => {
+    const { service, members, groups, media } = await setup();
+    members.findOne.mockResolvedValue({
+      userId: USER_ID,
+      groupId: 42,
+      role: 'member',
+    });
+
+    await expect(
+      service.setImage(USER_ID, 'data:image/png;base64,AAAA'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(media.saveImage).not.toHaveBeenCalled();
+    expect(groups.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a family photo from someone without a family', async () => {
+    const { service, members, media } = await setup();
+    members.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.setImage(USER_ID, 'data:image/png;base64,AAAA'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(media.saveImage).not.toHaveBeenCalled();
   });
 });

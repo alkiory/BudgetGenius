@@ -22,6 +22,11 @@ export const HttpFamilyRepository: FamilyRepository = {
     return response.data;
   },
 
+  async uploadImage(dataUrl: string) {
+    const response = await api.post<Family>("/groups/image", { dataUrl });
+    return response.data;
+  },
+
   async join(code: string, sharing: Partial<MemberSharing> = {}) {
     const response = await api.post<Family>("/groups/join", {
       code,

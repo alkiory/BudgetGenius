@@ -3,6 +3,7 @@ import {
   useCreateFamilyInvite,
   useLeaveFamily,
   useUpdateMySharing,
+  useUploadFamilyImage,
 } from "@adapters/query/family";
 import { RootState } from "@adapters/store/rootStore";
 import type {
@@ -27,21 +28,19 @@ import {
 import { Separator } from "@presentation/components/ui/separator";
 import { Switch } from "@presentation/components/ui/switch";
 import {
+  MAX_IMAGE_BYTES,
+  toSquareJpegDataUrl,
+} from "@presentation/utils/image-data-url";
+import {
   confirmToast,
   errorToast,
   successToast,
 } from "@presentation/utils/toast";
+import QRCode from "qrcode";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
-
-const initials = (name: string): string =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
+import { FamilyPhoto, initialsOf } from "./family-photo";
 
 /** One member row: who they are, their role, and what they publish. */
 function MemberRow({
@@ -63,9 +62,17 @@ function MemberRow({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/80 p-3 dark:border-white/[0.07]">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-500/15 text-sm font-semibold text-teal-700 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
-          {initials(member.name)}
-        </div>
+        {member.imageUrl ? (
+          <img
+            src={member.imageUrl}
+            alt={member.name}
+            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/10"
+          />
+        ) : (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-500/15 text-sm font-semibold text-teal-700 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
+            {initialsOf(member.name)}
+          </div>
+        )}
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">
             {member.name}
@@ -171,12 +178,29 @@ function InviteCard({ family }: { family: Family }) {
   const createInvite = useCreateFamilyInvite();
   const [invite, setInvite] = useState<FamilyInvite | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
+
+  // The same link the QR encodes: opening it on the other device (or on a
+  // device without a camera app that reads QR) lands on `/join/<code>`.
+  const inviteUrl = invite
+    ? `${window.location.origin}/join/${invite.code}`
+    : "";
 
   const generate = () => {
     createInvite.mutate(undefined, {
       onSuccess: (data) => {
         setInvite(data);
         setCopied(false);
+        setCopiedLink(false);
+        setQr(null);
+        void QRCode.toDataURL(`${window.location.origin}/join/${data.code}`, {
+          width: 240,
+          margin: 1,
+          color: { dark: "#0f172a", light: "#ffffff" },
+        })
+          .then(setQr)
+          .catch(() => setQr(null));
       },
       onError: () => errorToast(t("family.error"), 3000, "family-invite"),
     });
@@ -190,6 +214,17 @@ function InviteCard({ family }: { family: Family }) {
       successToast(t("family.copied"), 2000, "family-copy");
     } catch {
       errorToast(t("family.copyError"), 3000, "family-copy");
+    }
+  };
+
+  const copyLink = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopiedLink(true);
+      successToast(t("family.linkCopied"), 2000, "family-link");
+    } catch {
+      errorToast(t("family.linkError"), 3000, "family-link");
     }
   };
 
@@ -209,15 +244,46 @@ function InviteCard({ family }: { family: Family }) {
           </p>
         ) : invite ? (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="rounded-md bg-slate-100 px-3 py-2 font-mono text-base font-semibold tracking-[0.2em] dark:bg-white/[0.06]">
-                {invite.code}
-              </code>
-              <Button variant="outline" size="sm" onClick={() => void copy()}>
-                {copied && <Check className="mr-1 h-4 w-4" />}
-                {copied ? t("family.copied") : t("family.copy")}
-              </Button>
+            <div className="flex flex-wrap items-start gap-4">
+              {qr && (
+                <img
+                  src={qr}
+                  alt={t("family.inviteQrAlt")}
+                  width={128}
+                  height={128}
+                  className="h-32 w-32 rounded-lg bg-white p-1 ring-1 ring-slate-200 dark:ring-white/10"
+                />
+              )}
+              <div className="min-w-0 flex-1 space-y-2">
+                <code className="block w-fit rounded-md bg-slate-100 px-3 py-2 font-mono text-base font-semibold tracking-[0.2em] dark:bg-white/[0.06]">
+                  {invite.code}
+                </code>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void copy()}
+                  >
+                    {copied && <Check className="mr-1 h-4 w-4" />}
+                    {copied ? t("family.copied") : t("family.copy")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void copyLink()}
+                  >
+                    {copiedLink && <Check className="mr-1 h-4 w-4" />}
+                    {copiedLink ? t("family.linkCopied") : t("family.copyLink")}
+                  </Button>
+                </div>
+                <p className="break-all text-xs text-slate-500 dark:text-slate-400">
+                  {inviteUrl}
+                </p>
+              </div>
             </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t("family.inviteScan")}
+            </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {t("family.inviteExpires", {
                 date: new Date(invite.expiresAt).toLocaleDateString(locale),
@@ -250,6 +316,25 @@ export function FamilyPanel({ family }: { family: Family }) {
   const { t } = useTranslation();
   const currentUser = useSelector((state: RootState) => state.auth.user);
   const leaveFamily = useLeaveFamily();
+  const uploadPhoto = useUploadFamilyImage();
+
+  // Only the owner's panel shows the picker; the API refuses the rest.
+  const handlePhotoChange = async (file: File) => {
+    if (!file.type.startsWith("image/") || file.size > MAX_IMAGE_BYTES) {
+      errorToast(t("family.photoError"), 3000, "family-photo");
+      throw new Error("Unsupported family photo");
+    }
+
+    try {
+      const dataUrl = await toSquareJpegDataUrl(file);
+      await uploadPhoto.mutateAsync(dataUrl);
+      successToast(t("family.photoUpdated"), 3000, "family-photo");
+    } catch (error) {
+      errorToast(t("family.photoError"), 3000, "family-photo");
+      // Rethrown so the photo resets its optimistic preview.
+      throw error;
+    }
+  };
 
   const handleLeave = () => {
     confirmToast(t("family.leaveConfirm"), {
@@ -267,13 +352,29 @@ export function FamilyPanel({ family }: { family: Family }) {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">{family.name}</CardTitle>
-          <CardDescription>
-            {t("family.seats", {
-              count: family.members.length,
-              total: family.members.length + family.seatsLeft,
-            })}
-          </CardDescription>
+          <div className="flex items-center gap-4">
+            <FamilyPhoto
+              imageUrl={family.imageUrl}
+              name={family.name}
+              label={
+                family.role === "owner"
+                  ? t("family.changePhoto")
+                  : t("family.groupPhoto")
+              }
+              onImageChange={
+                family.role === "owner" ? handlePhotoChange : undefined
+              }
+            />
+            <div className="min-w-0">
+              <CardTitle className="truncate text-lg">{family.name}</CardTitle>
+              <CardDescription>
+                {t("family.seats", {
+                  count: family.members.length,
+                  total: family.members.length + family.seatsLeft,
+                })}
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-2">
           {family.members.map((member) => (

@@ -13,6 +13,10 @@ export const createFamilyInvite = async () => {
   return await HttpFamilyRepository.createInvite();
 };
 
+export const uploadFamilyImage = async (dataUrl: string) => {
+  return await HttpFamilyRepository.uploadImage(dataUrl);
+};
+
 export const joinFamily = async (
   code: string,
   sharing: Partial<MemberSharing>,

@@ -10,6 +10,8 @@ export interface MemberSharing {
 export interface FamilyMember {
   userId: number;
   name: string;
+  /** Profile photo, already a server path; null renders the initials. */
+  imageUrl: string | null;
   role: FamilyRole;
   joinedAt: string;
   sharing: MemberSharing;
@@ -18,6 +20,8 @@ export interface FamilyMember {
 export interface Family {
   id: number;
   name: string;
+  /** The family photo, only the owner can change it. */
+  imageUrl: string | null;
   ownerId: number | null;
   /** The caller's role, so the panel knows whether they manage the family. */
   role: FamilyRole;

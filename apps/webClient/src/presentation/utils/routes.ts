@@ -25,6 +25,8 @@ export enum RoutePaths {
   TersmsAndConditions = "/terms-and-conditions",
   ContactSales = "/contact-sales",
   Changelog = "/changelog",
+  /** Landing route of an invitation link/QR (`/join/<code>`). */
+  Join = "/join",
   // Auth
   Auth = "/auth",
   GoogleAuth = "/auth/firebase-login",
@@ -71,6 +73,7 @@ export enum RoutePaths {
 export const APP_PATHS = {
   dashboard: `${RoutePaths.App}/${RoutePaths.Dashboard}`,
   transactions: `${RoutePaths.App}/${RoutePaths.Transactions}`,
+  family: `${RoutePaths.App}/${RoutePaths.Family}`,
   onboarding: `${RoutePaths.App}/${RoutePaths.Onboarding}`,
 } as const;
 

@@ -21,10 +21,11 @@ import { useTranslation } from "react-i18next";
  * shares anything by default; the two switches on the join form are the only
  * thing that publishes numbers, and they can be changed later.
  */
-export function FamilyGate() {
+export function FamilyGate({ initialCode = "" }: { initialCode?: string }) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
+  // A QR or a shared link arrives with the code already in the URL.
+  const [code, setCode] = useState(initialCode.toUpperCase());
   const [sharing, setSharing] = useState({
     transactions: false,
     budgets: false,
@@ -61,6 +62,12 @@ export function FamilyGate() {
       <p className="max-w-[65ch] text-sm text-slate-600 dark:text-slate-300">
         {t("family.intro")}
       </p>
+
+      {initialCode && (
+        <p className="rounded-lg border border-teal-500/30 bg-teal-500/10 px-3 py-2 text-sm text-teal-800 dark:text-teal-200">
+          {t("family.joinFromLink")}
+        </p>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

@@ -10,7 +10,6 @@ import { Transaction } from '@domain/dashboard/transaction.entity';
 import { User } from '@domain/user/user.entity';
 import { AppApiKeyService } from '@application/superadmin/app-api-key.service';
 import { AppModuleService } from '@application/superadmin/app-module.service';
-import { MediaService } from '@application/superadmin/media.service';
 import { AppNotificationService } from '@application/superadmin/app-notification.service';
 import { AppProviderKeyService } from '@application/superadmin/app-provider-key.service';
 import { SuperAdminOverviewService } from '@application/superadmin/superadmin-overview.service';
@@ -22,6 +21,7 @@ import { AppNotificationController } from '@adapters/superadmin/http/app-notific
 import { AppProviderKeyController } from '@adapters/superadmin/http/app-provider-key.controller';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { AiModule } from '@infrastructure/ai/module/ai.module';
+import { MediaModule } from '@infrastructure/media/media.module';
 
 /**
  * Superadmin backoffice: modules, API keys, announcements and usage metrics.
@@ -31,6 +31,7 @@ import { AiModule } from '@infrastructure/ai/module/ai.module';
 @Module({
   imports: [
     AiModule,
+    MediaModule,
     TypeOrmModule.forFeature([
       AppModuleEntity,
       AppApiKey,
@@ -52,7 +53,6 @@ import { AiModule } from '@infrastructure/ai/module/ai.module';
   ],
   providers: [
     AppModuleService,
-    MediaService,
     AppApiKeyService,
     AppNotificationService,
     AppProviderKeyService,

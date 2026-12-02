@@ -77,6 +77,8 @@ const IncomePage = lazy(
 const FamilyPage = lazy(
   () => import("@presentation/pages/dashboard/familyPage"),
 );
+// Public landing of an invitation link/QR (`/join/<code>`).
+const JoinInvitePage = lazy(() => import("@presentation/pages/auth/join"));
 const CatalogPage = lazy(
   () => import("@presentation/pages/catalog/catalogPage"),
 );
@@ -130,6 +132,7 @@ const RouteConfig = () => {
           (Capacitor native cold start) or the marketing CTAPage (web + every
           subsequent visit inside the same session). */}
         <Route path={RoutePaths.Home} element={<RootRoute />} />
+        <Route path={`${RoutePaths.Join}/:code`} element={<JoinInvitePage />} />
         <Route element={<LandingLayout />}>
           <Route
             path={RoutePaths.PrivacyPolicy}

@@ -1,16 +1,21 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   GoneException,
   Injectable,
+  MessageEvent,
   NotFoundException,
 } from '@nestjs/common';
+import { Observable, Subscription, interval, map, merge } from 'rxjs';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { Group } from '@domain/group/group.entity';
 import { GroupMember, GroupMemberRole } from '@domain/group/group-member.entity';
 import { GroupInvite } from '@domain/group/group-invite.entity';
+import { GroupEventsService } from '@application/group/group-events.service';
+import { MediaService } from '@application/superadmin/media.service';
 
 /**
  * Three people per family in this stage. It is a hard limit: the fourth join
@@ -21,6 +26,10 @@ export const GROUP_MEMBER_LIMIT = 3;
 export const GROUP_NAME_MAX_LENGTH = 60;
 const INVITE_TTL_DAYS = 7;
 const INVITE_CODE_PATTERN = /^[A-Z0-9]{10}$/;
+/** Keeps proxies from closing an idle stream; the client ignores `ping`. */
+export const GROUP_EVENTS_HEARTBEAT_MS = 20_000;
+/** How often an open stream re-reads which family the caller belongs to. */
+export const GROUP_EVENTS_RESYNC_MS = 5_000;
 
 /** Which of a member's numbers the family is allowed to see. */
 export interface MemberSharing {
@@ -31,6 +40,9 @@ export interface MemberSharing {
 export interface GroupMemberView {
   userId: number;
   name: string;
+  /** The member's profile photo, so the family sees the same face the app
+   *  shows everywhere else; null keeps the initials. */
+  imageUrl: string | null;
   role: GroupMemberRole;
   joinedAt: Date;
   /** Published so the family panel can show who shares what, and so the
@@ -41,6 +53,7 @@ export interface GroupMemberView {
 export interface GroupView {
   id: number;
   name: string;
+  imageUrl: string | null;
   ownerId: number | null;
   /** The caller's role, so the client knows whether it can manage the family. */
   role: GroupMemberRole;
@@ -58,6 +71,8 @@ export class GroupService {
     @InjectRepository(GroupInvite)
     private readonly invites: Repository<GroupInvite>,
     private readonly dataSource: DataSource,
+    private readonly events: GroupEventsService,
+    private readonly media: MediaService,
   ) {}
 
   /** The caller's family, or null when they have not joined one. */
@@ -93,6 +108,7 @@ export class GroupService {
     return {
       id: group.id,
       name: group.name,
+      imageUrl: group.imageUrl ?? null,
       ownerId: group.ownerId,
       role:
         members.find((member) => member.userId === userId)?.role ??
@@ -101,6 +117,7 @@ export class GroupService {
       members: members.map((member) => ({
         userId: member.userId,
         name: member.user?.name ?? '',
+        imageUrl: member.user?.imageUrl ?? null,
         role: member.role,
         joinedAt: member.joinedAt,
         sharing: toSharing(member),
@@ -159,6 +176,37 @@ export class GroupService {
   }
 
   /**
+   * Stores the family photo and points the family at it.
+   *
+   * Only the owner may change it: the photo is the family's identity, and the
+   * other members chose to join under the name and picture they saw. The image
+   * goes through `MediaService` (magic bytes, size ceiling, generated name), so
+   * the column only ever holds a path the server wrote. Everybody's open panel
+   * hears the change through the same stream as joins and sharing.
+   */
+  async setImage(userId: number, dataUrl: string): Promise<GroupView> {
+    const membership = await this.members.findOne({ where: { userId } });
+    if (!membership) {
+      throw new NotFoundException('You do not belong to a family yet.');
+    }
+    if (membership.role !== 'owner') {
+      throw new ForbiddenException(
+        'Only the family owner can change its photo.',
+      );
+    }
+
+    const { url } = this.media.saveImage(dataUrl);
+    await this.groups.update({ id: membership.groupId }, { imageUrl: url });
+    this.events.publish(membership.groupId);
+
+    const view = await this.getMine(userId);
+    if (!view) {
+      throw new ConflictException('The family could not be read.');
+    }
+    return view;
+  }
+
+  /**
    * Hands out one code for one more person. Any member may invite; the code is
    * refused up front when there is no room left, so an invitation is never
    * sent that cannot be used.
@@ -207,6 +255,7 @@ export class GroupService {
     }
     await this.assertNotInAGroup(userId);
 
+    let joinedGroupId: number | null = null;
     try {
       await this.dataSource.transaction(async (manager) => {
         const invite = await manager.findOne(GroupInvite, {
@@ -245,6 +294,7 @@ export class GroupService {
           acceptedAt: new Date(),
           acceptedByUserId: userId,
         });
+        joinedGroupId = invite.groupId;
       });
     } catch (error) {
       // Same race as `create`, one table over: the second caller to arrive with
@@ -257,11 +307,75 @@ export class GroupService {
       throw error;
     }
 
+    // Every device already showing this family — the owner's included —
+    // refetches, so the new member and their sharing appear at once.
+    if (joinedGroupId !== null) {
+      this.events.publish(joinedGroupId);
+    }
+
     const view = await this.getMine(userId);
     if (!view) {
       throw new ConflictException('The invitation could not be accepted.');
     }
     return view;
+  }
+
+  /**
+   * Live changes for the caller's family.
+   *
+   * Without a family the stream carries only heartbeats: closing it would
+   * make the browser reconnect every few seconds. An account that later joins
+   * gets its own confirmation from the join response, and the next connection
+   * picks up the family.
+   */
+  eventsStream(userId: number): Observable<MessageEvent> {
+    const heartbeat = interval(GROUP_EVENTS_HEARTBEAT_MS).pipe(
+      map(() => ({ type: 'ping', data: { at: Date.now() } }) as MessageEvent),
+    );
+
+    // The family can change while the connection stays open: this device may
+    // create one, join somebody else's, or leave. Re-reading membership keeps
+    // the subscription pointed at the current family instead of the one that
+    // existed when the page loaded (an account without a family gets only the
+    // heartbeat until it has one).
+    const changes = new Observable<MessageEvent>((subscriber) => {
+      let groupId: number | null = null;
+      let inner: Subscription | null = null;
+      let closed = false;
+
+      const sync = async () => {
+        try {
+          const membership = await this.members.findOne({
+            where: { userId },
+            select: ['groupId'],
+          });
+          const next = membership?.groupId ?? null;
+          if (closed || next === groupId) return;
+
+          inner?.unsubscribe();
+          inner = null;
+          groupId = next;
+          if (groupId !== null) {
+            inner = this.events.stream(groupId).subscribe((event) =>
+              subscriber.next({ type: event.type, data: event } as MessageEvent),
+            );
+          }
+        } catch {
+          // A failed lookup keeps whatever subscription is already open.
+        }
+      };
+
+      void sync();
+      const timer = setInterval(() => void sync(), GROUP_EVENTS_RESYNC_MS);
+
+      return () => {
+        closed = true;
+        clearInterval(timer);
+        inner?.unsubscribe();
+      };
+    });
+
+    return merge(changes, heartbeat);
   }
 
   /**
@@ -271,6 +385,7 @@ export class GroupService {
    * ownerless.
    */
   async leave(userId: number): Promise<void> {
+    let remainingGroupId: number | null = null;
     await this.dataSource.transaction(async (manager) => {
       const membership = await manager.findOne(GroupMember, {
         where: { userId },
@@ -298,7 +413,14 @@ export class GroupService {
           ownerId: remaining[0].userId,
         });
       }
+
+      remainingGroupId = membership.groupId;
     });
+
+    // The last person out deleted the family; nobody is left to notify.
+    if (remainingGroupId !== null) {
+      this.events.publish(remainingGroupId);
+    }
   }
 
   /**
@@ -327,6 +449,8 @@ export class GroupService {
     // current answer without inventing a value.
     if (Object.keys(patch).length > 0) {
       await this.members.update({ id: membership.id }, patch);
+      // The rest of the family sees the new answer without reloading.
+      this.events.publish(membership.groupId);
     }
 
     return toSharing({ ...membership, ...patch } as GroupMember);

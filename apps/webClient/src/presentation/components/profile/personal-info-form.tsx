@@ -1,6 +1,10 @@
 import { updateUserAction } from "@adapters/slices/auth/authSlice";
 import { RootState } from "@adapters/store/rootStore";
-import { updateUser } from "@application/user/user.service";
+import { updateUser, uploadAvatar } from "@application/user/user.service";
+import {
+  MAX_IMAGE_BYTES as MAX_AVATAR_BYTES,
+  toSquareJpegDataUrl as toAvatarDataUrl,
+} from "@presentation/utils/image-data-url";
 import { errorToast, successToast } from "@presentation/utils/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type React from "react";
@@ -111,9 +115,30 @@ export function PersonalInfoForm() {
   };
 
   const handleImageChange = async (file: File) => {
-    // Simulate image upload
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    console.log("Image uploaded:", file.name);
+    if (!file.type.startsWith("image/") || file.size > MAX_AVATAR_BYTES) {
+      errorToast(t("profile.avatarError"), 3000, "avatar");
+      throw new Error("Unsupported avatar file");
+    }
+
+    try {
+      const dataUrl = await toAvatarDataUrl(file);
+      const updated = await uploadAvatar(dataUrl);
+      if (updated) {
+        // Both the store (header, sidebar) and the form keep the new photo.
+        dispatch(updateUserAction(updated));
+        setFormData((previous) => ({
+          ...previous,
+          imageUrl: updated.imageUrl,
+        }));
+        queryClient.invalidateQueries({ queryKey: ["user"] });
+      }
+      successToast(t("profile.avatarUpdated"), 3000, "avatar");
+    } catch (error) {
+      console.error("Error uploading avatar:", error);
+      errorToast(t("profile.avatarError"), 3000, "avatar");
+      // Rethrown so the avatar resets its optimistic preview.
+      throw error;
+    }
   };
 
   useEffect(() => {
@@ -155,7 +180,9 @@ export function PersonalInfoForm() {
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 {formData.email}
               </p>
-              {/* <p className="text-xs text-slate-500 dark:text-slate-400">Upload a new photo by clicking on the avatar</p> */}
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t("profile.avatarHint")}
+              </p>
             </div>
           </div>
 

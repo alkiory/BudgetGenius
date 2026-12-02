@@ -37,6 +37,12 @@ export class UserDto {
   @IsOptional()
   refreshToken: string;
 
+  /** `/api/media/<file>` of the profile photo. Written by the avatar upload,
+   *  never accepted from a profile update body. */
+  @IsString()
+  @IsOptional()
+  imageUrl?: string | null;
+
   // @deprecated — kept for API response backward compatibility; always true for MVP.
   @IsBoolean()
   isPremium: boolean;

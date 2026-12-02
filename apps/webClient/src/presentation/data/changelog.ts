@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.20",
+    version: "1.21",
     date: "2026-12-02",
     highlight: true,
+    title: {
+      en: "Invite with a QR and make it yours with a photo",
+      es: "Invita con un QR y ponle tu foto",
+    },
+    description: {
+      en: "The family panel now turns every invitation into a QR and a link: the other person scans it or opens it, picks what they want to share and joins. Both devices see the new member and their choices right away, and changes made by anyone appear without reloading. Your profile also lets you add a photo, which shows next to your name across the app and next to your row in the family. The family itself can have a photo too, and whoever created it can change it from the panel.",
+      es: "El panel de familia convierte ahora cada invitación en un QR y un enlace: la otra persona lo escanea o lo abre, elige qué quiere compartir y entra. Los dos dispositivos ven al instante al nuevo miembro y lo que comparte, y los cambios de cualquiera aparecen sin recargar. Además, en tu perfil puedes añadir una foto, que se muestra junto a tu nombre en toda la app y en tu fila de la familia. La familia también puede tener su propia foto, y quien la creó puede cambiarla desde el panel.",
+    },
+  },
+  {
+    version: "1.20",
+    date: "2026-12-02",
     title: {
       en: "Your family, in one panel",
       es: "Tu familia, en un solo panel",

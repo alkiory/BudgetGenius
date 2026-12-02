@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { Link } from "react-router";
 import { ThemeToggle } from "../themeToogle";
-import { AddTransactionModal } from "./transaction/add-transaction-modal";
 import { SupportDevButton } from "./support-dev-button";
+import { AddTransactionModal } from "./transaction/add-transaction-modal";
 
 export function DashboardHeader() {
   const { t } = useTranslation();
@@ -32,10 +32,18 @@ export function DashboardHeader() {
                 <span className="sr-only">{t("dashboard.openUserMenu")}</span>
                 <Link
                   to={RoutePaths.App + "/" + RoutePaths.Profile}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-500/15 font-medium text-teal-700 ring-1 ring-inset ring-teal-500/25 transition hover:bg-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300"
+                  className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-teal-500/15 font-medium text-teal-700 ring-1 ring-inset ring-teal-500/25 transition hover:bg-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300"
                 >
-                  {(user?.name?.charAt(0)?.toUpperCase() || "") +
-                    (user?.surname?.charAt(0)?.toUpperCase() || "")}
+                  {user?.imageUrl ? (
+                    <img
+                      src={user.imageUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    (user?.name?.charAt(0)?.toUpperCase() || "") +
+                    (user?.surname?.charAt(0)?.toUpperCase() || "")
+                  )}
                 </Link>
               </button>
             </div>

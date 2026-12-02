@@ -33,6 +33,7 @@ const buildService = (user: any) => {
       {} as any,
       redisService as any,
       tokenEpoch as any,
+      {} as any,
     ),
     userRepository,
     redisService,
