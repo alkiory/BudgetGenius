@@ -709,7 +709,7 @@
   "landing": {
     "heroBadge": "100% Gratis · Todas las funciones incluidas",
     "heroTitle": "Toma el control de tu dinero — 100% gratis.",
-    "heroSubtitle": "Registra gastos, planifica presupuestos, alcanza tus metas — y conversa con Finny, tu asistente de IA bilingüe. Todas las funciones, desde el primer día. Sin paywalls, sin tarjeta.",
+    "heroSubtitle": "Registra gastos, planifica presupuestos, alcanza tus metas y pregúntale a Finny, tu asistente de IA bilingüe. My Kinyuu reúne todo tu dinero en un solo lugar, en la web y en Android.",
     "getStarted": "Empieza gratis",
     "seeHowItWorks": "Mira cómo funciona",
     "featuresTitle": "Todo lo que necesitas para gestionar tu dinero",
@@ -739,7 +739,7 @@
     "sectionFeatures": {
       "badge": "Funciones",
       "title": "Todo lo que necesitas, nada que sobre",
-      "subtitle": "Tres pilares de My Kinyuu que mantienen tu dinero en orden, cada día.",
+      "subtitle": "Las tres cosas que My Kinyuu hace por tu dinero, cada día.",
       "items": {
         "track": {
           "eyebrow": "01 / Seguimiento",
@@ -852,7 +852,7 @@
     "sectionFinalCta": {
       "badge": "Empezar",
       "title": "Tu dinero está esperando.",
-      "subtitle": "Regístrate en menos de un minuto. Sin tarjeta, sin compromiso. Cada función incluida desde el primer día."
+      "subtitle": "Crea tu cuenta de My Kinyuu en menos de un minuto — sin tarjeta y sin compromiso, con todas las funciones ya incluidas."
     },
     "hamburger": {
       "open": "Abrir menú",
