@@ -740,7 +740,6 @@
     "notSharing": "Shares nothing",
     "groupPhoto": "Family photo",
     "changePhoto": "Change the family photo",
-    "photoHint": "Only the owner can change the family photo.",
     "photoUpdated": "Family photo updated.",
     "photoError": "We could not save the photo. Try another image.",
     "sharingTitle": "What you share",
