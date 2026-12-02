@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.18",
+    version: "1.19",
     date: "2026-12-02",
     highlight: true,
+    title: {
+      en: "You choose which cookies stay",
+      es: "Tú eliges qué cookies se quedan",
+    },
+    description: {
+      en: "The first time you open My Kinyuu you now see a short cookie notice, on the website and inside the app, with links to the privacy, cookie and terms pages. Accept everything or only what is essential: either way you stay signed in, your answer is remembered on that device, and with the essential choice Analytics stays off. If you change your mind, the cookie policy page has a “Review my cookie choice” button that brings the notice back.",
+      es: "La primera vez que abres My Kinyuu ves ahora un aviso breve de cookies, tanto en la web como dentro de la app, con enlaces a privacidad, cookies y términos. Puedes aceptarlo todo o solo lo esencial: en ambos casos la sesión sigue funcionando, tu respuesta se recuerda en ese dispositivo y con la opción esencial Analytics queda apagado. Si cambias de opinión, la política de cookies tiene un botón «Revisar mi elección de cookies» que vuelve a mostrar el aviso.",
+    },
+  },
+  {
+    version: "1.18",
+    date: "2026-12-02",
     title: {
       en: "A new name: My Kinyuu",
       es: "Un nombre nuevo: My Kinyuu",

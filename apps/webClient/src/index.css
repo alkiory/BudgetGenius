@@ -46,6 +46,20 @@ html {
   --ring: 13 148 136;
   --neutral: 15 23 42;
   --neutral-50: 241 245 249;
+
+  /* Floating action stack on phones. Every fixed button above the bottom edge
+     takes its offset from here, so moving one carries the ones stacked above
+     — and the cookie notice, which sits on top of the whole stack, follows
+     without a second magic number. The sizes match the markup: the menu is
+     3rem, the quick-add 3.5rem clearing it by 4.5rem, Finny 3rem above that. */
+  --floating-base: max(env(safe-area-inset-bottom), 1rem);
+  --floating-menu-bottom: var(--floating-base);
+  --floating-quick-add-bottom: calc(var(--floating-base) + 4.5rem);
+  --floating-finny-bottom: calc(var(--floating-base) + 9rem);
+  --floating-finny-size: 3rem;
+  --floating-stack-top: calc(
+    var(--floating-finny-bottom) + var(--floating-finny-size)
+  );
 }
 
 .dark {
