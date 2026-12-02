@@ -93,4 +93,9 @@ export interface Budget {
   totalAllocated: number;
   totalSpent: number;
   categories: BudgetCategory[];
+  /** Account the budget belongs to; relatives' rows carry their name. */
+  owner?: {
+    userId: number | null;
+    name: string;
+  };
 }

@@ -1,8 +1,21 @@
-import { Body, Controller, Delete, Get, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  MessageEvent,
+  Patch,
+  Post,
+  Req,
+  Sse,
+  UseGuards,
+} from '@nestjs/common';
+import { Observable } from 'rxjs';
 import { GroupService } from '@application/group/group.service';
 import { CreateGroupDto } from '@application/group/dto/create-group.dto';
 import { JoinGroupDto } from '@application/group/dto/join-group.dto';
 import { UpdateSharingDto } from '@application/group/dto/update-sharing.dto';
+import { UploadGroupImageDto } from '@application/group/dto/upload-group-image.dto';
 import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 
 /**
@@ -23,6 +36,30 @@ export class GroupController {
   @Post()
   create(@Req() req, @Body() dto: CreateGroupDto) {
     return this.groups.create(req.user.userId, dto.name);
+  }
+
+  /**
+   * Long-lived stream of family changes for the caller.
+   *
+   * Authenticated like every other route; the browser reaches it through the
+   * same `/api` proxy as the rest of the app, so the session cookie travels
+   * with the connection. The native WebView has no cookie channel (see
+   * `api.config.ts`), which is why the client keeps a timed refetch as well.
+   */
+  @Sse('events')
+  events(@Req() req): Observable<MessageEvent> {
+    // The stream re-reads membership while it stays open, so creating or
+    // joining a family does not require a reload to start receiving changes.
+    return this.groups.eventsStream(req.user.userId);
+  }
+
+  /**
+   * The family photo. Owner only, enforced in the service; the image arrives
+   * as a base64 data URL, the same shape the avatar picker sends.
+   */
+  @Post('image')
+  uploadImage(@Req() req, @Body() dto: UploadGroupImageDto) {
+    return this.groups.setImage(req.user.userId, dto.dataUrl);
   }
 
   @Post('invites')

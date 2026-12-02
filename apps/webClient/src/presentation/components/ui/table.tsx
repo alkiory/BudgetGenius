@@ -52,6 +52,8 @@ export default function Table({
 
   const userSetting = useSelector((state: RootState) => state.userSettings);
 
+  const currentUser = useSelector((state: RootState) => state.auth.user);
+
   const { settings } = userSetting;
   const locale = settings?.locale || "en-US";
 
@@ -145,6 +147,21 @@ export default function Table({
     columnHelper.accessor("description", {
       header: () => t("transactions.description"),
       cell: (info) => info.getValue(),
+    }),
+    // Only the relatives' rows are labelled: repeating the caller's own name
+    // on every line would say nothing.
+    columnHelper.accessor("owner", {
+      header: () => t("transactions.member"),
+      enableSorting: false,
+      cell: (info) => {
+        const owner = info.getValue();
+        if (!owner?.name || owner.userId === currentUser?.id) return null;
+        return (
+          <span className="text-slate-500 dark:text-slate-400">
+            {owner.name}
+          </span>
+        );
+      },
     }),
     columnHelper.accessor("category", {
       header: () => t("transactions.category"),

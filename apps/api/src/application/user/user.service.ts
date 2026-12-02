@@ -14,6 +14,7 @@ import { CreateUserDto } from '@application/user/dto/create.dto';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { UserSettingsService } from '@application/user/user-settings.service';
+import { MediaService } from '@application/superadmin/media.service';
 
 /**
  * Per-user brute-force limit for the current-password check.
@@ -33,6 +34,7 @@ export class UserService {
     private readonly userSettingsService: UserSettingsService,
     private readonly redisService: RedisService,
     private readonly tokenEpoch: TokenEpochService,
+    private readonly media: MediaService,
   ) {}
 
   async getById(id: number) {
@@ -132,6 +134,20 @@ export class UserService {
     }
 
     return this.userRepository.save(userDtoResult);
+  }
+
+  /**
+   * Stores a profile photo and points the account at it.
+   *
+   * The image arrives as a base64 data URL (the same shape the backoffice
+   * upload uses) and goes through `MediaService`, which validates the magic
+   * bytes and the 5 MB ceiling before writing a random file name. The account
+   * only ever stores that generated path: no caller-chosen URL, so the column
+   * cannot be pointed at a third-party tracker or an internal address.
+   */
+  async setAvatar(userId: number, dataUrl: string) {
+    const { url } = this.media.saveImage(dataUrl);
+    return this.userRepository.updateUser(userId, { imageUrl: url });
   }
 
   async updateUser(id: string, updateUserDto: Partial<UserDto>) {

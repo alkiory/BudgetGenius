@@ -34,6 +34,14 @@ export class Group {
   @Column({ type: 'integer', nullable: true })
   ownerId: number | null;
 
+  /**
+   * The family photo, stored as the path `MediaService` generated (never a
+   * caller-chosen URL). Nullable: a family without one renders the initials
+   * of its name, exactly like an account without an avatar.
+   */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  imageUrl: string | null;
+
   @CreateDateColumn({ type: 'timestamp', name: 'createdAt' })
   createdAt: Date;
 

@@ -1,7 +1,7 @@
 import { User, UserRepository } from "@domain/index";
-import type { AxiosRequestConfig } from "axios";
 import { UserSettings } from "@domain/user/userSettings";
-import api from "@infrastructure/api.config";
+import api, { LONG_REQUEST_TIMEOUT_MS } from "@infrastructure/api.config";
+import type { AxiosRequestConfig } from "axios";
 
 export const userRepository: UserRepository = {
   async getById(id: number) {
@@ -26,6 +26,17 @@ export const userRepository: UserRepository = {
 
   async updateUser(id: number, user: Partial<User>) {
     const response = await api.put(`/user/${id}`, user);
+    return response.data;
+  },
+
+  async uploadAvatar(dataUrl: string) {
+    // A base64 photo can take longer than a normal request, and replaying it
+    // from the offline queue would keep a large body in storage for no gain:
+    // the user can pick the file again.
+    const response = await api.post<User>("/user/avatar", { dataUrl }, {
+      timeout: LONG_REQUEST_TIMEOUT_MS,
+      skipOfflineQueue: true,
+    } as AxiosRequestConfig & { skipOfflineQueue?: boolean });
     return response.data;
   },
 

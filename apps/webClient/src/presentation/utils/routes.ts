@@ -5,6 +5,7 @@ export enum RouteNames {
   Dashboard = "Dashboard",
   Transactions = "Transactions",
   Budgets = "Budgets",
+  Family = "Family",
   Reports = "Reports",
   Income = "Income",
   Profile = "Profile",
@@ -24,6 +25,8 @@ export enum RoutePaths {
   TersmsAndConditions = "/terms-and-conditions",
   ContactSales = "/contact-sales",
   Changelog = "/changelog",
+  /** Landing route of an invitation link/QR (`/join/<code>`). */
+  Join = "/join",
   // Auth
   Auth = "/auth",
   GoogleAuth = "/auth/firebase-login",
@@ -39,6 +42,7 @@ export enum RoutePaths {
   Transactions = "dashboard/transactions",
   Reports = "dashboard/reports",
   Budgets = "dashboard/budgets",
+  Family = "dashboard/family",
   Income = "dashboard/income",
   // Catalogue pages registered from the backoffice (`/app/catalog/:key`)
   Catalog = "catalog",
@@ -69,6 +73,7 @@ export enum RoutePaths {
 export const APP_PATHS = {
   dashboard: `${RoutePaths.App}/${RoutePaths.Dashboard}`,
   transactions: `${RoutePaths.App}/${RoutePaths.Transactions}`,
+  family: `${RoutePaths.App}/${RoutePaths.Family}`,
   onboarding: `${RoutePaths.App}/${RoutePaths.Onboarding}`,
 } as const;
 

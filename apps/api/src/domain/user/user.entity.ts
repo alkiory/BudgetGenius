@@ -44,6 +44,10 @@ export class User {
   @Column({ nullable: true })
   surname: string;
 
+  /** Path of the uploaded profile photo (`/api/media/<file>`), if any. */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  imageUrl?: string | null;
+
   @Column()
   email: string;
 

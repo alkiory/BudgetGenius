@@ -28,6 +28,10 @@ export const updateUser = async ({
 }): Promise<User | null> => {
   return await userRepository.updateUser(id, user);
 };
+export const uploadAvatar = async (dataUrl: string): Promise<User | null> => {
+  return await userRepository.uploadAvatar(dataUrl);
+};
+
 export const deleteUser = async (id: number): Promise<void> => {
   return await userRepository.deleteUser(id);
 };

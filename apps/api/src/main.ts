@@ -44,6 +44,11 @@ async function bootstrap() {
   // and bulk spreadsheet imports can carry up to 1,000 rows. Everything else
   // keeps Express's small default so oversized payloads cannot exhaust memory.
   app.use('/api/media', json({ limit: '8mb' }));
+  // Profile photos travel the same way (a base64 data URL), so the avatar
+  // route gets the same ceiling instead of the global 100 kB one.
+  app.use('/api/user/avatar', json({ limit: '8mb' }));
+  // The family photo travels the same way, so it needs the same ceiling.
+  app.use('/api/groups/image', json({ limit: '8mb' }));
   app.use('/api/transactions/import', json({ limit: '2mb' }));
   app.use(json({ limit: '100kb' }));
   app.use(urlencoded({ extended: true, limit: '100kb' }));

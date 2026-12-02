@@ -9,6 +9,7 @@ import { RedisService } from '@infrastructure/config/redis.service';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { UserSettingsService } from '@application/user/user-settings.service';
 import { TokenEpochService } from '@application/auth/token-epoch.service';
+import { MediaService } from '@application/superadmin/media.service';
 
 const user: User = {
   id: 1,
@@ -101,6 +102,12 @@ describe('UserService', () => {
             current: jest.fn().mockResolvedValue(0),
             bump: jest.fn().mockResolvedValue(1),
           },
+        },
+        {
+          // Profile photos go through the same media store as page images.
+          // `setAvatar` is not what this suite exercises.
+          provide: MediaService,
+          useValue: { saveImage: jest.fn() },
         },
         {
           // Android APK audit, 2026-06: UserService.createUser now

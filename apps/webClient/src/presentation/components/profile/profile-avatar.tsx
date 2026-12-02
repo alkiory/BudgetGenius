@@ -1,7 +1,7 @@
 import { BrandDots } from "@presentation/components/loader";
 import { Camera } from "@presentation/components/ui/animated-icons";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface ProfileAvatarProps {
   imageUrl?: string;
@@ -16,6 +16,12 @@ export function ProfileAvatar({
 }: ProfileAvatarProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | undefined>(imageUrl);
+
+  // The saved photo arrives after the upload resolves; adopt it so the
+  // preview does not stay on the local data URL.
+  useEffect(() => {
+    setPreviewUrl(imageUrl);
+  }, [imageUrl]);
 
   // Get initials from name
   const initials = name
@@ -47,6 +53,8 @@ export function ProfileAvatar({
       setPreviewUrl(imageUrl);
     } finally {
       setIsUploading(false);
+      // Let the same file be picked again after a failed upload.
+      e.target.value = "";
     }
   };
 
@@ -67,8 +75,9 @@ export function ProfileAvatar({
       {onImageChange && (
         <label
           htmlFor="avatar-upload"
-          className={`"absolute inset-0 flex cursor-pointer items-center justify-center bg-black bg-opacity-50 opacity-0 transition-opacity hover:opacity-100",
-            ${isUploading ? "opacity-100" : ""}`}
+          className={`absolute inset-0 flex cursor-pointer items-center justify-center bg-black/50 transition-opacity ${
+            isUploading ? "opacity-100" : "opacity-0 hover:opacity-100"
+          }`}
         >
           {isUploading ? (
             <BrandDots size="md" className="text-white" />
