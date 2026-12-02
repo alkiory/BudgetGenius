@@ -35,8 +35,8 @@ const rows = legal.cookiePolicyRows as string[][];
                 <th scope="row">
                   <code>{row[0]}</code>
                 </th>
-                <td>{row[1]}</td>
-                <td>{row[2]}</td>
+                <td data-label={legal.cookiePolicyTableHead[1]}>{row[1]}</td>
+                <td data-label={legal.cookiePolicyTableHead[2]}>{row[2]}</td>
               </tr>
             ))
           }
@@ -58,7 +58,7 @@ const rows = legal.cookiePolicyRows as string[][];
 
     <h2>{legal.cookiePolicyContactTitle}</h2>
     <p>
-      {legal.cookiePolicyContactBody}
+      {legal.cookiePolicyContactBody}{" "}
       <a href={`mailto:${legal.privacyContactEmail}`}>
         {legal.privacyContactEmail}
       </a>
@@ -103,6 +103,12 @@ const rows = legal.cookiePolicyRows as string[][];
     text-underline-offset: 0.2em;
   }
 
+  /* #0d9488 on the light background sits at 3.5:1, under AA for body text;
+     mixing the accent toward the body ink keeps the teal and clears 4.5:1. */
+  :global(html[data-theme="light"]) .legal a {
+    color: color-mix(in oklab, var(--accent) 74%, var(--text));
+  }
+
   .legal-table {
     margin-top: 1.2rem;
     overflow-x: auto;
@@ -125,7 +131,6 @@ const rows = legal.cookiePolicyRows as string[][];
   .legal thead th {
     color: var(--text);
     font-weight: 700;
-    white-space: nowrap;
   }
 
   .legal tbody th {
@@ -137,5 +142,46 @@ const rows = legal.cookiePolicyRows as string[][];
   .legal code {
     font-family: var(--font-body);
     font-size: 0.85rem;
+  }
+
+  /* Three columns do not fit a phone: under 560px each cookie turns into a
+     block, so the purpose gets the full measure instead of a 95px column. */
+  @media (max-width: 560px) {
+    .legal thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .legal tbody tr {
+      display: block;
+      padding: 0.9rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .legal th,
+    .legal td {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+
+    .legal tbody th {
+      white-space: normal;
+      margin-bottom: 0.3rem;
+    }
+
+    .legal tbody td {
+      margin-top: 0.3rem;
+    }
+
+    .legal tbody td:last-child::before {
+      content: attr(data-label) " · ";
+      color: var(--text);
+      font-weight: 700;
+    }
   }
 </style>

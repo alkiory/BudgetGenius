@@ -1025,8 +1025,8 @@
     "cookiePolicyUseIntro": "The list is short on purpose. These are the cookies you can find today:",
     "cookiePolicyTableHead": [
       "Name",
-      "What it is for",
-      "How long it lasts"
+      "Purpose",
+      "Duration"
     ],
     "cookiePolicyRows": [
       [

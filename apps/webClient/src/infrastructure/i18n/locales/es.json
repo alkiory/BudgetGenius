@@ -1025,8 +1025,8 @@
     "cookiePolicyUseIntro": "La lista es corta a propósito. Estas son las cookies que puedes encontrar hoy:",
     "cookiePolicyTableHead": [
       "Nombre",
-      "Para qué sirve",
-      "Cuánto dura"
+      "Para qué",
+      "Duración"
     ],
     "cookiePolicyRows": [
       [
