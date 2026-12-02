@@ -71,6 +71,9 @@ const BudgetsPage = lazy(
 const TransactionsPage = lazy(
   () => import("@presentation/pages/dashboard/transactionPage"),
 );
+const CardsPage = lazy(
+  () => import("@presentation/pages/dashboard/cardsPage"),
+);
 const IncomePage = lazy(
   () => import("@presentation/pages/dashboard/incomePage"),
 );
@@ -200,6 +203,7 @@ const RouteConfig = () => {
             />
             <Route path={RoutePaths.Income} element={<IncomePage />} />
             <Route path={RoutePaths.Budgets} element={<BudgetsPage />} />
+            <Route path={RoutePaths.Cards} element={<CardsPage />} />
             <Route path={RoutePaths.Family} element={<FamilyPage />} />
             <Route path={RoutePaths.Reports} element={<ReportsPage />} />
             {/* Catalogue screens authored in the backoffice, and the

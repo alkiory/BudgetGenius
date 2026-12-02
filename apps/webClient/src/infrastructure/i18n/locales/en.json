@@ -470,7 +470,8 @@
         "transactions": "Transactions",
         "budgets": "Budgets",
         "reports": "Reports",
-        "income": "Income"
+        "income": "Income",
+        "cards": "Cards"
       }
     }
   },
@@ -637,6 +638,37 @@
     "thinking": "Finny is thinking...",
     "error": "I couldn't connect right now. Try again in a moment.",
     "disclaimer": "Finny can make mistakes. Check important numbers."
+  },
+  "cards": {
+    "title": "Cards",
+    "description": "Add your cards by hand and keep their balance up to date. Nothing is connected to a bank.",
+    "addCard": "Add card",
+    "editCard": "Edit card",
+    "deleteCard": "Delete card",
+    "empty": "You have no cards yet",
+    "emptyHint": "Add a card to see its balance and know what you have available.",
+    "name": "Name",
+    "namePlaceholder": "Main card",
+    "type": "Type",
+    "debit": "Debit",
+    "credit": "Credit",
+    "last4": "Last 4 digits",
+    "last4Placeholder": "1234",
+    "balance": "Balance",
+    "balanceHint": "On debit, the money you have available; on credit, what you have spent.",
+    "creditLimit": "Credit limit",
+    "creditLimitHint": "The most the bank has approved for this card.",
+    "available": "Available",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "created": "Card added.",
+    "updated": "Card updated.",
+    "deleted": "Card deleted.",
+    "saveError": "We could not save the card. Try again.",
+    "deleteError": "We could not delete the card. Try again.",
+    "deleteConfirm": "Delete “{{name}}”? This cannot be undone."
   },
   "sidebar": {
     "family": "Family",

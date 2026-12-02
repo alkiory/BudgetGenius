@@ -470,7 +470,8 @@
         "transactions": "Transacciones",
         "budgets": "Presupuestos",
         "reports": "Informes",
-        "income": "Ingresos"
+        "income": "Ingresos",
+        "cards": "Tarjetas"
       }
     }
   },
@@ -637,6 +638,37 @@
     "thinking": "Finny está pensando...",
     "error": "No pude conectar ahora mismo. Inténtalo de nuevo en un momento.",
     "disclaimer": "Finny puede cometer errores. Verifica las cifras importantes."
+  },
+  "cards": {
+    "title": "Tarjetas",
+    "description": "Añade tus tarjetas a mano y lleva su saldo al día. No se conecta con ningún banco.",
+    "addCard": "Añadir tarjeta",
+    "editCard": "Editar tarjeta",
+    "deleteCard": "Eliminar tarjeta",
+    "empty": "Todavía no tienes tarjetas",
+    "emptyHint": "Añade una tarjeta para ver su saldo y saber con cuánto cuentas.",
+    "name": "Nombre",
+    "namePlaceholder": "Tarjeta principal",
+    "type": "Tipo",
+    "debit": "Débito",
+    "credit": "Crédito",
+    "last4": "Últimos 4 dígitos",
+    "last4Placeholder": "1234",
+    "balance": "Saldo",
+    "balanceHint": "En débito, el dinero disponible; en crédito, lo que llevas gastado.",
+    "creditLimit": "Límite de crédito",
+    "creditLimitHint": "Lo máximo que el banco te ha aprobado para esta tarjeta.",
+    "available": "Disponible",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "cancel": "Cancelar",
+    "delete": "Eliminar",
+    "created": "Tarjeta añadida.",
+    "updated": "Tarjeta actualizada.",
+    "deleted": "Tarjeta eliminada.",
+    "saveError": "No pudimos guardar la tarjeta. Inténtalo de nuevo.",
+    "deleteError": "No pudimos eliminar la tarjeta. Inténtalo de nuevo.",
+    "deleteConfirm": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer."
   },
   "sidebar": {
     "family": "Familia",

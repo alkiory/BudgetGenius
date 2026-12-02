@@ -5,6 +5,7 @@ export enum RouteNames {
   Dashboard = "Dashboard",
   Transactions = "Transactions",
   Budgets = "Budgets",
+  Cards = "Cards",
   Family = "Family",
   Reports = "Reports",
   Income = "Income",
@@ -42,6 +43,7 @@ export enum RoutePaths {
   Transactions = "dashboard/transactions",
   Reports = "dashboard/reports",
   Budgets = "dashboard/budgets",
+  Cards = "dashboard/cards",
   Family = "dashboard/family",
   Income = "dashboard/income",
   // Catalogue pages registered from the backoffice (`/app/catalog/:key`)
@@ -73,6 +75,7 @@ export enum RoutePaths {
 export const APP_PATHS = {
   dashboard: `${RoutePaths.App}/${RoutePaths.Dashboard}`,
   transactions: `${RoutePaths.App}/${RoutePaths.Transactions}`,
+  cards: `${RoutePaths.App}/${RoutePaths.Cards}`,
   family: `${RoutePaths.App}/${RoutePaths.Family}`,
   onboarding: `${RoutePaths.App}/${RoutePaths.Onboarding}`,
 } as const;
