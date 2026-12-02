@@ -52,6 +52,13 @@ const rows = legal.cookiePolicyRows as string[][];
 
     <h2>{legal.cookiePolicyManageTitle}</h2>
     <p>{legal.cookiePolicyManageBody}</p>
+    <button
+      type="button"
+      class="btn btn-ghost legal-consent-button"
+      data-cookie-consent-open
+    >
+      {legal.cookiePolicyManageChange}
+    </button>
 
     <h2>{legal.cookiePolicyChangesTitle}</h2>
     <p>{legal.cookiePolicyChangesBody}</p>
@@ -65,6 +72,14 @@ const rows = legal.cookiePolicyRows as string[][];
     </p>
   </div>
 </section>
+
+<script is:inline>
+  document.querySelectorAll("[data-cookie-consent-open]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.dispatchEvent(new CustomEvent("cookie-consent:open"));
+    });
+  });
+</script>
 
 <style>
   .legal {
@@ -142,6 +157,10 @@ const rows = legal.cookiePolicyRows as string[][];
   .legal code {
     font-family: var(--font-body);
     font-size: 0.85rem;
+  }
+
+  .legal-consent-button {
+    margin-top: 0.9rem;
   }
 
   /* Three columns do not fit a phone: under 560px each cookie turns into a

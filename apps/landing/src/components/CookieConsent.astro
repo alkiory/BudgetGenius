@@ -1,0 +1,183 @@
+---
+import { getLegalCopy, ui, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const labels = ui[lang];
+const legal = getLegalCopy(lang);
+const policyHref = lang === "en" ? "/cookie-policy/" : "/es/cookie-policy/";
+---
+
+<aside
+  id="cookie-consent"
+  class="cookie-consent"
+  role="dialog"
+  aria-modal="false"
+  aria-labelledby="cookie-consent-title"
+  hidden
+>
+  <h2 id="cookie-consent-title">{legal.cookieConsentTitle}</h2>
+  <p class="cookie-consent__body">{legal.cookieConsentBody}</p>
+  <p class="cookie-consent__links">
+    <a href="/privacy-policy">{labels.privacy}</a>
+    <a href={policyHref}>{legal.cookiePolicy}</a>
+    <a href="/terms-and-conditions">{labels.terms}</a>
+  </p>
+  <div class="cookie-consent__actions">
+    <button type="button" class="btn btn-primary" data-consent="all">
+      {legal.cookieConsentAccept}
+    </button>
+    <button type="button" class="btn btn-ghost" data-consent="essential">
+      {legal.cookieConsentEssential}
+    </button>
+  </div>
+</aside>
+
+<script is:inline>
+  (() => {
+    const KEY = "mykinyuu.cookieConsent";
+    const VERSION = 1;
+    const root = document.getElementById("cookie-consent");
+    if (!root) return;
+
+    const read = () => {
+      try {
+        return JSON.parse(localStorage.getItem(KEY) || "null");
+      } catch {
+        return null;
+      }
+    };
+
+    const isStored = (value) =>
+      Boolean(value) &&
+      value.version === VERSION &&
+      (value.choice === "all" || value.choice === "essential");
+
+    const show = () => {
+      root.hidden = false;
+    };
+
+    const hide = () => {
+      root.hidden = true;
+    };
+
+    const save = (choice) => {
+      try {
+        localStorage.setItem(
+          KEY,
+          JSON.stringify({
+            version: VERSION,
+            choice,
+            at: new Date().toISOString(),
+          }),
+        );
+      } catch {
+        /* storage can be blocked; the choice still applies to this visit */
+      }
+      hide();
+    };
+
+    if (!isStored(read())) show();
+
+    root.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-consent]");
+      if (!button) return;
+      save(button.dataset.consent);
+    });
+
+    // The cookie policy page offers a way back to this notice.
+    document.addEventListener("cookie-consent:open", () => {
+      try {
+        localStorage.removeItem(KEY);
+      } catch {
+        /* nothing to clear */
+      }
+      show();
+    });
+  })();
+</script>
+
+<style>
+  .cookie-consent {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    z-index: 50;
+    max-width: 32rem;
+    margin-inline: auto;
+    padding: 1.1rem 1.25rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    /* Opaque on purpose: a translucent notice let the page show through the
+       body text and made it hard to read. */
+    background: var(--surface-solid);
+    box-shadow: var(--shadow);
+    animation: cookie-consent-in 220ms ease-out;
+  }
+
+  .cookie-consent[hidden] {
+    display: none;
+  }
+
+  .cookie-consent h2 {
+    font-size: 1rem;
+  }
+
+  .cookie-consent__body {
+    margin-top: 0.4rem;
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .cookie-consent__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    margin-top: 0.7rem;
+    font-size: 0.85rem;
+  }
+
+  .cookie-consent__links a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .cookie-consent__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
+  }
+
+  .cookie-consent__actions .btn {
+    flex: 1 1 10rem;
+  }
+
+  /* #0d9488 on the light background sits under AA for body text, so the links
+     use the same accent-to-ink mix as the policy page. */
+  :global(html[data-theme="light"]) .cookie-consent__links a {
+    color: color-mix(in oklab, var(--accent) 74%, var(--text));
+  }
+
+  @keyframes cookie-consent-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cookie-consent {
+      animation: none;
+    }
+  }
+</style>
