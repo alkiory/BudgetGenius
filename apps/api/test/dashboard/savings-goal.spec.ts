@@ -10,6 +10,7 @@ import { TransactionService } from '@application/dashboard/services/transaction.
 
 type RepoMock = {
   findByUser: jest.Mock;
+  findByUsers: jest.Mock;
   findById: jest.Mock;
   findCategotyQuery: jest.Mock;
   sumExpenseAmountsByBudget: jest.Mock;
@@ -19,6 +20,7 @@ type RepoMock = {
 const makeBudgetService = () => {
   const repo: RepoMock = {
     findByUser: jest.fn(),
+    findByUsers: jest.fn(),
     findById: jest.fn(),
     findCategotyQuery: jest.fn(),
     sumExpenseAmountsByBudget: jest.fn().mockResolvedValue([]),
@@ -27,12 +29,17 @@ const makeBudgetService = () => {
   const userRepo = { findById: jest.fn() };
   const logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
   const dataSource = { transaction: jest.fn() };
+  const family = { visibleUserIds: jest.fn(async (id: number) => [id]) };
+  // `getBudgets` reads the family list; these specs queue the answer on
+  // `findByUser`, so the list call resolves through it.
+  repo.findByUsers.mockImplementation(async () => repo.findByUser());
   const service = new BudgetService(
     repo as any,
     repo as any,
     userRepo as any,
     logger as any,
     dataSource as any,
+    family as any,
   );
   return { service, repo, userRepo, dataSource };
 };
@@ -331,7 +338,8 @@ describe('Savings goal progress follows its transactions', () => {
         update: jest.fn().mockResolvedValue({ id: existing.id }),
       };
       const userRepo = { findById: jest.fn() };
-      const service = new TransactionService(txRepo as any, userRepo as any);
+      const family = { visibleUserIds: jest.fn(async (id: number) => [id]) };
+      const service = new TransactionService(txRepo as any, userRepo as any, family as any);
       return { service, txRepo };
     };
 

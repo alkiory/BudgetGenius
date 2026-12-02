@@ -7,6 +7,10 @@ import {
   BudgetRepository,
   ReconciliationRow,
 } from '@adapters/dashboard/persistence/budget.repository';
+import {
+  OwnedRow,
+  rowOwner,
+} from '@adapters/dashboard/persistence/row-owner';
 import { Budget } from '@domain/dashboard/budget.entity';
 import {
   CreateBudgetCategoryDto,
@@ -24,6 +28,7 @@ import {
 import { User } from '@domain/user/user.entity';
 import { Transaction } from '@domain/dashboard/transaction.entity';
 import { LoggingService } from '@infrastructure/log/logger.service';
+import { FamilyScopeService } from '@application/group/family-scope.service';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { ContributeSavingsDto } from '../dto/contribute-savings.dto';
 
@@ -52,6 +57,7 @@ export class BudgetService {
     private readonly userRepo: UserRepositoryImpl,
     private readonly logger: LoggingService,
     private readonly dataSource: DataSource,
+    private readonly family: FamilyScopeService,
   ) {}
 
   async createBudget(userId: number, dto: CreateBudgetDto): Promise<Budget> {
@@ -303,15 +309,24 @@ export class BudgetService {
     }
   }
 
-  async getBudgets(userId: number): Promise<Budget[]> {
+  async getBudgets(userId: number): Promise<Array<OwnedRow<Budget>>> {
     const user = await this.userRepo.findById(userId);
-    const budgets = await this.repo.findByUser(userId);
 
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    if (!user.budgets) {
+    // Two lists, because the flags are independent: which budgets are shown
+    // and whose ledger rows feed their progress. A member who publishes
+    // budgets but keeps transactions private shows their allocations and
+    // manual baselines, never the spending behind them.
+    const [budgetUserIds, transactionUserIds] = await Promise.all([
+      this.family.visibleUserIds(userId, 'budgets'),
+      this.family.visibleUserIds(userId, 'transactions'),
+    ]);
+    const budgets = await this.repo.findByUsers(budgetUserIds);
+
+    if (budgets.length === 0) {
       return [];
     }
 
@@ -320,8 +335,8 @@ export class BudgetService {
     // match by the frozen `budgetCategoryId`, so their deposits follow the
     // goal even after a rename.
     const [spendingByBudget, savingsByCategory] = await Promise.all([
-      this.loadTransactionSpending(userId),
-      this.loadSavingsTransactionSpending(userId),
+      this.loadTransactionSpending(transactionUserIds),
+      this.loadSavingsTransactionSpending(transactionUserIds),
     ]);
     for (const budget of budgets) {
       for (const category of budget.categories ?? []) {
@@ -346,16 +361,22 @@ export class BudgetService {
       );
     }
 
-    return budgets;
+    return budgets.map(({ user, ...budget }) => ({
+      ...budget,
+      owner: rowOwner(user),
+    }));
   }
 
   async getBudget(id: number, userId: number): Promise<Budget> {
     // Repo scopes by userId — throws NotFoundException on miss so we don't
     // leak whether the budget exists for another user.
     const budget = await this.repo.findById(id, userId);
+    // A single budget opened by id is the caller's own: the family list is
+    // `getBudgets`, and reading someone else's budget row by number would
+    // hand out their allocations without their consent.
     const [spendingByBudget, savingsByCategory] = await Promise.all([
-      this.loadTransactionSpending(userId),
-      this.loadSavingsTransactionSpending(userId),
+      this.loadTransactionSpending([userId]),
+      this.loadSavingsTransactionSpending([userId]),
     ]);
     for (const category of budget.categories ?? []) {
       this.applyEffectiveSpent(
@@ -531,8 +552,8 @@ export class BudgetService {
     // The category rows carry the manual baseline; the response's `spent`
     // is the effective total used by every budget surface.
     const [spendingByBudget, savingsByCategory] = await Promise.all([
-      this.loadTransactionSpending(filters.userId),
-      this.loadSavingsTransactionSpending(filters.userId),
+      this.loadTransactionSpending([filters.userId]),
+      this.loadSavingsTransactionSpending([filters.userId]),
     ]);
     const budgetsById = new Map(
       (user.budgets ?? []).map((budget) => [Number(budget.id), budget]),
@@ -559,9 +580,9 @@ export class BudgetService {
    * applying the lookup, so the data can be fetched once per request.
    */
   private async loadTransactionSpending(
-    userId: number,
+    userIds: number[],
   ): Promise<Map<number, Map<string, number>>> {
-    const rows = (await this.repo.sumExpenseAmountsByBudget(userId)) ?? [];
+    const rows = (await this.repo.sumExpenseAmountsByBudget(userIds)) ?? [];
     const byBudget = new Map<number, Map<string, number>>();
     for (const row of rows) {
       const budgetId = Number(row.budgetId);
@@ -576,9 +597,9 @@ export class BudgetService {
 
   /** Builds a `budgetCategoryId -> deposited total` lookup for savings. */
   private async loadSavingsTransactionSpending(
-    userId: number,
+    userIds: number[],
   ): Promise<Map<number, number>> {
-    const rows = (await this.repo.sumLinkedSavingsByCategory(userId)) ?? [];
+    const rows = (await this.repo.sumLinkedSavingsByCategory(userIds)) ?? [];
     return new Map(
       rows.map((row) => [Number(row.categoryId), Number(row.total) || 0]),
     );

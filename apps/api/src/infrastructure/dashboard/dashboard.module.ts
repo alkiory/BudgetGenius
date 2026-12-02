@@ -25,6 +25,7 @@ import { ReportRepository } from '@adapters/dashboard/persistence/reports.reposi
 import { OverviewRepository } from '@adapters/dashboard/persistence/overview.repository';
 import { ExpenseCategoryController } from '@adapters/dashboard/http/expense-category.controller';
 import { UserSettingsModule } from '@infrastructure/user/user-settings.module';
+import { GroupModule } from '@infrastructure/group/group.module';
 
 @Module({
   imports: [
@@ -32,6 +33,8 @@ import { UserSettingsModule } from '@infrastructure/user/user-settings.module';
     // user's saved profile currency (EUR fallback) — see
     // `UserSettingsService.getCurrencyForUser`.
     UserSettingsModule,
+    // The dashboard and the lists ask the family model who they may read.
+    GroupModule,
     TypeOrmModule.forFeature([
       ExpenseCategory,
       Budget,

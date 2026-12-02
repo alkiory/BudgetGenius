@@ -8,7 +8,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, LessThan, MoreThan, Repository } from 'typeorm';
+import { EntityManager, In, LessThan, MoreThan, Repository } from 'typeorm';
+import { rowOwner } from './row-owner';
 
 /** One row of an imported spreadsheet, as the import service normalizes it. */
 type ImportedRow = {
@@ -502,15 +503,22 @@ export class TransactionRepository {
     }
   }
 
+  /**
+   * `userIds` is what the family sharing flags resolved to; `userId` stays for
+   * the callers that only ever read one account. A private member is excluded
+   * by leaving their id out of the list, never by post-filtering rows.
+   */
   async findAndCount({
     offset,
     limit,
     userId,
+    userIds,
     type,
   }: {
     offset: number;
     limit: number;
     userId: number;
+    userIds?: number[];
     type?: 'income' | 'expense';
   }) {
     // Phase 3 (T3.3): apply a sign-convention where-clause only when the
@@ -518,14 +526,16 @@ export class TransactionRepository {
     // when `type` is undefined preserves every existing caller's
     // behavior (transactionPage passes no `type` and expects the full
     // unfiltered list).
-    const where: Record<string, unknown> = { user: { id: userId } };
+    const where: Record<string, unknown> = {
+      user: { id: In(userIds?.length ? userIds : [userId]) },
+    };
     if (type === 'income') {
       where.amount = MoreThan(0);
     } else if (type === 'expense') {
       where.amount = LessThan(0);
     }
 
-    const [transactions, total] = await this.repo.findAndCount({
+    const [rows, total] = await this.repo.findAndCount({
       where,
       skip: offset,
       take: limit,
@@ -534,9 +544,32 @@ export class TransactionRepository {
         createdAt: 'DESC',
         id: 'DESC',
       },
+      // The list now mixes the caller's rows with the ones their family
+      // published, so each row carries its owner's label. The select keeps
+      // that lookup to the name: the password hash and the refresh token are
+      // never read for a list response.
+      relations: { user: true },
+      select: {
+        id: true,
+        date: true,
+        description: true,
+        category: true,
+        budgetCategoryId: true,
+        amount: true,
+        recurrence: true,
+        isSavingsDeposit: true,
+        importReceiptId: true,
+        importSourceKey: true,
+        createdAt: true,
+        updatedAt: true,
+        user: { id: true, name: true, surname: true },
+      },
     });
     return {
-      transactions,
+      transactions: rows.map(({ user, ...transaction }) => ({
+        ...transaction,
+        owner: rowOwner(user),
+      })),
       meta: {
         total,
         offset,

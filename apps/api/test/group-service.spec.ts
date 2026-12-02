@@ -61,12 +61,36 @@ async function setup() {
 }
 
 /** One member row as `getMine` reads it after a successful write. */
-const membershipRow = (role: 'owner' | 'member', userId = USER_ID) => ({
+const membershipRow = (
+  role: 'owner' | 'member',
+  userId = USER_ID,
+  sharing = { transactions: false, budgets: false },
+) => ({
   userId,
   role,
   joinedAt: new Date('2026-12-02T10:00:00.000Z'),
   user: { name: role === 'owner' ? 'Ana' : 'Luis' },
+  sharesTransactions: sharing.transactions,
+  sharesBudgets: sharing.budgets,
 });
+
+/** The usual happy path for `accept`: a valid code with room in the family. */
+async function joinedByInvite() {
+  const ctx = await setup();
+  ctx.members.findOne
+    .mockResolvedValueOnce(null) // the "already in a family" check
+    .mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'member' }); // getMine
+  ctx.manager.findOne.mockResolvedValue({
+    id: 3,
+    groupId: 42,
+    acceptedAt: null,
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  ctx.manager.count.mockResolvedValue(1);
+  ctx.groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: 5 });
+  ctx.members.find.mockResolvedValue([membershipRow('member')]);
+  return ctx;
+}
 
 describe('GroupService', () => {
   it('creates the family with the caller as owner', async () => {
@@ -268,5 +292,89 @@ describe('GroupService', () => {
 
     await expect(service.getMine(USER_ID)).resolves.toBeNull();
     expect(groups.delete).toHaveBeenCalledWith({ id: 42 });
+  });
+
+  it('shares nothing when an invitation is accepted without choices', async () => {
+    const { service, manager } = await joinedByInvite();
+
+    await service.accept(USER_ID, 'ABCDE23456');
+
+    expect(manager.save).toHaveBeenCalledWith(
+      expect.objectContaining({ sharesTransactions: false, sharesBudgets: false }),
+    );
+  });
+
+  it('stores the choices answered on the way in', async () => {
+    const { service, manager } = await joinedByInvite();
+
+    await service.accept(USER_ID, 'abcde23456', { transactions: true, budgets: false });
+
+    expect(manager.save).toHaveBeenCalledWith(
+      expect.objectContaining({ sharesTransactions: true, sharesBudgets: false }),
+    );
+  });
+
+  it('reports what each member shares', async () => {
+    const { service, members, groups } = await setup();
+    members.findOne.mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'member' });
+    groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: 5 });
+    members.find.mockResolvedValue([
+      membershipRow('owner', 5, { transactions: true, budgets: true }),
+      membershipRow('member'),
+    ]);
+
+    const view = await service.getMine(USER_ID);
+
+    expect(view.members.map((member) => member.sharing)).toEqual([
+      { transactions: true, budgets: true },
+      { transactions: false, budgets: false },
+    ]);
+  });
+
+  it('flips one choice on the caller row only', async () => {
+    const { service, members } = await setup();
+    members.findOne.mockResolvedValue({
+      id: 9,
+      userId: USER_ID,
+      groupId: 42,
+      role: 'member',
+      sharesTransactions: false,
+      sharesBudgets: true,
+    });
+
+    const sharing = await service.updateSharing(USER_ID, { transactions: true });
+
+    expect(members.update).toHaveBeenCalledWith(
+      { id: 9 },
+      { sharesTransactions: true },
+    );
+    expect(sharing).toEqual({ transactions: true, budgets: true });
+  });
+
+  it('reads the current answer when no choice is sent', async () => {
+    const { service, members } = await setup();
+    members.findOne.mockResolvedValue({
+      id: 9,
+      userId: USER_ID,
+      groupId: 42,
+      role: 'member',
+      sharesTransactions: true,
+      sharesBudgets: false,
+    });
+
+    await expect(service.updateSharing(USER_ID, {})).resolves.toEqual({
+      transactions: true,
+      budgets: false,
+    });
+    expect(members.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses sharing choices from someone without a family', async () => {
+    const { service, members } = await setup();
+    members.findOne.mockResolvedValue(null);
+
+    await expect(service.updateSharing(USER_ID, { budgets: true })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });

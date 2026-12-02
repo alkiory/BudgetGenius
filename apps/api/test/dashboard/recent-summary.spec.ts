@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { OverviewService } from '@application/dashboard/services/overview.service';
 import { OverviewRepository } from '@adapters/dashboard/persistence/overview.repository';
 import { TransactionRepository } from '@adapters/dashboard/persistence/transaction.repository';
+import { FamilyScopeService } from '@application/group/family-scope.service';
 import { DataSource } from 'typeorm';
 
 describe('OverviewService - recent summary', () => {
@@ -42,6 +43,10 @@ describe('OverviewService - recent summary', () => {
           },
         },
         {
+          provide: FamilyScopeService,
+          useValue: { visibleUserIds: jest.fn(async (id: number) => [id]) },
+        },
+        {
           provide: TransactionRepository,
           useValue: {
             findAndCount: jest.fn().mockResolvedValue({
@@ -71,10 +76,10 @@ describe('OverviewService - recent summary', () => {
     });
   });
 
-  it('should pass userId through to OverviewRepository.getAllTimeAggregate', async () => {
+  it('should pass the visible accounts to OverviewRepository.getAllTimeAggregate', async () => {
     await service.getRecentSummary(42, 25);
 
-    expect(repo.getAllTimeAggregate).toHaveBeenCalledWith(42);
+    expect(repo.getAllTimeAggregate).toHaveBeenCalledWith([42]);
   });
 
   it('should pass userId + limit to TransactionRepository.findAndCount', async () => {
@@ -84,6 +89,7 @@ describe('OverviewService - recent summary', () => {
       offset: 0,
       limit: 25,
       userId: 42,
+      userIds: [42],
     });
   });
 
@@ -93,6 +99,7 @@ describe('OverviewService - recent summary', () => {
       offset: 0,
       limit: 50,
       userId: 1,
+      userIds: [1],
     });
   });
 

@@ -41,6 +41,18 @@ export class GroupMember {
   @CreateDateColumn({ type: 'timestamp', name: 'joinedAt' })
   joinedAt: Date;
 
+  /**
+   * What this person shows the family. Both start off, so joining a family
+   * shares nothing until the person says so; the client asks on the way in and
+   * this can be changed at any time afterwards.
+   */
+  @Column({ default: false })
+  sharesTransactions: boolean;
+
+  /** Budgets, including the savings ones: money set aside is still money. */
+  @Column({ default: false })
+  sharesBudgets: boolean;
+
   @ManyToOne(() => Group, (group) => group.members, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'groupId' })
   group?: Group;

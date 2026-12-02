@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BudgetService } from '@application/dashboard/services/budget.service';
 import { BudgetRepository } from '@adapters/dashboard/persistence/budget.repository';
+import { FamilyScopeService } from '@application/group/family-scope.service';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { LoggingService } from '@infrastructure/log/logger.service';
@@ -137,6 +138,7 @@ describe('BudgetService', () => {
             createBudget: jest.fn(),
             createBudgetCategory: jest.fn(),
             findByUser: jest.fn(),
+            findByUsers: jest.fn(),
             findById: jest.fn(),
             findByBudgetId: jest.fn(),
             getBudgetCategory: jest.fn(),
@@ -169,11 +171,21 @@ describe('BudgetService', () => {
         // Contribute-savings opens a DB transaction; these specs exercise the
         // read/update paths, so an inert DataSource is enough.
         { provide: DataSource, useValue: {} },
+        // No family in these specs: the caller is the only visible account.
+        {
+          provide: FamilyScopeService,
+          useValue: { visibleUserIds: jest.fn(async (id: number) => [id]) },
+        },
       ],
     }).compile();
 
     service = module.get<BudgetService>(BudgetService);
     repo = module.get(BudgetRepository);
+    // The family read asks for a list of owners; these specs queue the answer
+    // on `findByUser`, so route the list call through it.
+    (repo as unknown as { findByUsers: jest.Mock }).findByUsers.mockImplementation(
+      async () => (repo as unknown as { findByUser: jest.Mock }).findByUser(),
+    );
     userRepo = module.get(UserRepositoryImpl);
     logger = module.get(LoggingService);
   });

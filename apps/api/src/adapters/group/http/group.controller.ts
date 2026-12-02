@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { GroupService } from '@application/group/group.service';
 import { CreateGroupDto } from '@application/group/dto/create-group.dto';
 import { JoinGroupDto } from '@application/group/dto/join-group.dto';
+import { UpdateSharingDto } from '@application/group/dto/update-sharing.dto';
 import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 
 /**
@@ -31,7 +32,22 @@ export class GroupController {
 
   @Post('join')
   join(@Req() req, @Body() dto: JoinGroupDto) {
-    return this.groups.accept(req.user.userId, dto.code);
+    return this.groups.accept(req.user.userId, dto.code, {
+      transactions: dto.sharesTransactions,
+      budgets: dto.sharesBudgets,
+    });
+  }
+
+  /**
+   * What the caller shows the family. It only ever changes the caller's own
+   * row, which is why there is no member id here.
+   */
+  @Patch('membership/sharing')
+  updateSharing(@Req() req, @Body() dto: UpdateSharingDto) {
+    return this.groups.updateSharing(req.user.userId, {
+      transactions: dto.transactions,
+      budgets: dto.budgets,
+    });
   }
 
   @Delete('membership')

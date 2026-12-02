@@ -22,11 +22,20 @@ export const GROUP_NAME_MAX_LENGTH = 60;
 const INVITE_TTL_DAYS = 7;
 const INVITE_CODE_PATTERN = /^[A-Z0-9]{10}$/;
 
+/** Which of a member's numbers the family is allowed to see. */
+export interface MemberSharing {
+  transactions: boolean;
+  budgets: boolean;
+}
+
 export interface GroupMemberView {
   userId: number;
   name: string;
   role: GroupMemberRole;
   joinedAt: Date;
+  /** Published so the family panel can show who shares what, and so the
+   *  caller can see their own current answer. */
+  sharing: MemberSharing;
 }
 
 export interface GroupView {
@@ -94,6 +103,7 @@ export class GroupService {
         name: member.user?.name ?? '',
         role: member.role,
         joinedAt: member.joinedAt,
+        sharing: toSharing(member),
       })),
     };
   }
@@ -186,7 +196,11 @@ export class GroupService {
    * racing on the same code cannot both take it, and the seat count is read
    * inside the same transaction as the insert for the same reason.
    */
-  async accept(userId: number, rawCode: string): Promise<GroupView> {
+  async accept(
+    userId: number,
+    rawCode: string,
+    sharing: Partial<MemberSharing> = {},
+  ): Promise<GroupView> {
     const code = (rawCode ?? '').trim().toUpperCase();
     if (!INVITE_CODE_PATTERN.test(code)) {
       throw new NotFoundException('That invitation code is not valid.');
@@ -223,6 +237,8 @@ export class GroupService {
             groupId: invite.groupId,
             userId,
             role: 'member' as GroupMemberRole,
+            sharesTransactions: sharing.transactions ?? false,
+            sharesBudgets: sharing.budgets ?? false,
           }),
         );
         await manager.update(GroupInvite, invite.id, {
@@ -285,6 +301,37 @@ export class GroupService {
     });
   }
 
+  /**
+   * Changes what the caller shows the family. Only the caller's row moves: no
+   * route accepts another member's id, so nobody can publish somebody else's
+   * numbers on their behalf.
+   */
+  async updateSharing(
+    userId: number,
+    changes: Partial<MemberSharing>,
+  ): Promise<MemberSharing> {
+    const membership = await this.members.findOne({ where: { userId } });
+    if (!membership) {
+      throw new NotFoundException('You do not belong to a family yet.');
+    }
+
+    const patch: Partial<GroupMember> = {};
+    if (typeof changes.transactions === 'boolean') {
+      patch.sharesTransactions = changes.transactions;
+    }
+    if (typeof changes.budgets === 'boolean') {
+      patch.sharesBudgets = changes.budgets;
+    }
+
+    // Sending neither is a read, not an error: the client can ask for the
+    // current answer without inventing a value.
+    if (Object.keys(patch).length > 0) {
+      await this.members.update({ id: membership.id }, patch);
+    }
+
+    return toSharing({ ...membership, ...patch } as GroupMember);
+  }
+
   private async assertNotInAGroup(userId: number): Promise<void> {
     const existing = await this.members.findOne({ where: { userId } });
     if (existing) {
@@ -303,6 +350,13 @@ export class GroupService {
     const bytes = randomBytes(10);
     return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
   }
+}
+
+function toSharing(member: GroupMember): MemberSharing {
+  return {
+    transactions: Boolean(member.sharesTransactions),
+    budgets: Boolean(member.sharesBudgets),
+  };
 }
 
 /** 23505 is PostgreSQL's `unique_violation`. */
