@@ -19,11 +19,11 @@ export class FamilyGroups1800000000029 implements MigrationInterface {
       CREATE TABLE IF NOT EXISTS "bg_public"."groups" (
         "id" SERIAL PRIMARY KEY,
         "name" varchar(60) NOT NULL,
-        "ownerId" integer NOT NULL,
+        "ownerId" integer NULL,
         "createdAt" timestamp NOT NULL DEFAULT now(),
         "updatedAt" timestamp NOT NULL DEFAULT now(),
         CONSTRAINT "FK_groups_owner" FOREIGN KEY ("ownerId")
-          REFERENCES "bg_public"."users"("id") ON DELETE CASCADE
+          REFERENCES "bg_public"."users"("id") ON DELETE SET NULL
       )
     `);
 
@@ -73,7 +73,42 @@ export class FamilyGroups1800000000029 implements MigrationInterface {
     `);
   }
 
+  /**
+   * Refuses to roll back over real families, like the import-fingerprint
+   * migration does.
+   *
+   * Dropping these tables discards every family, its members and its codes,
+   * and none of it can be rebuilt: the finance rows stay per account and say
+   * nothing about who lived together. An empty schema still rolls back, which
+   * is what a fresh install or a re-run after a failed deploy needs.
+   */
   public async down(qr: QueryRunner): Promise<void> {
+    const [tables] = await qr.query(
+      `SELECT to_regclass('bg_public.groups') AS name`,
+    );
+    if (!tables?.name) return;
+
+    const rows: Array<{ groups: string; members: string; invites: string }> =
+      await qr.query(`
+        SELECT
+          (SELECT count(*) FROM "bg_public"."groups") AS groups,
+          (SELECT count(*) FROM "bg_public"."group_members") AS members,
+          (SELECT count(*) FROM "bg_public"."group_invites") AS invites
+      `);
+    const groups = Number(rows[0]?.groups ?? 0);
+    const members = Number(rows[0]?.members ?? 0);
+    const invites = Number(rows[0]?.invites ?? 0);
+
+    if (groups + members + invites > 0) {
+      throw new Error(
+        `Refusing to roll back FamilyGroups: ${groups} group(s), ` +
+          `${members} membership(s) and ${invites} invitation(s) still exist. ` +
+          `Dropping these tables loses every family and its sharing choices, ` +
+          `and the finance rows cannot rebuild them. Delete the groups or ` +
+          `restore a backup before reverting.`,
+      );
+    }
+
     await qr.query(`DROP TABLE IF EXISTS "bg_public"."group_invites"`);
     await qr.query(`DROP TABLE IF EXISTS "bg_public"."group_members"`);
     await qr.query(`DROP TABLE IF EXISTS "bg_public"."groups"`);

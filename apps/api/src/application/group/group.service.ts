@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { Group } from '@domain/group/group.entity';
 import { GroupMember, GroupMemberRole } from '@domain/group/group-member.entity';
 import { GroupInvite } from '@domain/group/group-invite.entity';
@@ -32,7 +32,7 @@ export interface GroupMemberView {
 export interface GroupView {
   id: number;
   name: string;
-  ownerId: number;
+  ownerId: number | null;
   /** The caller's role, so the client knows whether it can manage the family. */
   role: GroupMemberRole;
   seatsLeft: number;
@@ -65,11 +65,29 @@ export class GroupService {
       order: { joinedAt: 'ASC' },
     });
 
+    // The owner's account is gone (or they left through a path that did not
+    // promote anyone): the family cannot stay ownerless, so the earliest
+    // remaining member takes it. An empty family is removed instead of left
+    // behind as a row nobody can reach.
+    if (!members.some((member) => member.userId === group.ownerId)) {
+      if (members.length === 0) {
+        await this.groups.delete({ id: group.id });
+        return null;
+      }
+      const heir = members[0];
+      await this.members.update({ id: heir.id }, { role: 'owner' });
+      await this.groups.update({ id: group.id }, { ownerId: heir.userId });
+      group.ownerId = heir.userId;
+      heir.role = 'owner';
+    }
+
     return {
       id: group.id,
       name: group.name,
       ownerId: group.ownerId,
-      role: membership.role,
+      role:
+        members.find((member) => member.userId === userId)?.role ??
+        membership.role,
       seatsLeft: Math.max(0, GROUP_MEMBER_LIMIT - members.length),
       members: members.map((member) => ({
         userId: member.userId,
@@ -98,18 +116,30 @@ export class GroupService {
     }
     await this.assertNotInAGroup(userId);
 
-    await this.dataSource.transaction(async (manager) => {
-      const group = await manager.save(
-        manager.create(Group, { name: cleanName, ownerId: userId }),
-      );
-      await manager.save(
-        manager.create(GroupMember, {
-          groupId: group.id,
-          userId,
-          role: 'owner' as GroupMemberRole,
-        }),
-      );
-    });
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const group = await manager.save(
+          manager.create(Group, { name: cleanName, ownerId: userId }),
+        );
+        await manager.save(
+          manager.create(GroupMember, {
+            groupId: group.id,
+            userId,
+            role: 'owner' as GroupMemberRole,
+          }),
+        );
+      });
+    } catch (error) {
+      // Two creates racing past the check above both reach the unique index on
+      // `userId`; the loser gets the same 409 as a sequential second attempt
+      // instead of a 500 with a constraint name in it.
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(
+          'This account already belongs to a family. Leave it before creating another.',
+        );
+      }
+      throw error;
+    }
 
     const view = await this.getMine(userId);
     if (!view) {
@@ -163,42 +193,53 @@ export class GroupService {
     }
     await this.assertNotInAGroup(userId);
 
-    await this.dataSource.transaction(async (manager) => {
-      const invite = await manager.findOne(GroupInvite, {
-        where: { code },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!invite) {
-        throw new NotFoundException('That invitation code is not valid.');
-      }
-      if (invite.acceptedAt) {
-        throw new ConflictException('That invitation has already been used.');
-      }
-      if (invite.expiresAt.getTime() <= Date.now()) {
-        throw new GoneException('That invitation has expired.');
-      }
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const invite = await manager.findOne(GroupInvite, {
+          where: { code },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!invite) {
+          throw new NotFoundException('That invitation code is not valid.');
+        }
+        if (invite.acceptedAt) {
+          throw new ConflictException('That invitation has already been used.');
+        }
+        if (invite.expiresAt.getTime() <= Date.now()) {
+          throw new GoneException('That invitation has expired.');
+        }
 
-      const size = await manager.count(GroupMember, {
-        where: { groupId: invite.groupId },
+        const size = await manager.count(GroupMember, {
+          where: { groupId: invite.groupId },
+        });
+        if (size >= GROUP_MEMBER_LIMIT) {
+          throw new ConflictException(
+            `A family holds ${GROUP_MEMBER_LIMIT} people and this one is full.`,
+          );
+        }
+
+        await manager.save(
+          manager.create(GroupMember, {
+            groupId: invite.groupId,
+            userId,
+            role: 'member' as GroupMemberRole,
+          }),
+        );
+        await manager.update(GroupInvite, invite.id, {
+          acceptedAt: new Date(),
+          acceptedByUserId: userId,
+        });
       });
-      if (size >= GROUP_MEMBER_LIMIT) {
+    } catch (error) {
+      // Same race as `create`, one table over: the second caller to arrive with
+      // a code loses on `UQ_group_members_user` and hears 409.
+      if (isUniqueViolation(error)) {
         throw new ConflictException(
-          `A family holds ${GROUP_MEMBER_LIMIT} people and this one is full.`,
+          'This account already belongs to a family. Leave it before joining another.',
         );
       }
-
-      await manager.save(
-        manager.create(GroupMember, {
-          groupId: invite.groupId,
-          userId,
-          role: 'member' as GroupMemberRole,
-        }),
-      );
-      await manager.update(GroupInvite, invite.id, {
-        acceptedAt: new Date(),
-        acceptedByUserId: userId,
-      });
-    });
+      throw error;
+    }
 
     const view = await this.getMine(userId);
     if (!view) {
@@ -262,4 +303,12 @@ export class GroupService {
     const bytes = randomBytes(10);
     return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
   }
+}
+
+/** 23505 is PostgreSQL's `unique_violation`. */
+function isUniqueViolation(error: unknown): boolean {
+  if (!(error instanceof QueryFailedError)) return false;
+  const code = (error as QueryFailedError & { driverError?: { code?: string } })
+    .driverError?.code;
+  return code === '23505';
 }

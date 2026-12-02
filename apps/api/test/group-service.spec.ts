@@ -1,7 +1,7 @@
 import { ConflictException, GoneException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
 import {
   GROUP_MEMBER_LIMIT,
   GroupService,
@@ -31,8 +31,14 @@ async function setup() {
     findOne: jest.fn(),
     find: jest.fn(),
     count: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
   };
-  const groups = { findOne: jest.fn() };
+  const groups = {
+    findOne: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  };
   const invites = {
     create: (value: unknown) => value,
     save: jest.fn(async (value: Record<string, unknown>) => ({ id: 3, ...value })),
@@ -201,5 +207,66 @@ describe('GroupService', () => {
       NotFoundException,
     );
     expect(manager.findOne).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when a create loses the race on the unique index', async () => {
+    const { service, members, manager } = await setup();
+    members.findOne.mockResolvedValue(null);
+    // Both requests passed the check; the second one hits `UQ_group_members_user`.
+    manager.save.mockRejectedValueOnce(
+      new QueryFailedError('INSERT', [], { code: '23505' } as never),
+    );
+
+    await expect(service.create(USER_ID, 'Casa')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('answers 409 when a join loses the race on the unique index', async () => {
+    const { service, members, manager } = await setup();
+    members.findOne.mockResolvedValue(null);
+    manager.findOne.mockResolvedValue({
+      id: 3,
+      groupId: 42,
+      acceptedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    manager.count.mockResolvedValue(1);
+    manager.save.mockRejectedValueOnce(
+      new QueryFailedError('INSERT', [], { code: '23505' } as never),
+    );
+
+    await expect(service.accept(USER_ID, 'ABCDE23456')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('lets the earliest member inherit when the owner account is gone', async () => {
+    const { service, members, groups } = await setup();
+    members.findOne.mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'member' });
+    // `ownerId` is null because the owner's account was deleted; the foreign
+    // key is ON DELETE SET NULL, so the family itself survives.
+    groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: null });
+    members.find.mockResolvedValue([
+      { id: 1, ...membershipRow('member', 5) },
+      { id: 2, ...membershipRow('member', USER_ID) },
+    ]);
+
+    const view = await service.getMine(USER_ID);
+
+    expect(members.update).toHaveBeenCalledWith({ id: 1 }, { role: 'owner' });
+    expect(groups.update).toHaveBeenCalledWith({ id: 42 }, { ownerId: 5 });
+    expect(view.ownerId).toBe(5);
+    expect(view.seatsLeft).toBe(GROUP_MEMBER_LIMIT - 2);
+  });
+
+  it('removes an empty family instead of leaving an ownerless row', async () => {
+    const { service, members, groups } = await setup();
+    members.findOne.mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'owner' });
+    groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: 99 });
+    members.find.mockResolvedValue([]);
+
+    await expect(service.getMine(USER_ID)).resolves.toBeNull();
+    expect(groups.delete).toHaveBeenCalledWith({ id: 42 });
   });
 });

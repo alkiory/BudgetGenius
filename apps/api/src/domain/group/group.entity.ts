@@ -25,9 +25,14 @@ export class Group {
    * Duplicated from the `owner` membership row on purpose: the owner is read
    * on almost every group query, and following the membership to find it would
    * turn a family read into two.
+   *
+   * Nullable, and `ON DELETE SET NULL` in the migration, because the owner is
+   * an account like any other: deleting it must cost the family its owner, not
+   * its existence. The service hands the role to the earliest remaining member
+   * the next time the family is read.
    */
-  @Column({ type: 'integer' })
-  ownerId: number;
+  @Column({ type: 'integer', nullable: true })
+  ownerId: number | null;
 
   @CreateDateColumn({ type: 'timestamp', name: 'createdAt' })
   createdAt: Date;
