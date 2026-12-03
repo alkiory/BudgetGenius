@@ -1,10 +1,18 @@
 import { useFamilyLiveUpdates, useFetchFamily } from "@adapters/query/family";
+import FamilyLoading from "@presentation/components/family/family-loading";
 import { FamilyGate } from "@presentation/components/family/family-gate";
-import { FamilyPanel } from "@presentation/components/family/family-panel";
-import { Card } from "@presentation/components/ui/card";
 import { PageHeader } from "@presentation/components/ui/page-header";
+import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
+
+// The panel pulls in the QR encoder and the family image helpers. Neither is
+// needed until the caller belongs to a family, so the chunk loads on demand.
+const FamilyPanel = lazy(() =>
+  import("@presentation/components/family/family-panel").then((module) => ({
+    default: module.FamilyPanel,
+  })),
+);
 
 export default function FamilyPage() {
   const { t } = useTranslation();
@@ -24,13 +32,11 @@ export default function FamilyPage() {
       />
 
       {isLoading ? (
-        <Card className="p-6">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {t("common.loading")}
-          </p>
-        </Card>
+        <FamilyLoading />
       ) : family ? (
-        <FamilyPanel family={family} />
+        <Suspense fallback={<FamilyLoading />}>
+          <FamilyPanel family={family} />
+        </Suspense>
       ) : (
         <FamilyGate initialCode={inviteCode} />
       )}

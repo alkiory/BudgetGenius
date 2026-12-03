@@ -17,8 +17,8 @@ import {
   ScheduledPaymentInput,
   todayIso,
 } from "@domain/payments/scheduled-payment.entity";
-import Loader from "@presentation/components/loader";
 import { Modal } from "@presentation/components/modal/modal";
+import PaymentsLoading from "@presentation/components/payments/payments-loading";
 import {
   Banknote,
   Calendar,
@@ -369,7 +369,7 @@ export function ScheduledPaymentsPanel() {
       </PageHeader>
 
       {isLoading ? (
-        <Loader />
+        <PaymentsLoading />
       ) : orderedPayments.length > 0 ? (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
