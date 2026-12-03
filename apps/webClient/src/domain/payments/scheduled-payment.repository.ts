@@ -10,6 +10,9 @@ export interface ScheduledPaymentRepository {
     id: number,
     payment: Partial<ScheduledPaymentInput>,
   ) => Promise<ScheduledPayment>;
-  pay: (id: number) => Promise<{ payment: ScheduledPayment }>;
+  pay: (
+    id: number,
+    occurrenceDate?: string,
+  ) => Promise<{ payment: ScheduledPayment }>;
   delete: (id: number) => Promise<{ id: number }>;
 }

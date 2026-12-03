@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ScheduledPaymentRepository } from '@adapters/payments/persistence/scheduled-payment.repository';
 import {
@@ -18,6 +22,7 @@ function buildPayment(
     name: 'Netflix',
     direction: 'expense',
     amount: 12.99,
+    category: 'Entertainment',
     frequency: 'monthly',
     nextDueDate: '2026-12-05',
     cardId: null,
@@ -54,6 +59,7 @@ async function setup() {
     delete: jest.fn(),
     findCard: jest.fn(),
     saveCard: jest.fn(),
+    payOccurrence: jest.fn(),
   };
 
   const moduleRef = await Test.createTestingModule({
@@ -88,10 +94,12 @@ describe('ScheduledPaymentService', () => {
     expect(repo.findByUser).toHaveBeenCalledWith(USER_ID);
   });
 
-  it('creates a schedule attached to an owned card and rounds the amount', async () => {
+  it('creates a schedule attached to an owned card, rounds the amount and defaults the category', async () => {
     const { service, repo } = await setup();
     repo.findCard.mockResolvedValue(buildCard());
-    repo.create.mockImplementation(async (value: Partial<ScheduledPayment>) => value);
+    repo.create.mockImplementation(
+      async (value: Partial<ScheduledPayment>) => value,
+    );
 
     const created = await service.create(USER_ID, {
       name: '  Netflix  ',
@@ -105,6 +113,7 @@ describe('ScheduledPaymentService', () => {
     expect(created).toMatchObject({
       name: 'Netflix',
       amount: 12.99,
+      category: 'Other',
       cardId: 3,
       active: true,
     });
@@ -128,53 +137,68 @@ describe('ScheduledPaymentService', () => {
     expect(repo.create).not.toHaveBeenCalled();
   });
 
-  it('adds an expense to the linked credit card and rolls the date forward', async () => {
+  it('pays the occurrence the client saw and returns the moved card', async () => {
     const { service, repo } = await setup();
     const payment = buildPayment({ cardId: 3, amount: 25.5 });
-    const card = buildCard({ balance: 100 });
-    repo.findById.mockResolvedValue(payment);
-    repo.findCard.mockResolvedValue(card);
-    repo.saveCard.mockImplementation(async (value: Card) => value);
-    repo.update.mockImplementation(async (value: ScheduledPayment) => value);
+    const card = buildCard({ balance: 125.5 });
+    repo.payOccurrence.mockResolvedValue({
+      status: 'paid',
+      payment: { ...payment, nextDueDate: '2027-01-05' },
+      card,
+    });
 
-    const result = await service.markPaid(USER_ID, 1);
+    const result = await service.markPaid(USER_ID, 1, '2026-12-05');
 
+    expect(repo.payOccurrence).toHaveBeenCalledWith({
+      userId: USER_ID,
+      paymentId: 1,
+      occurrenceDate: '2026-12-05',
+    });
     expect(result.card?.balance).toBe(125.5);
     expect(result.payment.nextDueDate).toBe('2027-01-05');
   });
 
-  it('pays credit-card debt down when the schedule is income and never goes below zero', async () => {
+  it('works without a card: the ledger row is still written by the repository', async () => {
     const { service, repo } = await setup();
-    const payment = buildPayment({
-      direction: 'income',
-      amount: 500,
-      cardId: 3,
+    repo.payOccurrence.mockResolvedValue({
+      status: 'paid',
+      payment: buildPayment({ cardId: null, nextDueDate: '2027-01-05' }),
+      card: null,
     });
-    repo.findById.mockResolvedValue(payment);
-    repo.findCard.mockResolvedValue(buildCard({ balance: 120 }));
-    repo.saveCard.mockImplementation(async (value: Card) => value);
-    repo.update.mockImplementation(async (value: ScheduledPayment) => value);
-
-    const result = await service.markPaid(USER_ID, 1);
-
-    expect(result.card?.balance).toBe(0);
-  });
-
-  it('rolls the schedule without touching a balance when no card is linked', async () => {
-    const { service, repo } = await setup();
-    repo.findById.mockResolvedValue(buildPayment({ cardId: null }));
-    repo.update.mockImplementation(async (value: ScheduledPayment) => value);
 
     const result = await service.markPaid(USER_ID, 1);
 
     expect(result.card).toBeNull();
-    expect(repo.saveCard).not.toHaveBeenCalled();
     expect(result.payment.nextDueDate).toBe('2027-01-05');
+  });
+
+  it('refuses an occurrence that was already paid instead of paying the next one', async () => {
+    const { service, repo } = await setup();
+    repo.payOccurrence.mockResolvedValue({
+      status: 'stale',
+      payment: buildPayment({ nextDueDate: '2027-01-05' }),
+    });
+
+    await expect(service.markPaid(USER_ID, 1, '2026-12-05')).rejects.toThrow(
+      ConflictException,
+    );
+  });
+
+  it('maps the unique occurrence index to a conflict', async () => {
+    const { service, repo } = await setup();
+    repo.payOccurrence.mockRejectedValue({
+      driverError: { code: '23505' },
+    });
+
+    await expect(service.markPaid(USER_ID, 1)).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   it('refuses to pay or edit a schedule of another account', async () => {
     const { service, repo } = await setup();
     repo.findById.mockResolvedValue(null);
+    repo.payOccurrence.mockResolvedValue(null);
 
     await expect(service.markPaid(USER_ID, 99)).rejects.toThrow(
       NotFoundException,

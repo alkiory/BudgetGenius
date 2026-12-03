@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.25",
+    date: "2026-12-03",
+    highlight: true,
+    title: {
+      en: "A paid payment now shows up in your movements",
+      es: "Un pago realizado ya aparece en tus movimientos",
+    },
+    description: {
+      en: "When you mark a scheduled payment as done, My Kinyuu now records it as a movement with the date it was due and the category you chose for it. That means it counts in your transactions, your reports, your budgets and the balance on your dashboard, not only on the card. You pick the category when you create the payment, and marking the same one twice is no longer possible, so a double tap can never charge you twice.",
+      es: "Cuando marcas un pago programado como realizado, My Kinyuu lo apunta ahora como un movimiento con la fecha que tocaba y la categoría que elegiste. Así cuenta en tus movimientos, tus informes, tus presupuestos y el balance de tu panel, no solo en la tarjeta. La categoría la eliges al crear el pago, y ya no se puede marcar dos veces el mismo, de modo que un doble toque nunca te cobra dos veces.",
+    },
+  },
+  {
     version: "1.23",
     date: "2026-12-02",
-    highlight: true,
     title: {
       en: "The payments that come back, with their date",
       es: "Los pagos que vuelven, con su fecha",

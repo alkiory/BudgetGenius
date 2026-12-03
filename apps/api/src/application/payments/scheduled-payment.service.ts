@@ -1,13 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Card } from '@domain/card/card.entity';
-import {
-  PaymentFrequency,
-  ScheduledPayment,
-} from '@domain/payment/scheduled-payment.entity';
+import { ScheduledPayment } from '@domain/payment/scheduled-payment.entity';
 import { User } from '@domain/user/user.entity';
 import { ScheduledPaymentRepository } from '@adapters/payments/persistence/scheduled-payment.repository';
 import {
@@ -15,32 +13,12 @@ import {
   UpdateScheduledPaymentDto,
 } from './dto/scheduled-payment.dto';
 
+// The date arithmetic lives with the entity so the persistence layer can roll
+// the schedule forward inside its own transaction. Re-exported here because
+// callers and tests have always imported it from the service.
+export { advanceDueDate } from '@domain/payment/scheduled-payment.entity';
+
 const roundMoney = (value: number): number => Number(Number(value).toFixed(2));
-
-/**
- * Moves an ISO day forward by one rhythm. Month-based rhythms clamp to the
- * last day of the target month (31 Jan + 1 month = 28/29 Feb) and then keep
- * the clamped day, so a payment never drifts into the next month.
- */
-export const advanceDueDate = (
-  iso: string,
-  frequency: PaymentFrequency,
-): string => {
-  const [year, month, day] = iso.split('-').map(Number);
-  if (frequency === 'weekly' || frequency === 'biweekly') {
-    const date = new Date(Date.UTC(year, month - 1, day));
-    date.setUTCDate(date.getUTCDate() + (frequency === 'weekly' ? 7 : 14));
-    return date.toISOString().slice(0, 10);
-  }
-
-  const months = frequency === 'yearly' ? 12 : 1;
-  const target = new Date(Date.UTC(year, month - 1 + months, 1));
-  const lastDay = new Date(
-    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  target.setUTCDate(Math.min(day, lastDay));
-  return target.toISOString().slice(0, 10);
-};
 
 @Injectable()
 export class ScheduledPaymentService {
@@ -59,6 +37,7 @@ export class ScheduledPaymentService {
       name: dto.name.trim(),
       direction: dto.direction,
       amount: roundMoney(dto.amount),
+      category: dto.category?.trim() || 'Other',
       frequency: dto.frequency,
       nextDueDate: dto.nextDueDate,
       cardId: card?.id ?? null,
@@ -94,6 +73,9 @@ export class ScheduledPaymentService {
     if (dto.amount !== undefined) {
       payment.amount = roundMoney(dto.amount);
     }
+    if (dto.category !== undefined) {
+      payment.category = dto.category.trim() || 'Other';
+    }
     if (dto.frequency !== undefined) {
       payment.frequency = dto.frequency;
     }
@@ -118,45 +100,49 @@ export class ScheduledPaymentService {
   }
 
   /**
-   * Marks the pending occurrence as paid: the linked card moves (an expense
-   * adds to what the card owes or spends, an income pays debt down or adds
-   * money) and the next due date jumps one rhythm forward. Without a card
-   * the occurrence is only rolled forward; balances are never touched by a
-   * payment that has nowhere to land.
+   * Marks the pending occurrence as paid. The occurrence becomes a ledger row
+   * (so it counts in the list, reports, budgets and the dashboard), the linked
+   * card moves (an expense adds to what the card owes or spends, an income
+   * pays debt down or adds money) and the next due date jumps one rhythm
+   * forward. Without a card the ledger row is still written; only the card
+   * figure has nowhere to land.
+   *
+   * `occurrenceDate` is the day the client is paying. When the schedule has
+   * already moved past it the request is refused with a 409 instead of paying
+   * the following month by mistake (double tap, stale tab).
    */
   async markPaid(
     userId: number,
     id: number,
+    occurrenceDate?: string,
   ): Promise<{ payment: ScheduledPayment; card: Card | null }> {
-    const payment = await this.repo.findById(id, userId);
-    if (!payment) {
+    let result;
+    try {
+      result = await this.repo.payOccurrence({
+        userId,
+        paymentId: id,
+        occurrenceDate,
+      });
+    } catch (error) {
+      // The unique (scheduledPaymentId, date) index is the last line of
+      // defence against paying the same occurrence twice.
+      const code = (error as { driverError?: { code?: string } })?.driverError
+        ?.code;
+      if (code === '23505') {
+        throw new ConflictException('This occurrence was already paid');
+      }
+      throw error;
+    }
+
+    if (!result) {
       throw new NotFoundException(`Scheduled payment ${id} not found`);
     }
-
-    let card: Card | null = null;
-    if (payment.cardId) {
-      card = await this.repo.findCard(payment.cardId, userId);
-      if (card) {
-        card.balance = roundMoney(
-          payment.direction === 'expense'
-            ? card.balance + payment.amount
-            : card.type === 'credit'
-            ? Math.max(card.balance - payment.amount, 0)
-            : card.balance + payment.amount,
-        );
-        card.updatedAt = new Date();
-        card = await this.repo.saveCard(card);
-      }
+    if (result.status === 'stale') {
+      throw new ConflictException(
+        'This occurrence was already paid; refresh the schedule',
+      );
     }
-
-    payment.nextDueDate = advanceDueDate(
-      payment.nextDueDate,
-      payment.frequency,
-    );
-    payment.updatedAt = new Date();
-    const updated = await this.repo.update(payment);
-
-    return { payment: updated, card };
+    return { payment: result.payment, card: result.card };
   }
 
   /** The card must belong to the same account; a foreign id is rejected. */

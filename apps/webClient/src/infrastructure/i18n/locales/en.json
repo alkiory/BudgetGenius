@@ -692,6 +692,8 @@
     },
     "nextDate": "Next date",
     "card": "Card",
+    "category": "Transaction category",
+    "categoryHint": "Each paid occurrence is recorded in your transactions with this category, and counts toward budgets that include it.",
     "cardHint": "If you pick a card, marking the payment as done updates its balance. Without a card, only the date moves on.",
     "noCard": "No card",
     "noCardShort": "No card",

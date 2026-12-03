@@ -692,6 +692,8 @@
     },
     "nextDate": "Próxima fecha",
     "card": "Tarjeta",
+    "category": "Categoría del movimiento",
+    "categoryHint": "Cada pago realizado se apunta en tus movimientos con esta categoría, y cuenta en los presupuestos que la incluyan.",
     "cardHint": "Si eliges una tarjeta, marcar el pago como realizado actualiza su saldo. Sin tarjeta, solo avanza la fecha.",
     "noCard": "Sin tarjeta",
     "noCardShort": "Sin tarjeta",
