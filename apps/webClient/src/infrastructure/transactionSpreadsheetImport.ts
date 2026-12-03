@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import type { NewTransactionInput } from "@domain/dashboard/transactions/transaction.entity";
 
 type Cell = string | number | Date | null;
@@ -313,6 +312,9 @@ async function readRows(file: File): Promise<Row[]> {
   if (extension === "csv" || extension === "tsv") rows = parseCsv(await file.text());
   else if (extension === "xml") rows = parseExcelXml(await file.text());
   else if (["xlsx", "xlsm", "xls", "xlsb", "ods"].includes(extension ?? "")) {
+    // Loaded on demand: the reader is ~175 KB gzipped and only these formats
+    // need it, so CSV/XML imports and the transactions page never pay for it.
+    const XLSX = await import("xlsx");
     const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
     const firstSheet = workbook.SheetNames[0];
     if (!firstSheet) throw new Error("El libro no contiene hojas.");

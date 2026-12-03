@@ -1,5 +1,5 @@
-import { getAnalytics, isSupported } from "firebase/analytics";
-import { initializeApp, type FirebaseApp } from "firebase/app";
+import type { Analytics } from "firebase/analytics";
+import type { FirebaseApp } from "firebase/app";
 import { hasAnalyticsConsent } from "./cookie-consent";
 
 const firebaseConfig = {
@@ -17,50 +17,61 @@ const hasRequiredConfig = Boolean(
 );
 
 let app: FirebaseApp | null = null;
+let appPromise: Promise<FirebaseApp | null> | null = null;
+let analytics: Analytics | null = null;
 
-if (hasRequiredConfig) {
-  try {
-    app = initializeApp(firebaseConfig);
-  } catch (e) {
-    console.warn("Firebase app could not be initialized.", e);
+/**
+ * The Firebase SDK is ~38 KB gzipped and the app only needs it when somebody
+ * actually signs in with Google or accepts analytics cookies. Everything is
+ * imported on demand instead of at module load, so opening the dashboard does
+ * not download it.
+ */
+export function getFirebaseApp(): Promise<FirebaseApp | null> {
+  if (app) return Promise.resolve(app);
+  if (!appPromise) {
+    appPromise = (async () => {
+      if (!hasRequiredConfig) {
+        if (typeof window !== "undefined") {
+          console.warn(
+            "Firebase configuration is incomplete (missing VITE_FIREBASE_API_KEY, " +
+              "VITE_FIREBASE_PROJECT_ID, or VITE_FIREBASE_APP_ID). Skipping Firebase " +
+              "initialization — signup/login via email/password will still work.",
+          );
+        }
+        return null;
+      }
+      try {
+        const { initializeApp } = await import("firebase/app");
+        app = initializeApp(firebaseConfig);
+        return app;
+      } catch (e) {
+        console.warn("Firebase app could not be initialized.", e);
+        return null;
+      }
+    })();
   }
-} else if (typeof window !== "undefined") {
-  console.warn(
-    "Firebase configuration is incomplete (missing VITE_FIREBASE_API_KEY, " +
-    "VITE_FIREBASE_PROJECT_ID, or VITE_FIREBASE_APP_ID). Skipping Firebase " +
-    "initialization — signup/login via email/password will still work.",
-  );
+  return appPromise;
 }
-
-let analytics: ReturnType<typeof getAnalytics> | null = null;
 
 /**
  * Loads Analytics only once the visitor has accepted every cookie. The landing
  * and the app both write the answer through infrastructure/cookie-consent, so
- * either surface can grant it. Exported so the app's notice starts Analytics
- * in the same visit instead of waiting for a reload.
+ * either surface can grant it. Callers are the app's notice and the landing's
+ * own bootstrap.
  */
-export function startAnalytics(): void {
-  if (analytics || !app) return;
+export async function startAnalytics(): Promise<void> {
+  if (analytics) return;
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (!hasAnalyticsConsent()) return;
 
-  isSupported()
-    .then((supported) => {
-      if (!supported || analytics || !app) {
-        return;
-      }
-      try {
-        analytics = getAnalytics(app);
-      } catch (e) {
-        console.warn("Firebase Analytics could not be initialized.", e);
-      }
-    })
-    .catch((e) => {
-      console.warn("Could not check Firebase Analytics support.", e);
-    });
+  const firebaseApp = await getFirebaseApp();
+  if (!firebaseApp) return;
+
+  try {
+    const { getAnalytics, isSupported } = await import("firebase/analytics");
+    if (!(await isSupported()) || analytics) return;
+    analytics = getAnalytics(firebaseApp);
+  } catch (e) {
+    console.warn("Firebase Analytics could not be initialized.", e);
+  }
 }
-
-startAnalytics();
-
-export { app, analytics };

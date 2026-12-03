@@ -1,12 +1,12 @@
-import { Button } from "@presentation/components/ui/button";
-import { landingHref } from "@presentation/utils/routes";
 import {
   readCookieConsent,
   saveCookieConsent,
   type CookieConsentChoice,
 } from "@infrastructure/cookie-consent";
 import { startAnalytics } from "@infrastructure/firebaseConfig";
-import { useState } from "react";
+import { Button } from "@presentation/components/ui/button";
+import { landingHref } from "@presentation/utils/routes";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -16,15 +16,19 @@ import { useTranslation } from "react-i18next";
  */
 export function CookieConsentNotice() {
   const { t } = useTranslation();
-  const [answered, setAnswered] = useState(
-    () => readCookieConsent() !== null,
-  );
+  const [answered, setAnswered] = useState(() => readCookieConsent() !== null);
+
+  // Analytics was started as a module side effect before; it now loads only
+  // for visitors who already granted the full consent.
+  useEffect(() => {
+    if (readCookieConsent()?.choice === "all") void startAnalytics();
+  }, []);
 
   if (answered) return null;
 
   const answer = (choice: CookieConsentChoice) => {
     saveCookieConsent(choice);
-    if (choice === "all") startAnalytics();
+    if (choice === "all") void startAnalytics();
     setAnswered(true);
   };
 

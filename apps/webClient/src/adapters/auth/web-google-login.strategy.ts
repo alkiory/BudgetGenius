@@ -1,11 +1,4 @@
-import { app as firebaseApp } from "@infrastructure/firebaseConfig";
 import { isNativePlatform } from "@infrastructure/platform";
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signInWithRedirect,
-} from "firebase/auth";
 import type { GoogleLoginStrategy } from "./google-login-strategy";
 
 /**
@@ -45,6 +38,15 @@ import type { GoogleLoginStrategy } from "./google-login-strategy";
  */
 export class WebGoogleLoginStrategy implements GoogleLoginStrategy {
   async login(): Promise<{ idToken: string }> {
+    // Firebase and its auth SDK load on the click, not with the app shell.
+    const [
+      { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect },
+      { getFirebaseApp },
+    ] = await Promise.all([
+      import("firebase/auth"),
+      import("@infrastructure/firebaseConfig"),
+    ]);
+    const firebaseApp = await getFirebaseApp();
     if (!firebaseApp) {
       throw new Error(
         "Google login is not available: Firebase is not configured. Please use email and password to sign in.",
@@ -73,8 +75,7 @@ export class WebGoogleLoginStrategy implements GoogleLoginStrategy {
         // resulting error is re-tagged and propagates back through the
         // same ladder pattern (each catch wrapper adds a fresh
         // `nativegoogle:` prefix so the depth is bounded to one).
-        const reason =
-          error instanceof Error ? error.message : String(error);
+        const reason = error instanceof Error ? error.message : String(error);
         throw new Error(`nativegoogle: signInWithRedirect failed: ${reason}`);
       }
 

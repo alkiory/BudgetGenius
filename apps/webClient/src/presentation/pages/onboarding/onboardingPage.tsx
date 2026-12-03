@@ -30,9 +30,17 @@ import { useGetSettings } from "@adapters/query/userQuery";
 import { setSettingsAction } from "@adapters/slices/user-settings/settingsSlice";
 import { RootState } from "@adapters/store/rootStore";
 import { updateUserSettings } from "@application/user/user.service";
+import { switchLanguage } from "@infrastructure/i18n/i18n";
+import {
+  Check,
+  Clock,
+  Coins,
+  Globe,
+} from "@presentation/components/ui/animated-icons";
 import { Button } from "@presentation/components/ui/button";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import { Select } from "@presentation/components/ui/select";
+import { markOnboardingJustFinished } from "@presentation/utils/appTour";
 import { APP_CURRENCY, toCurrency } from "@presentation/utils/currencyService";
 import {
   COMMON_TIMEZONES,
@@ -43,11 +51,9 @@ import {
   prefersReducedMotion,
 } from "@presentation/utils/deviceCapabilities";
 import type { SupportedLocaleTag } from "@presentation/utils/deviceCapabilities";
-import { markOnboardingJustFinished } from "@presentation/utils/appTour";
 import { APP_PATHS } from "@presentation/utils/routes";
 import { errorToast, successToast } from "@presentation/utils/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, Coins, Globe } from "@presentation/components/ui/animated-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
@@ -64,7 +70,7 @@ const isSupportedLocale = (value?: string): value is SupportedLocaleTag =>
   (SUPPORTED_LOCALE_TAGS as readonly string[]).includes(value);
 
 export default function OnboardingPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
 
@@ -126,10 +132,8 @@ export default function OnboardingPage() {
   // wizard labels and the chosen locale stay in sync, instead of
   // waiting for the submit click.
   useEffect(() => {
-    if (locale && i18n.language !== locale) {
-      i18n.changeLanguage(locale);
-    }
-  }, [locale, i18n]);
+    if (locale) void switchLanguage(locale);
+  }, [locale]);
 
   // Mutation. We capture the complete UserSettings object so the
   // refresh after `invalidateQueries(["user-settings"])` doesn't
