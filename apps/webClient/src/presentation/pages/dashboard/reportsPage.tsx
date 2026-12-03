@@ -13,23 +13,11 @@ import IncomeExpensesTab from "@presentation/components/dashboard/reports/income
 import OverviewTab from "@presentation/components/dashboard/reports/overview-tab";
 import ReportsLoading from "@presentation/components/dashboard/reports/reports-loading";
 import TrendsTab from "@presentation/components/dashboard/reports/trends-tab";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@presentation/components/ui/dropdown-menu";
-import { BrandDots } from "@presentation/components/loader";
+import { ExportMenu } from "@presentation/components/dashboard/export-menu";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import { Select } from "@presentation/components/ui/select";
-import { downloadBlob } from "@infrastructure/downloadService";
-import {
-  Calendar,
-  ChevronDown,
-  Download,
-  FileSpreadsheet,
-  FileText,
-} from "@presentation/components/ui/animated-icons";
+import { useFileDownload } from "@presentation/hooks/useFileDownload";
+import { Calendar } from "@presentation/components/ui/animated-icons";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -64,6 +52,7 @@ export default function ReportsPage() {
   // to the export endpoint and let the server localize month labels in
   // PDF / Excel accordingly.
   const { t, i18n } = useTranslation();
+  const downloadFile = useFileDownload();
   const [activeTab, setActiveTab] = useState("overview");
   const [timeframe, setTimeframe] = useState("year");
   const [isExporting, setIsExporting] = useState<ExportFormat | null>(null);
@@ -174,18 +163,10 @@ export default function ReportsPage() {
         String(currentYear),
       );
 
-      const result = await downloadBlob(blob, filename, {
-        dialogTitle: t("reports.exportNativeDialogTitle"),
-        dialogSubtitle: t("reports.exportNativeDialogSubtitle"),
-      });
-      toast.success(
-        result.uri
-          ? t("reports.exportSavedNative")
-          : t("reports.exportSuccess"),
-      );
+      await downloadFile(blob, filename);
     } catch (err) {
       console.error("Report export failed:", err);
-      toast.error(t("reports.exportError"));
+      toast.error(t("common.exportError"));
     } finally {
       setIsExporting(null);
     }
@@ -211,41 +192,7 @@ export default function ReportsPage() {
             }))}
           />
 
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={isExporting !== null}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm font-medium text-slate-600 backdrop-blur transition hover:border-teal-400/40 hover:bg-teal-500/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-teal-400/10"
-            >
-              {isExporting ? (
-                <BrandDots size="sm" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              {t("reports.export")}
-              <ChevronDown
-                className="ml-1 h-3 w-3 opacity-70"
-                aria-hidden="true"
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={6} className="w-48">
-              <DropdownMenuItem
-                onClick={() => handleExport("pdf")}
-                disabled={isExporting !== null}
-                className="flex items-center gap-2"
-              >
-                <FileText className="h-4 w-4 text-rose-500" />
-                <span>{t("reports.exportPdf")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleExport("excel")}
-                disabled={isExporting !== null}
-                className="flex items-center gap-2"
-              >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                <span>{t("reports.exportExcel")}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ExportMenu isExporting={isExporting} onExport={handleExport} />
         </div>
       </PageHeader>
 

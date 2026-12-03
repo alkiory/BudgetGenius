@@ -5,6 +5,25 @@ import {
   Transaction,
   TransactionTypeFilter,
 } from "./transaction.entity";
+import type {
+  ExportFormat,
+  ExportLocale,
+} from "@domain/dashboard/reports/reports.repository";
+
+/**
+ * The filters the transactions table applies in the browser, forwarded to the
+ * export so the downloaded file matches the visible rows.
+ *
+ * `categories` still carries the UI's "All" sentinel; the HTTP adapter drops
+ * it before building the query.
+ */
+export interface TransactionExportFilters {
+  dateFrom?: string;
+  dateTo?: string;
+  categories?: string[];
+  minAmount?: number | null;
+  maxAmount?: number | null;
+}
 
 // Phase 3 (T3.2): extended getAll to accept an optional `type` filter
 // so the incomePage strangler-facade can request only positive-amount
@@ -47,4 +66,10 @@ export interface TransactionRepository {
   }): Promise<Transaction>;
   deleteTransaction(transactionId: number): Promise<void>;
   deleteAllTransactions(transactionId: number[]): Promise<void>;
+  /** Streams the filtered ledger as a PDF or Excel file. */
+  exportTransactions(options: {
+    format: ExportFormat;
+    locale?: ExportLocale;
+    filters: TransactionExportFilters;
+  }): Promise<Blob>;
 }

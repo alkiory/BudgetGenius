@@ -17,21 +17,11 @@ import {
 import type { Response } from 'express';
 import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 import {
-  ExportLocale,
   ReportExportService,
   ReportFormat,
 } from '@application/dashboard/services/report-export.service';
+import { resolveExportLocale } from '@application/dashboard/services/export/export-kit';
 import { ReportService } from '@application/dashboard/services/reports.service';
-
-/**
- * Locale coercion: only allow the canonical short-list we render labels
- * for. Anything else silently falls back to `en-US` to keep the contract
- * permissive (existing clients that omit `locale` keep working) and avoid
- * 400s on user-driven mistakes.
- */
-function resolveLocale(input: string | undefined): ExportLocale {
-  return input === 'es-CO' ? 'es-CO' : 'en-US';
-}
 
 @ApiTags('reports')
 @Controller('reports')
@@ -193,7 +183,7 @@ export class ReportsController {
     // Locale is optional and validated at the coercion layer — anything
     // outside the supported set quietly falls back to en-US so the
     // report still renders.
-    const locale = resolveLocale(localeParam);
+    const locale = resolveExportLocale(localeParam);
     const payload = await this.exportSvc.export(
       userId,
       yearNumber,

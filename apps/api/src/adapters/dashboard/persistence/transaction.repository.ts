@@ -1,4 +1,5 @@
 import { Transaction } from '@domain/dashboard/transaction.entity';
+import { TransactionExportFilters } from '@domain/dashboard/transaction-export-filters';
 import { Budget } from '@domain/dashboard/budget.entity';
 import { BudgetCategory } from '@domain/dashboard/budget-category.entity';
 import { User } from '@domain/user/user.entity';
@@ -419,6 +420,65 @@ export class TransactionRepository {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
     return user;
+  }
+
+  /**
+   * Full ledger slice for a download: no pagination, ordered like the list
+   * (newest first) and shaped with the owner label the client shows.
+   *
+   * The `where` clauses mirror the browser filters (inclusive date range,
+   * signed amount bounds, category names) so an export cannot drift from the
+   * table the user is looking at.
+   */
+  async findForExport({
+    userIds,
+    filters,
+  }: {
+    userIds: number[];
+    filters: TransactionExportFilters;
+  }) {
+    const qb = this.repo
+      .createQueryBuilder('transaction')
+      .leftJoin('transaction.user', 'user')
+      .addSelect(['user.id', 'user.name', 'user.surname'])
+      .where('transaction.userId IN (:...userIds)', { userIds })
+      .orderBy('transaction.date', 'DESC')
+      .addOrderBy('transaction.id', 'DESC');
+
+    if (filters.type === 'income') {
+      qb.andWhere('transaction.amount > 0');
+    } else if (filters.type === 'expense') {
+      qb.andWhere('transaction.amount < 0');
+    }
+    if (filters.dateFrom) {
+      qb.andWhere('transaction.date >= :dateFrom', {
+        dateFrom: filters.dateFrom,
+      });
+    }
+    if (filters.dateTo) {
+      qb.andWhere('transaction.date <= :dateTo', { dateTo: filters.dateTo });
+    }
+    if (filters.categories?.length) {
+      qb.andWhere('transaction.category IN (:...categories)', {
+        categories: filters.categories,
+      });
+    }
+    if (filters.minAmount !== undefined) {
+      qb.andWhere('transaction.amount >= :minAmount', {
+        minAmount: filters.minAmount,
+      });
+    }
+    if (filters.maxAmount !== undefined) {
+      qb.andWhere('transaction.amount <= :maxAmount', {
+        maxAmount: filters.maxAmount,
+      });
+    }
+
+    const rows = await qb.getMany();
+    return rows.map(({ user, ...transaction }) => ({
+      ...transaction,
+      owner: rowOwner(user),
+    }));
   }
 
   async findOne(id: number, userId: number): Promise<Transaction> {

@@ -76,6 +76,18 @@ export const changelog: ChangelogEntry[] = [
     },
   },
   {
+    version: "1.24",
+    date: "2026-12-03",
+    title: {
+      en: "Take your transactions with you",
+      es: "Llévate tus movimientos contigo",
+    },
+    description: {
+      en: "The transactions list now has an Export button: it downloads what you are seeing, in PDF or Excel, with the dates, categories and amounts you had filtered. The file opens with the date, description, category, member and amount of every row, and in the app you can send it straight to Drive, your files or wherever you keep it.",
+      es: "La lista de movimientos tiene ahora un botón Exportar: descarga lo que estás viendo, en PDF o Excel, con las fechas, categorías e importes que hayas filtrado. El archivo trae la fecha, la descripción, la categoría, el miembro y el importe de cada fila, y en la app puedes enviarlo directamente a Drive, a tus archivos o donde lo guardes.",
+    },
+  },
+  {
     version: "1.23",
     date: "2026-12-02",
     title: {

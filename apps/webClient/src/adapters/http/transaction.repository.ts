@@ -3,8 +3,45 @@ import {
   TransactionPatch,
   TransactionTypeFilter,
 } from "@domain/dashboard/transactions/transaction.entity";
-import { TransactionRepository } from "@domain/dashboard/transactions/transactionRepository";
+import {
+  TransactionExportFilters,
+  TransactionRepository,
+} from "@domain/dashboard/transactions/transactionRepository";
+import type { ExportFormat, ExportLocale } from "@domain/dashboard/reports/reports.repository";
 import api, { LONG_REQUEST_TIMEOUT_MS } from "@infrastructure/api.config";
+
+/**
+ * Only the filters the user actually set are sent: an empty date, the "All"
+ * category sentinel and a zero amount bound all mean "no filter" on the
+ * page, so forwarding them would narrow the file behind the table.
+ */
+function exportParams({
+  format,
+  locale,
+  filters,
+}: {
+  format: ExportFormat;
+  locale?: ExportLocale;
+  filters: TransactionExportFilters;
+}) {
+  const categories = (filters.categories ?? [])
+    .filter((category) => category !== "All")
+    .join(",");
+
+  return {
+    format,
+    ...(locale ? { locale } : {}),
+    ...(filters.dateFrom ? { dateFrom: filters.dateFrom } : {}),
+    ...(filters.dateTo ? { dateTo: filters.dateTo } : {}),
+    ...(categories ? { categories } : {}),
+    ...((filters.minAmount ?? 0) > 0
+      ? { minAmount: filters.minAmount ?? undefined }
+      : {}),
+    ...((filters.maxAmount ?? 0) > 0
+      ? { maxAmount: filters.maxAmount ?? undefined }
+      : {}),
+  };
+}
 
 // Phase 3 (T3.2): HttpTransactionRepository forwards an optional `type`
 // query param to the backend. The backend applies a sign-convention
@@ -60,6 +97,16 @@ export const HttpTransactionRepository: TransactionRepository = {
   async deleteAllTransactions(transactions: number[]) {
     const response = await api.delete(`/transactions/all`, {
       data: { transactions },
+    });
+    return response.data;
+  },
+
+  async exportTransactions({ format, locale, filters }) {
+    // `responseType: "blob"` must stay in sync with the controller's binary
+    // response; otherwise axios tries to JSON-parse the file stream.
+    const response = await api.get<Blob>("/transactions/export", {
+      params: exportParams({ format, locale, filters }),
+      responseType: "blob",
     });
     return response.data;
   },
