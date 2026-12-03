@@ -108,6 +108,17 @@ export class ResendMailerService {
   }
 
   /**
+   * Whether outbound mail is still going through Resend's sandbox sender.
+   *
+   * `@resend.dev` only delivers to the Resend account owner, so campaign mail
+   * sent from it silently reaches nobody else. Callers that fan out to real
+   * accounts check this and refuse instead of reporting a successful send.
+   */
+  usesTestSender(): boolean {
+    return /@resend\.dev/i.test(this.from);
+  }
+
+  /**
    * Send a password-reset email. The reset URL must be fully qualified
    * (https://…). Returns the Resend message id; throws on transport
    * error so the caller (AuthService) can surface a 5xx.
@@ -158,8 +169,9 @@ export class ResendMailerService {
     to: string,
     subject: string,
     text: string,
+    locale: 'es' | 'en' = 'es',
   ): Promise<string> {
-    const html = campaignHtml(subject, text);
+    const html = campaignHtml(subject, text, locale);
     return this.deliver(to, subject, html, 'Campaign email');
   }
 
@@ -226,7 +238,11 @@ const escapeHtml = (value: string): string =>
     .replace(/'/g, '&#39;');
 
 /** Branded wrapper for campaign copy; every paragraph is escaped text. */
-const campaignHtml = (subject: string, text: string): string => {
+const campaignHtml = (
+  subject: string,
+  text: string,
+  locale: 'es' | 'en',
+): string => {
   const paragraphs = text
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())
@@ -247,8 +263,11 @@ const campaignHtml = (subject: string, text: string): string => {
       )}</h1>
       ${paragraphs}
       <p style="color: #94a3b8; font-size: 12px; margin-top: 32px;">
-        Recibes este correo porque activaste los correos de marketing en My Kinyuu.
-        Puedes desactivarlos en tu perfil, en Preferencias de Notificaciones.
+        ${
+          locale === 'en'
+            ? 'You receive this email because you turned on marketing emails in My Kinyuu. You can turn them off in your profile, under Notification Preferences.'
+            : 'Recibes este correo porque activaste los correos de marketing en My Kinyuu. Puedes desactivarlos en tu perfil, en Preferencias de Notificaciones.'
+        }
       </p>
     </div>
   `;

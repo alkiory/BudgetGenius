@@ -23,6 +23,18 @@ export class CreateEmailCampaignDto {
    * Optional schedule. Without it the campaign stays a draft until an
    * operator sends it by hand.
    */
+  /** Optional English copy; recipients with an English locale get it. */
+  @IsOptional()
+  @IsString()
+  @Length(3, 140)
+  subjectEn?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(20000)
+  bodyEn?: string;
+
   @IsOptional()
   @IsDateString()
   scheduledAt?: string;

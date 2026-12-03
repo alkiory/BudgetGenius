@@ -164,8 +164,13 @@ export interface EmailCampaignRow {
   id: number;
   subject: string;
   body: string;
+  /** Optional English copy for recipients whose locale is English. */
+  subjectEn: string | null;
+  bodyEn: string | null;
   status: EmailCampaignStatus;
   scheduledAt: string | null;
+  /** Set when the dispatcher claimed the row; null when not sending. */
+  sendingStartedAt: string | null;
   sentAt: string | null;
   recipients: number;
   failures: number;
@@ -349,6 +354,8 @@ export const superAdminRepository = {
   async createEmailCampaign(payload: {
     subject: string;
     body: string;
+    subjectEn?: string;
+    bodyEn?: string;
     /** ISO timestamp: send automatically at this moment. */
     scheduledAt?: string;
   }): Promise<EmailCampaignRow> {
@@ -357,6 +364,13 @@ export const superAdminRepository = {
   },
   async sendEmailCampaign(id: number): Promise<EmailCampaignRow> {
     const { data } = await api.post(`/superadmin/email-campaigns/${id}/send`);
+    return data;
+  },
+  /** Recovers a campaign abandoned in `sending` after its process died. */
+  async releaseEmailCampaign(id: number): Promise<EmailCampaignRow> {
+    const { data } = await api.post(
+      `/superadmin/email-campaigns/${id}/release`,
+    );
     return data;
   },
   async deleteEmailCampaign(id: number): Promise<void> {

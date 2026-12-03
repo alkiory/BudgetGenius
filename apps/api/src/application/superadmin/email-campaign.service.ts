@@ -39,6 +39,13 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
   /** Hard ceiling per run; also the Resend free-tier pressure valve. */
   static readonly MAX_RECIPIENTS = 200;
 
+  /**
+   * A `sending` campaign older than this is treated as abandoned. 200
+   * sequential Resend calls finish well inside it, so a live run is never
+   * released by mistake (which would deliver duplicates).
+   */
+  static readonly STUCK_AFTER_MS = 15 * 60 * 1000;
+
   private timer: NodeJS.Timeout | null = null;
   private readonly logger = new Logger(EmailCampaignService.name);
 
@@ -78,6 +85,8 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
       this.repo.create({
         subject: dto.subject.trim(),
         body: dto.body.trim(),
+        subjectEn: dto.subjectEn?.trim() || null,
+        bodyEn: dto.bodyEn?.trim() || null,
         status: scheduledAt ? 'scheduled' : 'draft',
         scheduledAt,
         sentAt: null,
@@ -96,6 +105,9 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
 
     if (dto.subject !== undefined) campaign.subject = dto.subject.trim();
     if (dto.body !== undefined) campaign.body = dto.body.trim();
+    if (dto.subjectEn !== undefined)
+      campaign.subjectEn = dto.subjectEn.trim() || null;
+    if (dto.bodyEn !== undefined) campaign.bodyEn = dto.bodyEn.trim() || null;
     if (dto.scheduledAt !== undefined) {
       campaign.scheduledAt = new Date(dto.scheduledAt);
       campaign.status = 'scheduled';
@@ -119,17 +131,50 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
 
   /** Send a draft or scheduled campaign now, bypassing its schedule. */
   async sendNow(id: number): Promise<EmailCampaign> {
+    this.assertProductionSender();
     const campaign = await this.findRow(id);
     this.assertEditable(campaign);
 
     const claimed = await this.repo.update(
       { id, status: campaign.status },
-      { status: 'sending' },
+      { status: 'sending', sendingStartedAt: new Date() },
     );
     if (!claimed.affected) {
       throw new ConflictException('The campaign is already being sent');
     }
     return this.send(campaign);
+  }
+
+  /**
+   * Recover a campaign whose sending process died.
+   *
+   * There is no automatic retry: a campaign that was half-sent would duplicate
+   * email to everyone who already got it. The operator decides, after which
+   * the row is editable again (draft, or scheduled if it had a date). The
+   * cooldown keeps a live, slow run from being released underneath it.
+   */
+  async releaseStuck(id: number): Promise<EmailCampaign> {
+    const campaign = await this.findRow(id);
+    if (campaign.status !== 'sending') {
+      throw new ConflictException(
+        `Campaign ${id} is ${campaign.status}, not sending`,
+      );
+    }
+
+    const claimedAt =
+      campaign.sendingStartedAt?.getTime() ?? campaign.updatedAt.getTime();
+    if (Date.now() - claimedAt < EmailCampaignService.STUCK_AFTER_MS) {
+      throw new ConflictException(
+        `Campaign ${id} may still be sending; try again later`,
+      );
+    }
+
+    campaign.status = campaign.scheduledAt ? 'scheduled' : 'draft';
+    campaign.sendingStartedAt = null;
+    campaign.sentAt = null;
+    campaign.recipients = 0;
+    campaign.failures = 0;
+    return this.repo.save(campaign);
   }
 
   /**
@@ -146,11 +191,20 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
       .limit(10)
       .getMany();
 
+    // Leave due campaigns scheduled rather than claiming and failing them:
+    // once MAIL_FROM is fixed the next tick delivers normally.
+    if (due.length > 0 && this.mailer.usesTestSender()) {
+      this.logging.error(
+        '🚨 Campaign dispatcher skipped: MAIL_FROM is still the Resend test sender, which only delivers to the account owner',
+      );
+      return 0;
+    }
+
     let sent = 0;
     for (const campaign of due) {
       const claimed = await this.repo.update(
         { id: campaign.id, status: 'scheduled' },
-        { status: 'sending' },
+        { status: 'sending', sendingStartedAt: new Date() },
       );
       if (!claimed.affected) continue;
       await this.send(campaign);
@@ -163,17 +217,23 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async send(campaign: EmailCampaign): Promise<EmailCampaign> {
+    this.assertProductionSender();
     const optIns = await this.recipients.findMarketingOptIns();
     const targets = optIns.slice(0, EmailCampaignService.MAX_RECIPIENTS);
 
     let delivered = 0;
     let failures = 0;
     for (const recipient of targets) {
+      const english = Boolean(recipient.locale?.toLowerCase().startsWith('en'));
+      const subject =
+        english && campaign.subjectEn ? campaign.subjectEn : campaign.subject;
+      const body = english && campaign.bodyEn ? campaign.bodyEn : campaign.body;
       try {
         await this.mailer.sendCampaign(
           recipient.email,
-          campaign.subject,
-          campaign.body,
+          subject,
+          body,
+          english ? 'en' : 'es',
         );
         delivered++;
       } catch {
@@ -185,6 +245,7 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
 
     campaign.status = 'sent';
     campaign.sentAt = new Date();
+    campaign.sendingStartedAt = null;
     campaign.recipients = delivered;
     campaign.failures = failures;
     const saved = await this.repo.save(campaign);
@@ -206,6 +267,21 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException(`Campaign ${id} not found`);
     }
     return campaign;
+  }
+
+  /**
+   * Refuse to fan a campaign out from Resend's sandbox sender.
+   *
+   * Password reset can boot with `MAIL_FROM=onboarding@resend.dev` and log a
+   * warning, but a campaign reports "N sent" while the mail never leaves the
+   * Resend account owner. The API surfaces a 409 instead.
+   */
+  private assertProductionSender(): void {
+    if (this.mailer.usesTestSender()) {
+      throw new ConflictException(
+        'Email campaigns need a production sender: MAIL_FROM is still the Resend test address',
+      );
+    }
   }
 
   private assertEditable(campaign: EmailCampaign): void {

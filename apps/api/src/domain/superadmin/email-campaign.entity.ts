@@ -36,8 +36,19 @@ export class EmailCampaign {
   @Column({ type: 'text' })
   body: string;
 
+  /** Optional English copy for recipients whose locale is English. */
+  @Column({ length: 140, nullable: true })
+  subjectEn: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  bodyEn: string | null;
+
   @Column({ length: 16, default: 'draft' })
   status: EmailCampaignStatus;
+
+  /** When the dispatcher claimed the row; used to detect abandoned sends. */
+  @Column({ type: 'timestamptz', name: 'sendingStartedAt', nullable: true })
+  sendingStartedAt: Date | null;
 
   /** When the dispatcher should send it; null for a draft. */
   @Column({ type: 'timestamptz', name: 'scheduledAt', nullable: true })

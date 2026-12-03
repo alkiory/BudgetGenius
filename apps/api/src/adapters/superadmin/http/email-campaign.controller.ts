@@ -66,6 +66,18 @@ export class EmailCampaignController {
     return this.campaigns.sendNow(id);
   }
 
+  @Post(':id/release')
+  @ApiOperation({
+    summary: 'Recover a campaign stuck in sending after its process died',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'The campaign is not sending, or may still be running',
+  })
+  release(@Param('id', ParseIntPipe) id: number) {
+    return this.campaigns.releaseStuck(id);
+  }
+
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a campaign that was not sent yet' })
   remove(@Param('id', ParseIntPipe) id: number) {

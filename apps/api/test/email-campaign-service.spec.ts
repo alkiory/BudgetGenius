@@ -19,6 +19,9 @@ const campaign = (overrides: Partial<EmailCampaign> = {}): EmailCampaign =>
     status: 'draft',
     scheduledAt: null,
     sentAt: null,
+    subjectEn: null,
+    bodyEn: null,
+    sendingStartedAt: null,
     recipients: 0,
     failures: 0,
     createdAt: new Date('2026-12-01T10:00:00Z'),
@@ -61,12 +64,15 @@ const makeRepo = (rows: EmailCampaign[] = []) => {
 
 const buildService = (
   repo: ReturnType<typeof makeRepo>,
-  recipients: { email: string }[] = [
+  recipients: { email: string; locale?: string }[] = [
     { email: 'one@example.com' },
     { email: 'two@example.com' },
   ],
 ) => {
-  const mailer = { sendCampaign: jest.fn(async () => 'msg-id') };
+  const mailer = {
+    sendCampaign: jest.fn(async () => 'msg-id'),
+    usesTestSender: jest.fn(() => false),
+  };
   const logging = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
   const recipientsRepo = {
     findMarketingOptIns: jest.fn(async () => recipients),
@@ -117,6 +123,7 @@ describe('EmailCampaignService', () => {
       'one@example.com',
       'Novedades de diciembre',
       'Hola:\n\nTenemos algo nuevo.\n\nEl equipo.',
+      'es',
     );
     expect(sent.status).toBe('sent');
     expect(sent.recipients).toBe(2);
@@ -188,6 +195,141 @@ describe('EmailCampaignService', () => {
     expect(mailer.sendCampaign).toHaveBeenCalledTimes(2);
     expect(repo.stored.find((row) => row.id === 1)?.status).toBe('sent');
     expect(repo.stored.find((row) => row.id === 2)?.status).toBe('scheduled');
+  });
+
+  it('refuses to send from the Resend test sender', async () => {
+    const repo = makeRepo([campaign()]);
+    const { service, mailer } = buildService(repo);
+    mailer.usesTestSender.mockReturnValue(true);
+
+    await expect(service.sendNow(1)).rejects.toBeInstanceOf(ConflictException);
+
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(mailer.sendCampaign).not.toHaveBeenCalled();
+    // The draft stays a draft: nothing was claimed or half-marked.
+    expect(repo.stored[0].status).toBe('draft');
+  });
+
+  it('leaves due campaigns scheduled while the sender is the test address', async () => {
+    const repo = makeRepo([
+      campaign({ status: 'scheduled', scheduledAt: new Date() }),
+    ]);
+    const { service, mailer, logging } = buildService(repo);
+    mailer.usesTestSender.mockReturnValue(true);
+
+    await expect(service.dispatchDue(new Date())).resolves.toBe(0);
+
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(mailer.sendCampaign).not.toHaveBeenCalled();
+    expect(repo.stored[0].status).toBe('scheduled');
+    expect(logging.error).toHaveBeenCalledWith(
+      expect.stringContaining('MAIL_FROM is still the Resend test sender'),
+    );
+  });
+
+  it('sends the English copy to accounts whose locale is English', async () => {
+    const repo = makeRepo([
+      campaign({
+        subjectEn: 'December news',
+        bodyEn: 'Hello!\n\nSomething new.',
+      }),
+    ]);
+    const { service, mailer } = buildService(repo, [
+      { email: 'en@example.com', locale: 'en-US' },
+      { email: 'es@example.com', locale: 'es-CO' },
+    ]);
+
+    await service.sendNow(1);
+
+    expect(mailer.sendCampaign).toHaveBeenNthCalledWith(
+      1,
+      'en@example.com',
+      'December news',
+      'Hello!\n\nSomething new.',
+      'en',
+    );
+    expect(mailer.sendCampaign).toHaveBeenNthCalledWith(
+      2,
+      'es@example.com',
+      'Novedades de diciembre',
+      'Hola:\n\nTenemos algo nuevo.\n\nEl equipo.',
+      'es',
+    );
+  });
+
+  it('falls back to the default copy when the campaign has no English version', async () => {
+    const repo = makeRepo([campaign()]);
+    const { service, mailer } = buildService(repo, [
+      { email: 'en@example.com', locale: 'en-US' },
+    ]);
+
+    await service.sendNow(1);
+
+    expect(mailer.sendCampaign).toHaveBeenCalledWith(
+      'en@example.com',
+      'Novedades de diciembre',
+      'Hola:\n\nTenemos algo nuevo.\n\nEl equipo.',
+      'en',
+    );
+  });
+
+  it('releases a campaign abandoned in sending only after the cooldown', async () => {
+    const repo = makeRepo([
+      campaign({
+        id: 1,
+        status: 'sending',
+        scheduledAt: null,
+        sendingStartedAt: new Date(Date.now() - 20 * 60 * 1000),
+      }),
+    ]);
+    const { service } = buildService(repo);
+
+    const released = await service.releaseStuck(1);
+
+    expect(released.status).toBe('draft');
+    expect(released.sendingStartedAt).toBeNull();
+    expect(released.recipients).toBe(0);
+  });
+
+  it('keeps a scheduled campaign scheduled when it is released', async () => {
+    const scheduledAt = new Date(Date.now() + 60 * 60 * 1000);
+    const repo = makeRepo([
+      campaign({
+        status: 'sending',
+        scheduledAt,
+        sendingStartedAt: new Date(Date.now() - 30 * 60 * 1000),
+      }),
+    ]);
+    const { service } = buildService(repo);
+
+    const released = await service.releaseStuck(1);
+
+    expect(released.status).toBe('scheduled');
+    expect(released.scheduledAt).toBe(scheduledAt);
+  });
+
+  it('refuses to release a send that may still be running', async () => {
+    const repo = makeRepo([
+      campaign({
+        status: 'sending',
+        sendingStartedAt: new Date(Date.now() - 60 * 1000),
+      }),
+    ]);
+    const { service } = buildService(repo);
+
+    await expect(service.releaseStuck(1)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses to release a campaign that is not sending', async () => {
+    const repo = makeRepo([campaign()]);
+    const { service } = buildService(repo);
+
+    await expect(service.releaseStuck(1)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
   });
 
   it('marks a campaign with no opt-ins as sent with zero recipients', async () => {

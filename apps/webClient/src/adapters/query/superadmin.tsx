@@ -307,6 +307,8 @@ export function useCreateEmailCampaign() {
     mutationFn: (payload: {
       subject: string;
       body: string;
+      subjectEn?: string;
+      bodyEn?: string;
       scheduledAt?: string;
     }) => superAdminRepository.createEmailCampaign(payload),
     onSuccess: () => {
@@ -329,6 +331,17 @@ export function useDeleteEmailCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => superAdminRepository.deleteEmailCampaign(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEYS.emailCampaigns });
+    },
+  });
+}
+
+/** Recovers a campaign abandoned in `sending` (backend enforces the cooldown). */
+export function useReleaseEmailCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.releaseEmailCampaign(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: KEYS.emailCampaigns });
     },
