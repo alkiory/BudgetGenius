@@ -643,6 +643,7 @@
     "title": "Cards",
     "description": "Add your cards by hand and keep their balance up to date. Nothing is connected to a bank.",
     "addCard": "Add card",
+    "limitReached": "You have reached the 4-card limit.",
     "editCard": "Edit card",
     "deleteCard": "Delete card",
     "empty": "You have no cards yet",

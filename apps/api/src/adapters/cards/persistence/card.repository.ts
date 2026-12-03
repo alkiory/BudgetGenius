@@ -25,6 +25,10 @@ export class CardRepository {
     return this.repo.findOne({ where: { id, user: { id: userId } } });
   }
 
+  countByUser(userId: number): Promise<number> {
+    return this.repo.count({ where: { user: { id: userId } } });
+  }
+
   create(card: Partial<Card>): Promise<Card> {
     return this.repo.save(this.repo.create(card));
   }
