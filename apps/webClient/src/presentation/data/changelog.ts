@@ -22,6 +22,8 @@
 //  edits, no i18n JSON edits, no extra wiring.
 // ────────────────────────────────────────────────────────────────────
 
+import type { FeatureKey } from "@presentation/utils/featureSeen";
+
 /**
  * A string pre-translated for both supported languages. The
  * `/changelog` page picks the right field at render time using the
@@ -48,6 +50,8 @@ export interface ChangelogEntry {
   title: LocalizedString;
   /** One short paragraph describing the BENEFIT, not the implementation. Jargon-free. */
   description: LocalizedString;
+  /** Feature badge key introduced by this release, when it has one. */
+  featureKey?: FeatureKey;
   /**
    * Marks the release announced to first-time visitors. The "new" pill is
    * per visitor: `/changelog` also badges every version newer than the one
@@ -63,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.27",
+    version: "1.28",
     date: "2026-12-03",
     highlight: true,
+    title: {
+      en: "New features, easier to find",
+      es: "Nuevas funciones, más fáciles de encontrar",
+    },
+    description: {
+      en: "Family, Cards and Scheduled payments now show a New label in the menu and on their page until you open them for the first time. After a visit, the label is remembered on that device and does not come back, so it only points to what you have not seen yet.",
+      es: "Familia, Tarjetas y Pagos programados muestran ahora un distintivo Nuevo en el menú y en su página hasta que los abras por primera vez. Después de visitarlos, el distintivo se recuerda en ese dispositivo y no vuelve a aparecer, así que solo señala lo que aún no has visto.",
+    },
+  },
+  {
+    version: "1.27",
+    date: "2026-12-03",
     title: {
       en: "A limit of four cards",
       es: "Un límite de cuatro tarjetas",
@@ -114,6 +130,7 @@ export const changelog: ChangelogEntry[] = [
   {
     version: "1.23",
     date: "2026-12-02",
+    featureKey: "payments",
     title: {
       en: "The payments that come back, with their date",
       es: "Los pagos que vuelven, con su fecha",
@@ -126,6 +143,7 @@ export const changelog: ChangelogEntry[] = [
   {
     version: "1.22",
     date: "2026-12-02",
+    featureKey: "cards",
     title: {
       en: "Your cards, with their balance in sight",
       es: "Tus tarjetas, con su saldo a la vista",
@@ -150,6 +168,7 @@ export const changelog: ChangelogEntry[] = [
   {
     version: "1.20",
     date: "2026-12-02",
+    featureKey: "family",
     title: {
       en: "Your family, in one panel",
       es: "Tu familia, en un solo panel",

@@ -1,7 +1,8 @@
 import { useFamilyLiveUpdates, useFetchFamily } from "@adapters/query/family";
-import FamilyLoading from "@presentation/components/family/family-loading";
 import { FamilyGate } from "@presentation/components/family/family-gate";
+import FamilyLoading from "@presentation/components/family/family-loading";
 import { PageHeader } from "@presentation/components/ui/page-header";
+import { useMarkFeatureSeen } from "@presentation/utils/featureSeen";
 import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -16,6 +17,7 @@ const FamilyPanel = lazy(() =>
 
 export default function FamilyPage() {
   const { t } = useTranslation();
+  useMarkFeatureSeen("family");
   const { data: family, isLoading } = useFetchFamily();
   const [searchParams] = useSearchParams();
   // Carried here by `/join/<code>` and by the login form when the visitor
@@ -29,6 +31,7 @@ export default function FamilyPage() {
       <PageHeader
         title={t("family.title")}
         description={t("family.description")}
+        featureKey="family"
       />
 
       {isLoading ? (

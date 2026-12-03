@@ -1,7 +1,6 @@
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
 import { HttpExpenseCategoryRepository } from "@adapters/http/expense-category.repository";
 import { useCards } from "@adapters/query/cards";
-import { DEFAULT_TRANSACTION_CATEGORIES } from "@domain/dashboard/transactions/transaction.entity";
 import {
   useCreateScheduledPayment,
   useDeleteScheduledPayment,
@@ -9,6 +8,7 @@ import {
   useScheduledPayments,
   useUpdateScheduledPayment,
 } from "@adapters/query/scheduled-payments";
+import { DEFAULT_TRANSACTION_CATEGORIES } from "@domain/dashboard/transactions/transaction.entity";
 import {
   daysUntil,
   PaymentDirection,
@@ -37,6 +37,7 @@ import { Label } from "@presentation/components/ui/label";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import { Select } from "@presentation/components/ui/select";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
+import { useMarkFeatureSeen } from "@presentation/utils/featureSeen";
 import {
   confirmToast,
   errorToast,
@@ -240,6 +241,7 @@ function PaymentForm({ payment, onDone }: PaymentFormProps) {
 
 export function ScheduledPaymentsPanel() {
   const { t, i18n } = useTranslation();
+  useMarkFeatureSeen("payments");
   const settings = useUserSettings();
   const currency = (settings?.currency || "EUR") as Currency;
 
@@ -361,6 +363,7 @@ export function ScheduledPaymentsPanel() {
       <PageHeader
         title={t("payments.title")}
         description={t("payments.description")}
+        featureKey="payments"
       >
         <Button variant="primary" onClick={openNew} className="gap-1">
           <Plus className="h-4 w-4" />

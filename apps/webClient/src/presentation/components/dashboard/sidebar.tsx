@@ -26,6 +26,7 @@ import {
   Wallet,
 } from "@presentation/components/ui/animated-icons";
 import { catalogHref } from "@presentation/utils/catalog";
+import type { FeatureKey } from "@presentation/utils/featureSeen";
 import { RoutePaths } from "@presentation/utils/routes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -33,6 +34,7 @@ import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Logo } from "../logo";
+import { NewFeatureBadge } from "../ui/new-feature-badge";
 import { VersionBadge } from "../version-badge";
 
 type NavItem = {
@@ -41,6 +43,7 @@ type NavItem = {
   icon: typeof Home;
   i18nKey?: string;
   label?: string;
+  featureKey?: FeatureKey;
   badge?: string | null;
   badgeTone?: string;
 };
@@ -81,18 +84,21 @@ const navigation: NavItem[] = [
     href: RoutePaths.App + "/" + RoutePaths.Cards,
     icon: Wallet,
     i18nKey: "routes.app.dashboard.cards",
+    featureKey: "cards",
   },
   {
     key: "payments",
     href: RoutePaths.App + "/" + RoutePaths.Payments,
     icon: Calendar,
     i18nKey: "routes.app.dashboard.payments",
+    featureKey: "payments",
   },
   {
     key: "family",
     href: RoutePaths.App + "/" + RoutePaths.Family,
     icon: User,
     i18nKey: "sidebar.family",
+    featureKey: "family",
   },
   {
     key: "settings",
@@ -372,6 +378,9 @@ export function DashboardSidebar() {
                         <span className="flex-1 truncate transition-opacity duration-200">
                           {label}
                         </span>
+                      )}
+                      {!isCollapsed && item.featureKey && (
+                        <NewFeatureBadge featureKey={item.featureKey} />
                       )}
                       {!isCollapsed && item.badge && (
                         <span
