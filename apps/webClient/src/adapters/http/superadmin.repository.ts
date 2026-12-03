@@ -157,6 +157,27 @@ export interface AppNotificationRow {
   updatedAt: string;
 }
 
+export type EmailCampaignStatus = "draft" | "scheduled" | "sending" | "sent";
+
+/** One campaign email, with the delivery counters of its last run. */
+export interface EmailCampaignRow {
+  id: number;
+  subject: string;
+  body: string;
+  /** Optional English copy for recipients whose locale is English. */
+  subjectEn: string | null;
+  bodyEn: string | null;
+  status: EmailCampaignStatus;
+  scheduledAt: string | null;
+  /** Set when the dispatcher claimed the row; null when not sending. */
+  sendingStartedAt: string | null;
+  sentAt: string | null;
+  recipients: number;
+  failures: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type CreateModulePayload = {
   key: string;
   name: string;
@@ -324,5 +345,35 @@ export const superAdminRepository = {
   },
   async deleteNotification(id: number): Promise<void> {
     await api.delete(`/superadmin/notifications/${id}`);
+  },
+
+  async listEmailCampaigns(): Promise<EmailCampaignRow[]> {
+    const { data } = await api.get("/superadmin/email-campaigns");
+    return data;
+  },
+  async createEmailCampaign(payload: {
+    subject: string;
+    body: string;
+    subjectEn?: string;
+    bodyEn?: string;
+    /** ISO timestamp: send automatically at this moment. */
+    scheduledAt?: string;
+  }): Promise<EmailCampaignRow> {
+    const { data } = await api.post("/superadmin/email-campaigns", payload);
+    return data;
+  },
+  async sendEmailCampaign(id: number): Promise<EmailCampaignRow> {
+    const { data } = await api.post(`/superadmin/email-campaigns/${id}/send`);
+    return data;
+  },
+  /** Recovers a campaign abandoned in `sending` after its process died. */
+  async releaseEmailCampaign(id: number): Promise<EmailCampaignRow> {
+    const { data } = await api.post(
+      `/superadmin/email-campaigns/${id}/release`,
+    );
+    return data;
+  },
+  async deleteEmailCampaign(id: number): Promise<void> {
+    await api.delete(`/superadmin/email-campaigns/${id}`);
   },
 };

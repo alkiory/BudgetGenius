@@ -108,6 +108,17 @@ export class ResendMailerService {
   }
 
   /**
+   * Whether outbound mail is still going through Resend's sandbox sender.
+   *
+   * `@resend.dev` only delivers to the Resend account owner, so campaign mail
+   * sent from it silently reaches nobody else. Callers that fan out to real
+   * accounts check this and refuse instead of reporting a successful send.
+   */
+  usesTestSender(): boolean {
+    return /@resend\.dev/i.test(this.from);
+  }
+
+  /**
    * Send a password-reset email. The reset URL must be fully qualified
    * (https://…). Returns the Resend message id; throws on transport
    * error so the caller (AuthService) can surface a 5xx.
@@ -121,11 +132,6 @@ export class ResendMailerService {
    * early-return guards enforce this.
    */
   async sendPasswordReset(to: string, resetUrl: string): Promise<string> {
-    // Counter increment at every call site, as the original task spec
-    // required. The success / failure branches below roll this single
-    // attempt into exactly one of the outcome bins.
-    this.mailerAttempts++;
-
     const subject = '🔐 Restablece tu contraseña de BudgetGenius';
     const html = `
       <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: auto;">
@@ -148,6 +154,40 @@ export class ResendMailerService {
       </div>
     `;
 
+    return this.deliver(to, subject, html, 'Password reset email');
+  }
+
+  /**
+   * Marketing / campaign email authored in the backoffice.
+   *
+   * The campaign body is plain text: it is escaped and wrapped in the branded
+   * template here, so an operator cannot inject markup into an email from the
+   * campaign form. Counters and failure logging are shared with the password
+   * reset so one cap-pressure alert covers every outbound email.
+   */
+  async sendCampaign(
+    to: string,
+    subject: string,
+    text: string,
+    locale: 'es' | 'en' = 'es',
+  ): Promise<string> {
+    const html = campaignHtml(subject, text, locale);
+    return this.deliver(to, subject, html, 'Campaign email');
+  }
+
+  /**
+   * Shared transport path: one attempt counted, exactly one outcome bin
+   * incremented, failure logged before throwing so ops see the alert even if
+   * the caller swallows the error.
+   */
+  private async deliver(
+    to: string,
+    subject: string,
+    html: string,
+    label: string,
+  ): Promise<string> {
+    this.mailerAttempts++;
+
     let messageId: string | undefined;
     let failureReason: string | undefined;
     try {
@@ -167,11 +207,6 @@ export class ResendMailerService {
     }
 
     if (failureReason) {
-      // Failure branch — single increment, single log line. Failure
-      // logs are always emitted (level: error) so they show up in
-      // standard log streams immediately, BEFORE the throw — so ops
-      // dashboards see the cap-pressure alert even if the controller's
-      // 5xx response handling strips it from the user.
       this.mailerFailures++;
       this.logger.error(
         `🚨 Mailer send failed (${failureReason}) [to=${to}] — counters: attempts=${this.mailerAttempts}, successes=${this.mailerSuccesses}, failures=${this.mailerFailures}`,
@@ -179,14 +214,9 @@ export class ResendMailerService {
       throw new Error(`Resend transport error: ${failureReason}`);
     }
 
-    // Success branch — increment then emit the standard "sent" log,
-    // then check the milestone. Per-call success logs are at `info`
-    // level (default: ✅ visible). If log noise becomes a problem
-    // during traffic spikes, drop these to `debug` and keep the
-    // milestone line.
     this.mailerSuccesses++;
     this.logger.log(
-      `📨 Password reset email sent to ${to} (id: ${messageId ?? 'unknown'})`,
+      `📨 ${label} sent to ${to} (id: ${messageId ?? 'unknown'})`,
     );
 
     if (this.mailerSuccesses % this.counterMilestone === 0) {
@@ -198,3 +228,47 @@ export class ResendMailerService {
     return messageId ?? 'unknown';
   }
 }
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/** Branded wrapper for campaign copy; every paragraph is escaped text. */
+const campaignHtml = (
+  subject: string,
+  text: string,
+  locale: 'es' | 'en',
+): string => {
+  const paragraphs = text
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
+    .map(
+      (paragraph) =>
+        `<p style="margin: 0 0 16px;">${escapeHtml(paragraph).replace(
+          /\n/g,
+          '<br />',
+        )}</p>`,
+    )
+    .join('');
+
+  return `
+    <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: auto; color: #0f172a;">
+      <h1 style="font-size: 22px; margin: 0 0 20px; color: #0f766e;">${escapeHtml(
+        subject,
+      )}</h1>
+      ${paragraphs}
+      <p style="color: #94a3b8; font-size: 12px; margin-top: 32px;">
+        ${
+          locale === 'en'
+            ? 'You receive this email because you turned on marketing emails in My Kinyuu. You can turn them off in your profile, under Notification Preferences.'
+            : 'Recibes este correo porque activaste los correos de marketing en My Kinyuu. Puedes desactivarlos en tu perfil, en Preferencias de Notificaciones.'
+        }
+      </p>
+    </div>
+  `;
+};

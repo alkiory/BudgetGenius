@@ -779,7 +779,7 @@
     "notificationPreferences": "Notification Preferences",
     "notificationPreferencesDesc": "Choose which emails you want from My Kinyuu. Account emails, like password recovery, are always sent.",
     "emailNotifications": "Email Notifications",
-    "emailNotificationsDesc": "Get product news and a summary of your account activity by email.",
+    "emailNotificationsDesc": "Get account activity and security alerts by email.",
     "pushNotifications": "Push Notifications",
     "pushNotificationsDesc": "Push alerts are coming in a future app update.",
     "pushComingSoon": "Coming soon",
@@ -1378,7 +1378,8 @@
       "overview": "Overview",
       "modules": "Modules",
       "apiKeys": "API keys",
-      "notifications": "Announcements"
+      "notifications": "Announcements",
+      "campaigns": "Campaigns"
     },
     "overview": {
       "users": "Users",
@@ -1637,6 +1638,39 @@
         "premium": "Only accounts with premium see it."
       },
       "freeAudienceWarning": "Every account is premium during the free launch, so this announcement would reach nobody. Use \"Everyone\" instead."
+    },
+    "campaigns": {
+      "add": "New campaign",
+      "subject": "Subject",
+      "body": "Message",
+      "bodyHint": "Plain text: each blank line becomes a paragraph and the email goes out with the app template.",
+      "schedule": "Schedule send (optional)",
+      "scheduleHint": "Without a date it stays a draft. With one it sends itself at that moment; the check runs every minute.",
+      "audienceHint": "Only accounts with “Marketing Emails” enabled in their profile receive the campaign. At most 200 per send.",
+      "created": "Campaign created",
+      "scheduledToast": "Campaign scheduled",
+      "sent": "Campaign sent to {{count}} account(s)",
+      "delivered": "{{count}} delivered",
+      "failed": "{{count}} failed",
+      "sendNow": "Send now",
+      "confirmSend": "Confirm send",
+      "scheduledFor": "Sends on {{date}}",
+      "subjectEn": "English subject (optional)",
+      "bodyEn": "English message (optional)",
+      "englishHint": "Only accounts set to English receive it; if left empty they get the Spanish version.",
+      "release": "Release",
+      "releaseHint": "Returns the campaign to draft or scheduled so you can review and resend it. Some emails may already have gone out.",
+      "sendingHint": "Sending. If the process died, it can be released in a few minutes.",
+      "stuckHint": "The send looks interrupted: you can release the campaign to review it.",
+      "released": "Campaign released as draft or scheduled",
+      "lockedHint": "A sent campaign cannot be deleted",
+      "empty": "No campaigns yet",
+      "status": {
+        "draft": "Draft",
+        "scheduled": "Scheduled",
+        "sending": "Sending",
+        "sent": "Sent"
+      }
     }
   },
   "catalog": {

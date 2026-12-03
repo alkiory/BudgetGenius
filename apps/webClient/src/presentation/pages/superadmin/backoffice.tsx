@@ -8,6 +8,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiKeysTab } from "./api-keys-tab";
+import { CampaignsTab } from "./campaigns-tab";
 import { ModulesTab } from "./modules-tab";
 import { NotificationsTab } from "./notifications-tab";
 import { OverviewTab } from "./overview-tab";
@@ -15,8 +16,9 @@ import { OverviewTab } from "./overview-tab";
 /**
  * Superadmin backoffice.
  *
- * Scope is the product itself — modules, API keys, announcements and aggregate
- * usage. There is deliberately no user list or per-account data anywhere here.
+ * Scope is the product itself — modules, API keys, announcements, email
+ * campaigns and aggregate usage. There is deliberately no user list or
+ * per-account data anywhere here.
  *
  * Each tab lives in its own module next to this file, so a change to one
  * surface no longer has to travel through the other three.
@@ -57,6 +59,9 @@ export default function SuperAdminBackofficePage() {
           <TabsTrigger value="notifications">
             {t("superadmin.tabs.notifications")}
           </TabsTrigger>
+          <TabsTrigger value="campaigns">
+            {t("superadmin.tabs.campaigns")}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -70,6 +75,9 @@ export default function SuperAdminBackofficePage() {
         </TabsContent>
         <TabsContent value="notifications">
           <NotificationsTab />
+        </TabsContent>
+        <TabsContent value="campaigns">
+          <CampaignsTab />
         </TabsContent>
       </Tabs>
     </div>

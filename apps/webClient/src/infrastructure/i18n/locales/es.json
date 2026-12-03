@@ -779,7 +779,7 @@
     "notificationPreferences": "Preferencias de Notificaciones",
     "notificationPreferencesDesc": "Elige qué correos quieres recibir de My Kinyuu. Los avisos de cuenta, como restablecer la contraseña, siempre se envían.",
     "emailNotifications": "Notificaciones por Correo",
-    "emailNotificationsDesc": "Recibe novedades y un resumen de la actividad de tu cuenta por correo electrónico.",
+    "emailNotificationsDesc": "Recibe alertas de actividad y seguridad de tu cuenta por correo electrónico.",
     "pushNotifications": "Notificaciones Push",
     "pushNotificationsDesc": "Los avisos push llegarán en una próxima actualización de la app.",
     "pushComingSoon": "Próximamente",
@@ -1378,7 +1378,8 @@
       "overview": "Resumen",
       "modules": "Módulos",
       "apiKeys": "API keys",
-      "notifications": "Avisos"
+      "notifications": "Avisos",
+      "campaigns": "Campañas"
     },
     "overview": {
       "users": "Usuarios",
@@ -1637,6 +1638,39 @@
         "premium": "Solo lo ven las cuentas premium."
       },
       "freeAudienceWarning": "Todas las cuentas son premium durante el lanzamiento gratuito, así que este aviso no lo vería nadie. Usa «Todos»."
+    },
+    "campaigns": {
+      "add": "Nueva campaña",
+      "subject": "Asunto",
+      "body": "Mensaje",
+      "bodyHint": "Texto plano: cada línea en blanco crea un párrafo y el correo se envía con la plantilla de la app.",
+      "schedule": "Programar envío (opcional)",
+      "scheduleHint": "Sin fecha queda como borrador. Con fecha se envía solo cuando llegue ese momento; la revisión es cada minuto.",
+      "audienceHint": "Solo reciben la campaña las cuentas con «Correos de Marketing» activado en su perfil. Máximo 200 por envío.",
+      "created": "Campaña creada",
+      "scheduledToast": "Campaña programada",
+      "sent": "Campaña enviada a {{count}} cuenta(s)",
+      "delivered": "{{count}} enviados",
+      "failed": "{{count}} fallos",
+      "sendNow": "Enviar ahora",
+      "confirmSend": "Confirmar envío",
+      "scheduledFor": "Se envía el {{date}}",
+      "subjectEn": "Asunto en inglés (opcional)",
+      "bodyEn": "Mensaje en inglés (opcional)",
+      "englishHint": "Solo lo reciben las cuentas con idioma inglés; si lo dejas vacío usan la versión en español.",
+      "release": "Liberar",
+      "releaseHint": "Devuelve la campaña a borrador o programada para revisarla y reenviarla. Algunos correos pueden haberse enviado ya.",
+      "sendingHint": "Enviando. Si el proceso murió, se podrá liberar en unos minutos.",
+      "stuckHint": "El envío parece interrumpido: puedes liberar la campaña para revisarla.",
+      "released": "Campaña liberada como borrador o programada",
+      "lockedHint": "Una campaña enviada no se puede borrar",
+      "empty": "Aún no hay campañas",
+      "status": {
+        "draft": "Borrador",
+        "scheduled": "Programada",
+        "sending": "Enviando",
+        "sent": "Enviada"
+      }
     }
   },
   "catalog": {
