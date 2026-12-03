@@ -157,6 +157,22 @@ export interface AppNotificationRow {
   updatedAt: string;
 }
 
+export type EmailCampaignStatus = "draft" | "scheduled" | "sending" | "sent";
+
+/** One campaign email, with the delivery counters of its last run. */
+export interface EmailCampaignRow {
+  id: number;
+  subject: string;
+  body: string;
+  status: EmailCampaignStatus;
+  scheduledAt: string | null;
+  sentAt: string | null;
+  recipients: number;
+  failures: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type CreateModulePayload = {
   key: string;
   name: string;
@@ -324,5 +340,26 @@ export const superAdminRepository = {
   },
   async deleteNotification(id: number): Promise<void> {
     await api.delete(`/superadmin/notifications/${id}`);
+  },
+
+  async listEmailCampaigns(): Promise<EmailCampaignRow[]> {
+    const { data } = await api.get("/superadmin/email-campaigns");
+    return data;
+  },
+  async createEmailCampaign(payload: {
+    subject: string;
+    body: string;
+    /** ISO timestamp: send automatically at this moment. */
+    scheduledAt?: string;
+  }): Promise<EmailCampaignRow> {
+    const { data } = await api.post("/superadmin/email-campaigns", payload);
+    return data;
+  },
+  async sendEmailCampaign(id: number): Promise<EmailCampaignRow> {
+    const { data } = await api.post(`/superadmin/email-campaigns/${id}/send`);
+    return data;
+  },
+  async deleteEmailCampaign(id: number): Promise<void> {
+    await api.delete(`/superadmin/email-campaigns/${id}`);
   },
 };
