@@ -8,19 +8,32 @@ import type {
   ExportFormat,
   ExportLocale,
 } from "@domain/dashboard/reports/reports.repository";
-import CategoryTab from "@presentation/components/dashboard/reports/categories-tab";
-import IncomeExpensesTab from "@presentation/components/dashboard/reports/income-expenses-tab";
-import OverviewTab from "@presentation/components/dashboard/reports/overview-tab";
-import ReportsLoading from "@presentation/components/dashboard/reports/reports-loading";
-import TrendsTab from "@presentation/components/dashboard/reports/trends-tab";
+import ReportsLoading, {
+  ReportsTabLoading,
+} from "@presentation/components/dashboard/reports/reports-loading";
 import { ExportMenu } from "@presentation/components/dashboard/export-menu";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import { Select } from "@presentation/components/ui/select";
 import { useFileDownload } from "@presentation/hooks/useFileDownload";
 import { Calendar } from "@presentation/components/ui/animated-icons";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+
+// Each tab carries its own charts, so only the selected tab's chunk is fetched.
+const OverviewTab = lazy(
+  () => import("@presentation/components/dashboard/reports/overview-tab"),
+);
+const IncomeExpensesTab = lazy(
+  () =>
+    import("@presentation/components/dashboard/reports/income-expenses-tab"),
+);
+const CategoryTab = lazy(
+  () => import("@presentation/components/dashboard/reports/categories-tab"),
+);
+const TrendsTab = lazy(
+  () => import("@presentation/components/dashboard/reports/trends-tab"),
+);
 
 const FILENAME_BY_FORMAT: Record<ExportFormat, string> = {
   pdf: "budget-report-{year}.pdf",
@@ -222,58 +235,60 @@ export default function ReportsPage() {
         </nav>
       </div>
 
-      {/* Overview tabs */}
-      {activeTab === "overview" && (
-        <OverviewTab
-          timeframe={timeframe}
-          overview={overview}
-          isLoadingOverview={isLoadingOverview}
-          topCategory={topCategory}
-          highestSpendingMonth={highestSpendingMonth}
-          totalIncome={totalIncome}
-          totalExpenses={totalExpenses}
-          savingsRate={savingsRate}
-          categories={categories}
-          insights={insights}
-          isLoadingInsights={isLoadingInsights}
-          savingsAmount={savingsAmount}
-          timeframeText={timeframeText}
-        />
-      )}
+      <Suspense fallback={<ReportsTabLoading />}>
+        {/* Overview tabs */}
+        {activeTab === "overview" && (
+          <OverviewTab
+            timeframe={timeframe}
+            overview={overview}
+            isLoadingOverview={isLoadingOverview}
+            topCategory={topCategory}
+            highestSpendingMonth={highestSpendingMonth}
+            totalIncome={totalIncome}
+            totalExpenses={totalExpenses}
+            savingsRate={savingsRate}
+            categories={categories}
+            insights={insights}
+            isLoadingInsights={isLoadingInsights}
+            savingsAmount={savingsAmount}
+            timeframeText={timeframeText}
+          />
+        )}
 
-      {/* Income vs Expenses Tab */}
-      {activeTab === "income-expenses" && (
-        <IncomeExpensesTab
-          isLoadingInsights={isLoadingInsights}
-          overview={overview}
-          insights={insights}
-          totalIncome={totalIncome}
-          totalExpenses={totalExpenses}
-          savingsRate={savingsRate}
-          savings={savings}
-        />
-      )}
+        {/* Income vs Expenses Tab */}
+        {activeTab === "income-expenses" && (
+          <IncomeExpensesTab
+            isLoadingInsights={isLoadingInsights}
+            overview={overview}
+            insights={insights}
+            totalIncome={totalIncome}
+            totalExpenses={totalExpenses}
+            savingsRate={savingsRate}
+            savings={savings}
+          />
+        )}
 
-      {/* Categories Tab */}
-      {activeTab === "categories" && (
-        <CategoryTab
-          insights={insights}
-          weeklyTrend={weeklyTrend}
-          categories={categories}
-          isLoadingInsights={isLoadingInsights}
-          totalExpenses={totalExpenses}
-        />
-      )}
+        {/* Categories Tab */}
+        {activeTab === "categories" && (
+          <CategoryTab
+            insights={insights}
+            weeklyTrend={weeklyTrend}
+            categories={categories}
+            isLoadingInsights={isLoadingInsights}
+            totalExpenses={totalExpenses}
+          />
+        )}
 
-      {/* Trends Tab */}
-      {activeTab === "trends" && (
-        <TrendsTab
-          insights={insights}
-          weeklyTrend={weeklyTrend}
-          overview={overview}
-          isLoadingTrend={isLoadingTrend}
-        />
-      )}
+        {/* Trends Tab */}
+        {activeTab === "trends" && (
+          <TrendsTab
+            insights={insights}
+            weeklyTrend={weeklyTrend}
+            overview={overview}
+            isLoadingTrend={isLoadingTrend}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

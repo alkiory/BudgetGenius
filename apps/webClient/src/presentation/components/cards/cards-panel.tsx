@@ -7,7 +7,7 @@ import {
 } from "@adapters/query/cards";
 import { availableCredit, Card, CardType } from "@domain/cards/card.entity";
 import { CardInput } from "@domain/cards/card.repository";
-import Loader from "@presentation/components/loader";
+import CardsLoading from "@presentation/components/cards/cards-loading";
 import { Modal } from "@presentation/components/modal/modal";
 import {
   CreditCard,
@@ -216,7 +216,7 @@ export function CardsPanel() {
       </PageHeader>
 
       {isLoading ? (
-        <Loader />
+        <CardsLoading />
       ) : cards && cards.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {cards.map((card) => (

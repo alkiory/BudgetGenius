@@ -4,7 +4,7 @@ import {
   CatalogEntryStatus,
 } from "@adapters/http/catalog.repository";
 import { useCatalogEntries } from "@adapters/query/catalog";
-import Loader from "@presentation/components/loader";
+import CatalogLoading from "@presentation/components/catalog/catalog-loading";
 import {
   ArrowUpRight,
   FileText,
@@ -95,11 +95,7 @@ export default function CatalogIndexPage() {
   const entries = data ?? [];
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center py-24">
-        <Loader />
-      </div>
-    );
+    return <CatalogLoading />;
   }
 
   return (

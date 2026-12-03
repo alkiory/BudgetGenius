@@ -5,6 +5,7 @@ import {
   FilterCriteria,
   FilterModal,
 } from "@presentation/components/dashboard/transaction/filter-transaction-modal";
+import IncomeLoading from "@presentation/components/dashboard/transactions/income-loading";
 import { Button } from "@presentation/components/ui/button";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import Table from "@presentation/components/ui/table";
@@ -136,11 +137,7 @@ export default function IncomePage() {
     : t("common.noData");
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center p-12 text-sm text-slate-500 dark:text-slate-400">
-        {t("common.loading")}
-      </div>
-    );
+    return <IncomeLoading />;
   }
 
   return (
