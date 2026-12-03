@@ -20,11 +20,27 @@ import {
 } from "@presentation/components/ui/animated-icons";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  FormEvent,
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { FinnyAvatar, FinnyMood } from "./finny-avatar";
-import { FinnyMarkdown } from "./finny-markdown";
+
+// The Markdown renderer (react-markdown + micromark, ~50 KB gzipped) is only
+// needed once Finny has an answer to show, so it travels in its own chunk
+// instead of the entry the dashboard loads on every visit.
+const FinnyMarkdown = lazy(() =>
+  import("./finny-markdown").then((module) => ({
+    default: module.FinnyMarkdown,
+  })),
+);
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -794,7 +810,13 @@ export function FinnyRail() {
                 }
               >
                 {message.role === "assistant" ? (
-                  <FinnyMarkdown content={message.content} />
+                  <Suspense
+                    fallback={
+                      <p className="whitespace-pre-line">{message.content}</p>
+                    }
+                  >
+                    <FinnyMarkdown content={message.content} />
+                  </Suspense>
                 ) : (
                   message.content
                 )}

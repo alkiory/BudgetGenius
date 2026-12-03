@@ -13,11 +13,9 @@ export function LocaleProvider({ children }: LocaleProviderProps) {
   );
 
   useEffect(() => {
-    if (locale) {
-      switchLanguage(locale);
-    } else {
-      switchLanguage(detectBrowserLocale());
-    }
+    // `switchLanguage` fetches the target catalogue when it is not the one
+    // that shipped with the entry, so it is async from here.
+    void switchLanguage(locale ?? detectBrowserLocale());
   }, [locale]);
 
   return <>{children}</>;

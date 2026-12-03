@@ -58,7 +58,7 @@ vi.mock("@capgo/capacitor-social-login", () => ({
 }));
 
 vi.mock("@infrastructure/firebaseConfig", () => ({
-  app: null,
+  getFirebaseApp: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("firebase/auth", () => ({

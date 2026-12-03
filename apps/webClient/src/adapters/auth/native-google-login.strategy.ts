@@ -1,10 +1,4 @@
-import { app as firebaseApp } from "@infrastructure/firebaseConfig";
 import { isNativePlatform } from "@infrastructure/platform";
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithCredential,
-} from "firebase/auth";
 import type { GoogleLoginStrategy } from "./google-login-strategy";
 
 let initializationPromise: Promise<void> | null = null;
@@ -227,6 +221,16 @@ export class NativeGoogleLoginStrategy implements GoogleLoginStrategy {
         );
       }
 
+      // Firebase y su SDK de auth se cargan solo cuando la hoja nativa ya
+      // devolvió un token: abrir la app no descarga el chunk.
+      const [
+        { getAuth, GoogleAuthProvider, signInWithCredential },
+        { getFirebaseApp },
+      ] = await Promise.all([
+        import("firebase/auth"),
+        import("@infrastructure/firebaseConfig"),
+      ]);
+      const firebaseApp = await getFirebaseApp();
       if (!firebaseApp) {
         throw new Error(
           "nativegoogle: Firebase no está configurado para el intercambio de credenciales.",

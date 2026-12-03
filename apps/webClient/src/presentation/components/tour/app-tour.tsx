@@ -1,5 +1,4 @@
 import { useGetSettings } from "@adapters/query/userQuery";
-import { changelog } from "@presentation/data/changelog";
 import {
   consumeOnboardingJustFinished,
   hasPendingOnboardingTour,
@@ -7,8 +6,7 @@ import {
   readSeenTourVersion,
 } from "@presentation/utils/appTour";
 import { APP_PATHS, landingHref, RoutePaths } from "@presentation/utils/routes";
-import { driver, type DriveStep, type PopoverDOM } from "driver.js";
-import "driver.js/dist/driver.css";
+import type { DriveStep, PopoverDOM } from "driver.js";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
@@ -128,7 +126,7 @@ export function AppTour() {
 
     // Let the dashboard paint its chrome and the Finny portal before
     // measuring any target.
-    timerRef.current = window.setTimeout(() => {
+    timerRef.current = window.setTimeout(async () => {
       timerRef.current = null;
       if (launched.current) return;
       if (window.location.pathname !== APP_PATHS.dashboard) {
@@ -138,9 +136,31 @@ export function AppTour() {
         return;
       }
       launched.current = true;
-      if (isNewUser) consumeOnboardingJustFinished();
       const tr = tRef.current;
-      const latestRelease = changelog[0];
+
+      // driver.js and the release notes are ~65 KB gzipped together. The
+      // component itself stays tiny and renders null, so the tour loads only
+      // when it is actually about to open.
+      let driver: typeof import("driver.js").driver;
+      let latestRelease:
+        | typeof import("@presentation/data/changelog")["changelog"][number]
+        | undefined;
+      try {
+        const [driverModule, changelogModule] = await Promise.all([
+          import("driver.js"),
+          import("@presentation/data/changelog"),
+        ]);
+        await import("driver.js/dist/driver.css");
+        driver = driverModule.driver;
+        latestRelease = changelogModule.changelog[0];
+      } catch {
+        // A failed chunk fetch must not mark this release as seen: leave the
+        // flags untouched so the next dashboard visit tries again.
+        launched.current = false;
+        scheduled.current = false;
+        return;
+      }
+      if (isNewUser) consumeOnboardingJustFinished();
 
       const steps: DriveStep[] = isNewUser
         ? [

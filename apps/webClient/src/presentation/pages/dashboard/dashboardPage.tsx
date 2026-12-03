@@ -8,7 +8,7 @@ import { setSettingsAction } from "@adapters/slices/user-settings/settingsSlice"
 import { RootState } from "@adapters/store/rootStore";
 import { BudgetProgress } from "@presentation/components/dashboard/budget-progress";
 import DashboardLoading from "@presentation/components/dashboard/dashboard-loading";
-import { ExpenseCategories } from "@presentation/components/dashboard/expense-categories";
+import { DeferredExpenseCategories } from "@presentation/components/dashboard/deferred-expense-categories";
 import { OverviewCard } from "@presentation/components/dashboard/overview/overview-card";
 import { RecentTransactions } from "@presentation/components/dashboard/recent-transactions";
 import { PageHeader } from "@presentation/components/ui/page-header";
@@ -146,7 +146,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-6">
-        <ExpenseCategories
+        <DeferredExpenseCategories
           total={formattedBreackdown.total.formatted}
           byCategory={rawBreackdownCategories ?? []}
           largest={{
