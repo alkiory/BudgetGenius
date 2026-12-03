@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.25",
+    version: "1.26",
     date: "2026-12-03",
     highlight: true,
+    title: {
+      en: "Your notification choices now stay saved",
+      es: "Tus preferencias de notificaciones ya se guardan",
+    },
+    description: {
+      en: "The notification switches in your profile were forgetting what you chose every time the page reloaded. They are now stored in your account, so they will be respected in the emails we send. We do not send email alerts yet, and push notifications are shown as coming soon: the app does not deliver them yet, and we would rather not offer a switch that does nothing.",
+      es: "Los interruptores de notificaciones de tu perfil olvidaban lo que elegías cada vez que la página se recargaba. Ahora se guardan en tu cuenta, así que se respetarán en los correos que enviemos. Todavía no enviamos alertas por correo, y las notificaciones push aparecen como próximamente: la app aún no las entrega y preferimos no ofrecer un interruptor que no hace nada.",
+    },
+  },
+  {
+    version: "1.25",
+    date: "2026-12-03",
     title: {
       en: "A paid payment now shows up in your movements",
       es: "Un pago realizado ya aparece en tus movimientos",
