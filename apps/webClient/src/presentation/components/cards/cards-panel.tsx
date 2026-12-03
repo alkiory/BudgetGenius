@@ -28,6 +28,7 @@ import { Label } from "@presentation/components/ui/label";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import { Select } from "@presentation/components/ui/select";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
+import { useMarkFeatureSeen } from "@presentation/utils/featureSeen";
 import {
   confirmToast,
   errorToast,
@@ -183,6 +184,7 @@ function CardForm({ card, onDone }: CardFormProps) {
 
 export function CardsPanel() {
   const { t } = useTranslation();
+  useMarkFeatureSeen("cards");
   const settings = useUserSettings();
   const currency = (settings?.currency || "EUR") as Currency;
 
@@ -224,7 +226,11 @@ export function CardsPanel() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("cards.title")} description={t("cards.description")}>
+      <PageHeader
+        title={t("cards.title")}
+        description={t("cards.description")}
+        featureKey="cards"
+      >
         <div className="flex flex-col items-end gap-1.5">
           <Button
             variant="primary"
@@ -232,9 +238,7 @@ export function CardsPanel() {
             className="gap-1"
             disabled={limitReached}
             title={limitReached ? t("cards.limitReached") : undefined}
-            aria-describedby={
-              limitReached ? "cards-limit-reached" : undefined
-            }
+            aria-describedby={limitReached ? "cards-limit-reached" : undefined}
           >
             <Plus className="h-4 w-4" />
             {t("cards.addCard")}
