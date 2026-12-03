@@ -2,18 +2,25 @@ import { ReportRepository } from '@adapters/dashboard/persistence/reports.reposi
 import { UserSettingsService } from '@application/user/user-settings.service';
 import { SupportedCurrency } from '@domain/user/user-settings.entity';
 import { Injectable, Logger } from '@nestjs/common';
-import ExcelJS from 'exceljs';
-import PDFDocument from 'pdfkit';
+import ExcelJS = require('exceljs');
+import {
+  EXPORT_CONTENT_TYPE,
+  ExportFormat,
+  ExportLocale,
+  ExportPayload,
+  drawPdfTable,
+  formatMoney,
+  styleExcelHeaderRow,
+  toPdfBuffer,
+} from './export/export-kit';
 
-export type ReportFormat = 'pdf' | 'excel';
+export type ReportFormat = ExportFormat;
 
 /**
- * Locale set we actively render labels for. Keep this list aligned with
- * `apps/webClient/src/infrastructure/i18n/i18n.ts` `SUPPORTED_LOCALES`.
- * The controller silently falls back to `en-US` if a request asks for
- * something outside the set, so the report always renders.
+ * Shared export types, re-exported from the kit so existing importers keep
+ * compiling without reaching into the internal module.
  */
-export type ExportLocale = 'en-US' | 'es-CO';
+export type { ExportLocale, ExportPayload } from './export/export-kit';
 
 /**
  * Postgres `to_char(date, 'Mon')` returns English 3-letter abbreviations.
@@ -48,20 +55,6 @@ function localizeMonthName(
   }
   return enAbbr;
 }
-
-/**
- * Number-locale per currency for the money strings rendered into the
- * PDF. EUR keeps the historical `es-ES` rendering (`1.234,56 €`), while
- * USD / COP follow the same currency → locale mapping the web client
- * uses (`CURRENCY_LOCALE_MAP` in `currencyService.ts`) so the download
- * matches what the user sees on screen. Values are never converted —
- * only the label changes.
- */
-const CURRENCY_LOCALES: Record<SupportedCurrency, string> = {
-  USD: 'en-US',
-  EUR: 'es-ES',
-  COP: 'es-CO',
-};
 
 /**
  * Section / table / KPI labels. Keyed by ExportLocale so missing
@@ -140,12 +133,6 @@ function localize(key: StringKey, locale: ExportLocale): string {
   return STRINGS[locale][key];
 }
 
-export interface ExportPayload {
-  filename: string;
-  contentType: string;
-  buffer: Buffer;
-}
-
 /**
  * Service that produces downloadable PDF / Excel reports for a given user
  * and year. The data layer is delegated to the existing ReportRepository
@@ -215,30 +202,10 @@ export class ReportExportService {
       (a, b) => Math.abs(Number(b.total) || 0) - Math.abs(Number(a.total) || 0),
     );
 
-    // PDFKit writes to a Node stream; we collect chunks into a Buffer so the
-    // controller can return it through Nest's response pipeline.
-    //
-    // IMPORTANT: `doc.end()` MUST be called even if `renderPdf` throws
-    // synchronously. If a document method (text/roundedRect/addPage) raises,
-    // the promise would otherwise neither resolve nor reject — control
-    // returns before `doc.end()` runs, no `end`/`error` event fires, and the
-    // Nest request hangs. The try/finally guarantees flush.
-    const buffer = await new Promise<Buffer>((resolve, reject) => {
-      const doc = new PDFDocument({
-        size: 'A4',
-        margin: 48,
-        info: {
-          // Localized so the file metadata matches what the reader sees.
-          Title: `${localize('financialReport', locale)} - ${year}`,
-          Author: 'My Kinyuu',
-        },
-      });
-      const chunks: Buffer[] = [];
-      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', (err) => reject(err));
-
-      try {
+    // Shared with the transaction export: collects the PDFKit stream into a
+    // Buffer and always flushes the document, even when rendering throws.
+    const buffer = await toPdfBuffer(
+      (doc) =>
         this.renderPdf(
           doc,
           year,
@@ -247,15 +214,21 @@ export class ReportExportService {
           totals,
           locale,
           currency,
-        );
-      } finally {
-        doc.end();
-      }
-    });
+        ),
+      {
+        size: 'A4',
+        margin: 48,
+        info: {
+          // Localized so the file metadata matches what the reader sees.
+          Title: `${localize('financialReport', locale)} - ${year}`,
+          Author: 'My Kinyuu',
+        },
+      },
+    );
 
     return {
       filename: `budget-report-${year}.pdf`,
-      contentType: 'application/pdf',
+      contentType: EXPORT_CONTENT_TYPE.pdf,
       buffer,
     };
   }
@@ -343,7 +316,7 @@ export class ReportExportService {
       .font('Helvetica-Bold')
       .text(localize('monthlyBreakdown', locale));
     doc.moveDown(0.5);
-    this.drawTable(
+    drawPdfTable(
       doc,
       [
         localize('month', locale),
@@ -353,9 +326,9 @@ export class ReportExportService {
       ],
       monthly.map((row) => [
         row.month,
-        this.formatMoney(row.income, currency),
-        this.formatMoney(row.expenses, currency),
-        this.formatMoney(
+        formatMoney(row.income, currency),
+        formatMoney(row.expenses, currency),
+        formatMoney(
           (Number(row.income) || 0) - (Number(row.expenses) || 0),
           currency,
         ),
@@ -372,12 +345,12 @@ export class ReportExportService {
         .font('Helvetica-Bold')
         .text(localize('spendingByCategory', locale));
       doc.moveDown(0.5);
-      this.drawTable(
+      drawPdfTable(
         doc,
         [localize('category', locale), localize('total', locale)],
         categories.map((row) => [
           row.category,
-          this.formatMoney(Math.abs(Number(row.total) || 0), currency),
+          formatMoney(Math.abs(Number(row.total) || 0), currency),
         ]),
         { startX: 48, columnWidths: [200, 200] },
       );
@@ -417,64 +390,9 @@ export class ReportExportService {
       .fontSize(18)
       .fillColor(color)
       .font('Helvetica-Bold')
-      .text(this.formatMoney(value, currency), x + 12, y + 30, {
+      .text(formatMoney(value, currency), x + 12, y + 30, {
         width: width - 24,
       });
-  }
-
-  // Phased: simple line-shrink table that fits an A4 width without overflow.
-  private drawTable(
-    doc: PDFKit.PDFDocument,
-    headers: string[],
-    rows: string[][],
-    opts: { startX: number; columnWidths: number[] },
-  ): void {
-    const rowHeight = 22;
-    const startY = doc.y + 4;
-    let y = startY;
-
-    const drawRow = (cells: string[], isHeader: boolean): void => {
-      let cellX = opts.startX;
-      cells.forEach((cell, idx) => {
-        const width = opts.columnWidths[idx] ?? 80;
-        if (isHeader) {
-          doc
-            .rect(cellX, y, width, rowHeight)
-            .fillAndStroke('#f3f4f6', '#e5e7eb');
-          doc
-            .fillColor('#374151')
-            .font('Helvetica-Bold')
-            .fontSize(10)
-            .text(cell, cellX + 8, y + 6, { width: width - 16, align: 'left' });
-        } else {
-          doc
-            .rect(cellX, y, width, rowHeight)
-            .strokeColor('#e5e7eb')
-            .lineWidth(0.5)
-            .stroke();
-          doc
-            .fillColor('#111827')
-            .font('Helvetica')
-            .fontSize(10)
-            .text(cell, cellX + 8, y + 6, { width: width - 16, align: 'left' });
-        }
-        cellX += width;
-      });
-      y += rowHeight;
-    };
-
-    drawRow(headers, true);
-    rows.forEach((row, idx) => {
-      // Insert a page break if we run out of vertical space.
-      // PDFPage exposes its margins as `margins: { top, left, right, bottom }`.
-      if (y > doc.page.height - doc.page.margins.bottom - rowHeight) {
-        doc.addPage();
-        y = doc.page.margins.top;
-      }
-      drawRow(row, false);
-    });
-
-    doc.y = y + 4;
   }
 
   // ─── Excel ────────────────────────────────────────────────────────────
@@ -533,7 +451,7 @@ export class ReportExportService {
       metric: localize('netSavings', locale),
       value: Number(totals.net.toFixed(2)),
     });
-    this.styleHeaderRow(summary.getRow(1));
+    styleExcelHeaderRow(summary.getRow(1));
 
     // Sheet: Monthly Breakdown
     const monthlySheet = workbook.addWorksheet(
@@ -555,7 +473,7 @@ export class ReportExportService {
         savings: Number((income - expenses).toFixed(2)),
       });
     });
-    this.styleHeaderRow(monthlySheet.getRow(1));
+    styleExcelHeaderRow(monthlySheet.getRow(1));
 
     // Sheet: Categories
     const categoriesSheet = workbook.addWorksheet(
@@ -571,7 +489,7 @@ export class ReportExportService {
         total: Number(Math.abs(Number(row.total) || 0).toFixed(2)),
       });
     });
-    this.styleHeaderRow(categoriesSheet.getRow(1));
+    styleExcelHeaderRow(categoriesSheet.getRow(1));
 
     const bufferArray = await workbook.xlsx.writeBuffer();
     // ExcelJS returns ArrayBufferView in Node; convert to Node Buffer.
@@ -579,20 +497,9 @@ export class ReportExportService {
 
     return {
       filename: `budget-report-${year}.xlsx`,
-      contentType:
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      contentType: EXPORT_CONTENT_TYPE.excel,
       buffer,
     };
-  }
-
-  private styleHeaderRow(row: ExcelJS.Row): void {
-    row.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    row.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF7C3AED' },
-    };
-    row.alignment = { vertical: 'middle', horizontal: 'left' };
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────
@@ -616,15 +523,4 @@ export class ReportExportService {
     };
   }
 
-  private formatMoney(value: number, currency: SupportedCurrency): string {
-    // Label-only: the number is never converted, and exports always
-    // show two decimals regardless of the currency's usual precision.
-    const safe = Number(value) || 0;
-    return safe.toLocaleString(CURRENCY_LOCALES[currency] ?? 'es-ES', {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  }
 }

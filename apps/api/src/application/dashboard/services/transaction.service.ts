@@ -12,6 +12,7 @@ import { User } from '@domain/user/user.entity';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { ImportTransactionItemDto } from '../dto/import-transactions.dto';
 import { FamilyScopeService } from '@application/group/family-scope.service';
+import { TransactionExportFilters } from '@domain/dashboard/transaction-export-filters';
 
 /**
  * Money is stored with two decimals. Historical rows written by the
@@ -281,11 +282,32 @@ export class TransactionService {
     });
   }
 
+  /**
+   * Every row the requesting account may read, narrowed by the filters the
+   * transactions page applies in the browser. Used by the export so the file
+   * matches the table on screen (same family visibility, same criteria).
+   */
+  async getTransactionsForExport(
+    userId: number,
+    filters: TransactionExportFilters,
+  ) {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+
+    return this.transactionRepo.findForExport({
+      userIds: userIds.length ? userIds : [userId],
+      filters,
+    });
+  }
+
   async updateTransaction(
     userId: number,
     dto: Omit<UpdateTransactionDto, 'createdAt'>,
-  ) {
-    // Verify user exists - `findByUser` throws NotFoundException if not
+  ) {    // Verify user exists - `findByUser` throws NotFoundException if not
     await this.transactionRepo.findByUser(userId);
 
     // Savings deposits are invisible to the spending resolver (savings

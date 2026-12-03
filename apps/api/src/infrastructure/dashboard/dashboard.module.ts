@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { TransactionController } from '@adapters/dashboard/http/transaction.controller';
 import { TransactionService } from '@application/dashboard/services/transaction.service';
+import { TransactionExportService } from '@application/dashboard/services/transaction-export.service';
 import { BudgetService } from '@application/dashboard/services/budget.service';
 import { TransactionRepository } from '@adapters/dashboard/persistence/transaction.repository';
 import { ExpenseCategoryService } from '@application/dashboard/services/expense-category.service';
@@ -54,6 +55,7 @@ import { GroupModule } from '@infrastructure/group/group.module';
   providers: [
     LoggingService,
     TransactionService,
+    TransactionExportService,
     BudgetService,
     TransactionRepository,
     ExpenseCategoryService,

@@ -1,6 +1,11 @@
 import { CreateTransactionDto } from '@application/dashboard/dto/create-transaction.dto';
 import { ImportTransactionsDto } from '@application/dashboard/dto/import-transactions.dto';
 import { UpdateTransactionDto } from '@application/dashboard/dto/update-transaction.dto';
+import { TransactionExportService } from '@application/dashboard/services/transaction-export.service';
+import {
+  ExportFormat,
+  resolveExportLocale,
+} from '@application/dashboard/services/export/export-kit';
 import { TransactionService } from '@application/dashboard/services/transaction.service';
 import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 import { LoggingService } from '@infrastructure/log/logger.service';
@@ -18,6 +23,7 @@ import {
   NotFoundException,
   Query,
   Headers,
+  Res,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -28,6 +34,7 @@ import {
   ApiQuery,
   ApiHeader,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { EntityNotFoundExceptionFilter } from './filters/entity-not-found.filter';
 
 @ApiTags('Transactions')
@@ -39,6 +46,7 @@ import { EntityNotFoundExceptionFilter } from './filters/entity-not-found.filter
 export class TransactionController {
   constructor(
     private readonly transactionService: TransactionService,
+    private readonly transactionExportService: TransactionExportService,
     private readonly logger: LoggingService,
   ) {}
 
@@ -219,6 +227,111 @@ export class TransactionController {
       type,
     });
   }
+  /**
+   * Downloads the ledger as PDF or Excel, narrowed by the same filters the
+   * transactions table applies in the browser (inclusive dates, category
+   * names, signed amount bounds). Rows follow the family visibility rules of
+   * the list; the user id always comes from the JWT.
+   */
+  @Get('export')
+  @ApiOperation({
+    summary: 'Download the filtered transactions as PDF or Excel',
+  })
+  @ApiQuery({ name: 'format', required: true, enum: ['pdf', 'excel'] })
+  @ApiQuery({ name: 'locale', required: false, enum: ['en-US', 'es-CO'] })
+  @ApiQuery({ name: 'dateFrom', required: false, example: '2026-01-01' })
+  @ApiQuery({ name: 'dateTo', required: false, example: '2026-12-31' })
+  @ApiQuery({
+    name: 'categories',
+    required: false,
+    description: 'Comma-separated category names. Omit for every category.',
+  })
+  @ApiQuery({ name: 'minAmount', required: false, type: Number })
+  @ApiQuery({ name: 'maxAmount', required: false, type: Number })
+  @ApiQuery({ name: 'type', required: false, enum: ['income', 'expense'] })
+  @ApiResponse({
+    status: 200,
+    description: 'Binary file stream (Content-Disposition: attachment)',
+  })
+  @ApiResponse({ status: 400, description: 'Invalid format, dates or amounts' })
+  async exportTransactions(
+    @Req() req,
+    @Res() res: Response,
+    @Query('format') format: string,
+    @Query('locale') localeParam?: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+    @Query('categories') categories?: string,
+    @Query('minAmount') minAmount?: string,
+    @Query('maxAmount') maxAmount?: string,
+    @Query('type') type?: string,
+  ): Promise<void> {
+    const normalized = (format ?? '').toLowerCase() as ExportFormat;
+    if (normalized !== 'pdf' && normalized !== 'excel') {
+      throw new BadRequestException(
+        `Invalid format "${format}". Allowed values: pdf | excel.`,
+      );
+    }
+
+    if (dateFrom || dateTo) {
+      const from = dateFrom ? new Date(dateFrom) : null;
+      const to = dateTo ? new Date(dateTo) : null;
+      if (
+        (from && Number.isNaN(from.getTime())) ||
+        (to && Number.isNaN(to.getTime())) ||
+        (from && to && from > to)
+      ) {
+        throw new BadRequestException('Invalid export date range.');
+      }
+    }
+
+    const parseAmount = (value: string | undefined): number | undefined => {
+      if (value === undefined || value === '') return undefined;
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed)) {
+        throw new BadRequestException(`Invalid amount "${value}".`);
+      }
+      return parsed;
+    };
+    const min = parseAmount(minAmount);
+    const max = parseAmount(maxAmount);
+    if (min !== undefined && max !== undefined && min > max) {
+      throw new BadRequestException('Invalid export amount range.');
+    }
+
+    if (type !== undefined && type !== 'income' && type !== 'expense') {
+      throw new BadRequestException(`Invalid type "${type}".`);
+    }
+
+    // Any Spanish variant renders Spanish labels; anything else falls back to
+    // English so the file always renders, matching the report export.
+    const locale = resolveExportLocale(localeParam);
+    const payload = await this.transactionExportService.export(
+      req.user.userId,
+      {
+        dateFrom: dateFrom || undefined,
+        dateTo: dateTo || undefined,
+        categories: (categories ?? '')
+          .split(',')
+          .map((category) => category.trim())
+          .filter(Boolean),
+        minAmount: min,
+        maxAmount: max,
+        type: type as 'income' | 'expense' | undefined,
+      },
+      normalized,
+      locale,
+    );
+
+    res.setHeader('Content-Type', payload.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${payload.filename}"`,
+    );
+    res.setHeader('Content-Length', payload.buffer.length.toString());
+    res.send(payload.buffer);
+  }
+
   // #endregion Get Transactions
 
   // #region Update Transaction
