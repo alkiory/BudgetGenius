@@ -27,6 +27,31 @@ export const PAYMENT_FREQUENCIES = [
 export type PaymentFrequency = (typeof PAYMENT_FREQUENCIES)[number];
 
 /**
+ * Moves an ISO day forward by one rhythm. Month-based rhythms clamp to the
+ * last day of the target month (31 Jan + 1 month = 28/29 Feb) and then keep
+ * the clamped day, so a payment never drifts into the next month.
+ */
+export const advanceDueDate = (
+  iso: string,
+  frequency: PaymentFrequency,
+): string => {
+  const [year, month, day] = iso.split('-').map(Number);
+  if (frequency === 'weekly' || frequency === 'biweekly') {
+    const date = new Date(Date.UTC(year, month - 1, day));
+    date.setUTCDate(date.getUTCDate() + (frequency === 'weekly' ? 7 : 14));
+    return date.toISOString().slice(0, 10);
+  }
+
+  const months = frequency === 'yearly' ? 12 : 1;
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDay = new Date(
+    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  target.setUTCDate(Math.min(day, lastDay));
+  return target.toISOString().slice(0, 10);
+};
+
+/**
  * Something the owner pays (a card bill, a service, a subscription) or
  * receives (the payroll) on a repeating rhythm. Nothing is connected to a
  * bank: the owner tells us who issues it, how often and how much, and marks
@@ -52,6 +77,14 @@ export class ScheduledPayment {
     transformer: money,
   })
   amount: number;
+
+  /**
+   * Category the generated ledger row carries. It is what a budget matches on,
+   * so the owner picks where each schedule's money lands instead of every
+   * occurrence showing up as an untagged "Other".
+   */
+  @Column({ type: 'varchar', length: 80, default: 'Other' })
+  category: string;
 
   @Column({ type: 'varchar', length: 16, default: 'monthly' })
   frequency: PaymentFrequency;

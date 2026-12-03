@@ -29,6 +29,8 @@ export interface ScheduledPayment {
   name: string;
   direction: PaymentDirection;
   amount: number;
+  /** Category the generated transaction is filed under. */
+  category: string;
   frequency: PaymentFrequency;
   nextDueDate: string;
   cardId?: number | null;
@@ -40,6 +42,7 @@ export type ScheduledPaymentInput = {
   name: string;
   direction: PaymentDirection;
   amount: number;
+  category?: string;
   frequency: PaymentFrequency;
   nextDueDate: string;
   cardId?: number | null;

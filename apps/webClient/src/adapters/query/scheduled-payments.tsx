@@ -24,8 +24,7 @@ export const useCreateScheduledPayment = () => {
   return useMutation({
     mutationFn: (payment: ScheduledPaymentInput) =>
       HttpScheduledPaymentRepository.create(payment),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY }),
   });
 };
 
@@ -39,19 +38,33 @@ export const useUpdateScheduledPayment = () => {
       id: number;
       payment: Partial<ScheduledPaymentInput>;
     }) => HttpScheduledPaymentRepository.update(id, payment),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY }),
   });
 };
 
-/** Paying moves the linked card, so its balance is refreshed too. */
+/**
+ * Paying writes a ledger row and moves the linked card, so the payments list,
+ * the cards, the transactions and the dashboard aggregates are refreshed.
+ * The client forwards the occurrence it saw, so a stale tap is refused
+ * instead of paying the following month.
+ */
 export const usePayScheduledPayment = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => HttpScheduledPaymentRepository.pay(id),
+    mutationFn: ({
+      id,
+      occurrenceDate,
+    }: {
+      id: number;
+      occurrenceDate: string;
+    }) => HttpScheduledPaymentRepository.pay(id, occurrenceDate),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY });
       queryClient.invalidateQueries({ queryKey: CARDS_KEY });
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      queryClient.invalidateQueries({ queryKey: ["recent-summary"] });
     },
   });
 };
@@ -60,7 +73,6 @@ export const useDeleteScheduledPayment = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => HttpScheduledPaymentRepository.delete(id),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY }),
   });
 };

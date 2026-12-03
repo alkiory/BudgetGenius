@@ -69,6 +69,14 @@ export class Transaction {
   importReceiptId: number | null;
 
   /**
+   * 4.4: occurrence of a scheduled payment this row was generated from
+   * (`NULL` for rows typed in by hand or imported). `ON DELETE SET NULL`
+   * keeps the paid history when a schedule is deleted.
+   */
+  @Column({ type: 'integer', nullable: true })
+  scheduledPaymentId: number | null;
+
+  /**
    * Frozen identity of the spreadsheet row this transaction came from.
    * Edits rewrite `description`, `category` and `amount` in place, so a
    * replayed upload has to compare against this key to know the row is still

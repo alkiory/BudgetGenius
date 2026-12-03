@@ -1,5 +1,7 @@
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
+import { HttpExpenseCategoryRepository } from "@adapters/http/expense-category.repository";
 import { useCards } from "@adapters/query/cards";
+import { DEFAULT_TRANSACTION_CATEGORIES } from "@domain/dashboard/transactions/transaction.entity";
 import {
   useCreateScheduledPayment,
   useDeleteScheduledPayment,
@@ -40,6 +42,7 @@ import {
   errorToast,
   successToast,
 } from "@presentation/utils/toast";
+import { useQuery } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -70,9 +73,13 @@ function PaymentForm({ payment, onDone }: PaymentFormProps) {
   const [direction, setDirection] = useState<PaymentDirection>(
     payment?.direction ?? "expense",
   );
-  const [amount, setAmount] = useState(
-    payment ? String(payment.amount) : "",
-  );
+  const [amount, setAmount] = useState(payment ? String(payment.amount) : "");
+  const [category, setCategory] = useState(payment?.category ?? "Other");
+  const { data: importedCategories = [] } = useQuery({
+    queryKey: ["user-expense-categories"],
+    queryFn: HttpExpenseCategoryRepository.getAll,
+    staleTime: 60_000,
+  });
   const [frequency, setFrequency] = useState<PaymentFrequency>(
     payment?.frequency ?? "monthly",
   );
@@ -94,6 +101,7 @@ function PaymentForm({ payment, onDone }: PaymentFormProps) {
       name: trimmedName,
       direction,
       amount: parseAmount(amount),
+      category,
       frequency,
       nextDueDate,
       cardId: cardId ? Number(cardId) : null,
@@ -121,6 +129,19 @@ function PaymentForm({ payment, onDone }: PaymentFormProps) {
     })),
   ];
 
+  // The same curated defaults plus imported categories the transaction form
+  // offers: the schedule's ledger row is filed exactly like a manual row.
+  const categoryOptions = Array.from(
+    new Set([
+      ...DEFAULT_TRANSACTION_CATEGORIES,
+      ...importedCategories.map((item) => item.name),
+      ...(category ? [category] : []),
+    ]),
+  ).map((value) => ({
+    value,
+    label: t(`categories.${value.toLowerCase()}`, { defaultValue: value }),
+  }));
+
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
       <div className="space-y-2">
@@ -144,6 +165,18 @@ function PaymentForm({ payment, onDone }: PaymentFormProps) {
           { value: "income", label: t("payments.income") },
         ]}
       />
+
+      <div className="space-y-2">
+        <Select
+          label={t("payments.category")}
+          value={category}
+          onChange={setCategory}
+          options={categoryOptions}
+        />
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {t("payments.categoryHint")}
+        </p>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -239,19 +272,21 @@ export function ScheduledPaymentsPanel() {
   };
 
   const handlePay = (payment: ScheduledPayment) => {
-    payPayment.mutate(payment.id, {
-      onSuccess: () =>
-        successToast(
-          t("payments.paid", {
-            name: payment.name,
-            date: formatDay(payment.nextDueDate),
-          }),
-          3000,
-          "payment-paid",
-        ),
-      onError: () =>
-        errorToast(t("payments.payError"), 3000, "payment-paid"),
-    });
+    payPayment.mutate(
+      { id: payment.id, occurrenceDate: payment.nextDueDate },
+      {
+        onSuccess: () =>
+          successToast(
+            t("payments.paid", {
+              name: payment.name,
+              date: formatDay(payment.nextDueDate),
+            }),
+            3000,
+            "payment-paid",
+          ),
+        onError: () => errorToast(t("payments.payError"), 3000, "payment-paid"),
+      },
+    );
   };
 
   /**

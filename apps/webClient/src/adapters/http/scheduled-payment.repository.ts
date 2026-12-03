@@ -1,6 +1,4 @@
-import {
-  ScheduledPaymentRepository,
-} from "@domain/payments/scheduled-payment.repository";
+import { ScheduledPaymentRepository } from "@domain/payments/scheduled-payment.repository";
 import { ScheduledPaymentInput } from "@domain/payments/scheduled-payment.entity";
 import api from "@infrastructure/api.config";
 
@@ -20,8 +18,10 @@ export const HttpScheduledPaymentRepository: ScheduledPaymentRepository = {
     return response.data;
   },
 
-  async pay(id: number) {
-    const response = await api.post(`/scheduled-payments/${id}/pay`);
+  async pay(id: number, occurrenceDate: string) {
+    const response = await api.post(`/scheduled-payments/${id}/pay`, {
+      occurrenceDate,
+    });
     return response.data;
   },
 

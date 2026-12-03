@@ -34,6 +34,12 @@ export class CreateScheduledPaymentDto {
   @Min(0)
   amount: number;
 
+  /** Category the generated transaction is filed under (budget matching). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  category?: string;
+
   @IsIn(PAYMENT_FREQUENCIES, {
     message: 'frequency must be one of weekly|biweekly|monthly|yearly',
   })
@@ -53,6 +59,19 @@ export class CreateScheduledPaymentDto {
   active?: boolean;
 }
 
+/**
+ * Body of the "mark paid" call: the occurrence the client is looking at.
+ *
+ * Required on purpose. It is what tells the server which day the tap meant, so
+ * a double tap or a stale tab is refused instead of paying the following
+ * month. A body-less call is a 400, never a silent next occurrence.
+ */
+export class PayScheduledPaymentDto {
+  @IsNotEmpty()
+  @IsISO8601({ strict: true })
+  occurrenceDate: string;
+}
+
 export class UpdateScheduledPaymentDto {
   @IsOptional()
   @IsString()
@@ -70,6 +89,11 @@ export class UpdateScheduledPaymentDto {
   @IsNumber(MONEY)
   @Min(0)
   amount?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  category?: string;
 
   @IsOptional()
   @IsIn(PAYMENT_FREQUENCIES, {
