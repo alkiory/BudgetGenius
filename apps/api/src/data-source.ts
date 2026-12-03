@@ -8,7 +8,6 @@ if (!process.env.DB_HOST) {
   const envFile = nodeEnv === 'development' ? '.env.development' : '.env';
   const envPath = path.resolve(process.cwd(), envFile);
   dotenv.config({ path: envPath });
-  dotenv.config({ path: envPath });
 }
 
 console.log(`--- DB CONFIG ---`);
@@ -22,6 +21,11 @@ console.log(
 );
 console.log(`-----------------`);
 
+// Resolve entities/migrations from this file, not from the process cwd. The
+// compiled `dist/src/data-source.js` and the ts-node source then use the same
+// paths, and the one-shot migrate service needs no TypeScript runtime.
+const sourceRoot = __dirname.replace(/\\/g, '/');
+
 export const AppDataSource = new DataSource({
   type: 'postgres',
   host: process.env.DB_HOST || 'localhost',
@@ -30,9 +34,9 @@ export const AppDataSource = new DataSource({
   password: process.env.DB_PASSWORD || process.env.DB_PASS || 'postgres',
   database: process.env.DB_NAME || 'budgetgenius',
   schema: 'bg_public',
-  logging: true,
-  // Usamos strings de ruta. TypeORM las resolverá relativo a la raíz del proyecto.
-  entities: ['src/**/*.entity.{ts,js}'],
-  migrations: ['src/migrations/*.{ts,js}'],
+  // A migration run does not need a line per statement; development keeps it.
+  logging: nodeEnv === 'development',
+  entities: [`${sourceRoot}/**/*.entity.{ts,js}`],
+  migrations: [`${sourceRoot}/migrations/*.{ts,js}`],
   synchronize: false,
 });

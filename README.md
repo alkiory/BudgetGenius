@@ -807,9 +807,13 @@ git check-ignore -v .env.secrets   # must print the .gitignore rule, not nothing
 ```
 
 - Use `docker-compose.prod.yml` alone: it declares the complete stack
-  (`bg-backend-prod`, `bg-db-prod`, `bg-redis-prod`) and interpolates
-  `DB_PASSWORD` / `REDIS_PASSWORD`. The stack refuses to start without
-  `REDIS_PASSWORD` because Redis runs with `--requirepass`.
+  (`bg-migrate-prod`, `bg-backend-prod`, `bg-db-prod`, `bg-redis-prod`) and
+  interpolates `DB_PASSWORD` / `REDIS_PASSWORD`. The stack refuses to start
+  without `REDIS_PASSWORD` because Redis runs with `--requirepass`.
+- `bg-migrate-prod` runs once per `up` (schema + pending migrations, compiled
+  JavaScript) and exits; `bg-backend-prod` waits for it to finish successfully.
+  Restarting or crash-looping the API does not re-run migrations. `Exited (0)`
+  for `bg-migrate-prod` in `docker compose ps` is success, not a crash.
 - The API listens on port 5000 inside `app-network`; NPM
   (nginx-proxy-manager, external `npm_network`) is the only public entry point,
   so no host port is published.

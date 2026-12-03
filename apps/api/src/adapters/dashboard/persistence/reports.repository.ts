@@ -37,6 +37,11 @@ export class ReportRepository {
     year: number,
     userId: number,
   ): Promise<{ month: string; income: number; expenses: number }[]> {
+    // Half-open date range instead of EXTRACT(YEAR FROM date): the latter is
+    // not sargable and forced a scan of every row for that user. The range can
+    // use IDX_transactions_userId_date (migration 1800000000013).
+    const start = new Date(Date.UTC(year, 0, 1));
+    const end = new Date(Date.UTC(year + 1, 0, 1));
     const query = this.txRepo
       .createQueryBuilder('tx')
       .select("to_char(tx.date, 'Mon')", 'month')
@@ -48,7 +53,7 @@ export class ReportRepository {
         'SUM(CASE WHEN tx.amount < 0 THEN -tx.amount ELSE 0 END)',
         'expenses',
       )
-      .where('EXTRACT(YEAR FROM tx.date) = :year', { year })
+      .where('tx.date >= :start AND tx.date < :end', { start, end })
       .andWhere('tx.userId = :userId', { userId });
 
     return excludeSavingsDeposits(query)

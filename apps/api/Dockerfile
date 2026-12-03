@@ -1,41 +1,46 @@
-FROM node:20
+# Multi-stage build for the API.
+#
+# Why two stages: the previous single stage installed every workspace project
+# (web client and landing included), kept devDependencies and ran migrations
+# with `ts-node`. The runtime only needs the compiled API and its production
+# dependencies, so the builder does the install/build and `pnpm deploy` emits a
+# self-contained tree for the final image.
+FROM node:22-alpine AS builder
 
+# Same Node major (22) as CI and the web image; pnpm matches packageManager.
+RUN npm install -g pnpm@12.23.0
 WORKDIR /app
 
-# 1. Instalar pnpm globalmente
-RUN npm install -g pnpm
-
-# 2. Copiar archivos de definición del Workspace (CRUCIAL)
-# Necesitamos estos 3 para que pnpm entienda el monorepo
+# Manifests first: a source-only change reuses the dependency layer.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-
-# 3. Copiar los package.json de las aplicaciones (sin el código aún)
-# Esto permite cachear las dependencias si el código cambia pero no los paquetes
 COPY apps/api/package.json ./apps/api/
-COPY apps/webClient/package.json ./apps/webClient/
+RUN pnpm install --frozen-lockfile --filter api...
 
-# 4. Instalar dependencias del workspace
-RUN pnpm install --frozen-lockfile
+COPY apps/api ./apps/api
+RUN pnpm --filter api build
 
-# 5. Copiar el resto del código fuente
-COPY . .
+# One production tree with no devDependencies and no links to workspace
+# projects. `pnpm deploy` prunes node_modules; the compiled `dist/` is copied
+# into the runtime stage below because the pack step skips gitignored paths.
+RUN pnpm --filter api deploy --prod /prod/api \
+    && rm -rf /prod/api/src /prod/api/test /prod/api/logs /prod/api/uploads \
+       /prod/api/Dockerfile /prod/api/README.md /prod/api/jest.config.ts \
+       /prod/api/nest-cli.json /prod/api/tsconfig*.json /prod/api/pnpm-*.yaml \
+       /prod/api/*.tsbuildinfo
 
-# 6. Sin secretos en la imagen: `.dockerignore` excluye los .env (el
-#    `COPY . .` de arriba) y el entorno se inyecta en runtime vía compose
-#    (`env_file` / `environment`).
+FROM node:22-alpine AS runner
 
-# 7. Build usando Turborepo
-# Usamos el comando de pnpm pero nos aseguramos de estar en la carpeta correcta
-WORKDIR /app/apps/api
-RUN pnpm run build
+ENV NODE_ENV=production \
+    PORT=5000
+WORKDIR /app
 
-# 8. Verificación y Ejecución
+COPY --from=builder /prod/api ./
+# `pnpm deploy` packs like npm and skips gitignored paths, so the compiled
+# output is copied explicitly instead of relying on the deploy tree.
+COPY --from=builder /app/apps/api/dist ./dist
+
 EXPOSE 5000
 
-# El comando de arranque:
-# 1. Ejecuta las migraciones (usando el DataSource compilado si es posible, 
-#    o el comando pnpm que ya probamos).
-# 2. Inicia la app.
-# CMD pnpm migration:run && node dist/src/main.js
-# El CMD ahora correrá el "pre" (crear esquema) y luego el "run" (migraciones)
-CMD pnpm run premigration:run && pnpm run migration:run && node dist/src/main.js
+# Migrations are a separate one-shot compose service (`bg-migrate-prod`), so a
+# backend restart does not re-run them and the API boots straight into Node.
+CMD ["node", "dist/src/main.js"]

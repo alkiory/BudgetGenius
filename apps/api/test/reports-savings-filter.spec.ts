@@ -51,6 +51,23 @@ describe('savings exclusion in aggregates', () => {
     );
   });
 
+  it('uses a sargable year range for the monthly overview', async () => {
+    const { builder } = queryBuilder();
+    const repo = new ReportRepository({
+      createQueryBuilder: jest.fn(() => builder),
+    } as any);
+
+    await repo.getMonthlyOverview(2026, 1);
+
+    expect(builder.where).toHaveBeenCalledWith(
+      'tx.date >= :start AND tx.date < :end',
+      {
+        start: new Date(Date.UTC(2026, 0, 1)),
+        end: new Date(Date.UTC(2027, 0, 1)),
+      },
+    );
+  });
+
   it('overview filters ordinary Savings-labelled rows in, deposits out', async () => {
     const { builder, filters, joins } = queryBuilder();
     const dataSource = {

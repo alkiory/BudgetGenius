@@ -121,12 +121,19 @@ async function bootstrap() {
     SwaggerModule.setup('docs', app, document);
   }
 
-  // Start server
-  await app.listen(process.env.PORT || 5000, '0.0.0.0');
-
-  // Logging
+  // Logging first: Nest's bootstrap messages then go through the same logger
+  // as the application, instead of the default console logger.
   const loggerService = app.get(LoggingService);
   app.useLogger(loggerService);
+
+  // Start server
+  const server = await app.listen(process.env.PORT || 5000, '0.0.0.0');
+  // Nginx Proxy Manager keeps client connections alive for 60s by default.
+  // Node's 5s default closes them first, so the proxy reuses a socket the API
+  // has already dropped and the next request pays for a new connection (or
+  // fails as a 502 on a race). Keep the API's window above the proxy's.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   logger.log(
     `🚂 App is in ${isProduction ? 'production' : 'development'} mode`,
