@@ -1,7 +1,11 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { QueryFailedError } from 'typeorm';
 import { CardRepository } from '@adapters/cards/persistence/card.repository';
-import { CardService } from '@application/cards/card.service';
+import {
+  CARD_LIMIT_REACHED,
+  CardService,
+} from '@application/cards/card.service';
 import { Card } from '@domain/card/card.entity';
 
 const USER_ID = 7;
@@ -25,6 +29,7 @@ async function setup() {
   const repo = {
     findByUser: jest.fn(),
     findById: jest.fn(),
+    countByUser: jest.fn().mockResolvedValue(0),
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
@@ -86,6 +91,87 @@ describe('CardService', () => {
       balance: 120.56,
       creditLimit: 1000.99,
     });
+  });
+
+  it('allows creating the fourth card when the account has three', async () => {
+    const { service, repo } = await setup();
+    repo.countByUser.mockResolvedValue(3);
+    repo.create.mockImplementation(async (value: Partial<Card>) => value);
+
+    const created = await service.create(USER_ID, {
+      name: 'Fourth',
+      type: 'debit',
+    });
+
+    expect(created).toMatchObject({ name: 'Fourth' });
+    expect(repo.countByUser).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('rejects the fifth card without persisting it', async () => {
+    const { service, repo } = await setup();
+    repo.countByUser.mockResolvedValue(4);
+
+    await expect(
+      service.create(USER_ID, { name: 'Fifth', type: 'credit' }),
+    ).rejects.toMatchObject({
+      response: { statusCode: 400, code: CARD_LIMIT_REACHED },
+    });
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('allows creating again after a card was deleted', async () => {
+    const { service, repo } = await setup();
+    repo.countByUser.mockResolvedValue(3);
+    repo.create.mockImplementation(async (value: Partial<Card>) => value);
+
+    await expect(
+      service.create(USER_ID, { name: 'Replacement', type: 'debit' }),
+    ).resolves.toMatchObject({ name: 'Replacement' });
+  });
+
+  it('maps the database trigger violation to CARD_LIMIT_REACHED', async () => {
+    const { service, repo } = await setup();
+    repo.countByUser.mockResolvedValue(3);
+    repo.create.mockRejectedValue(
+      new QueryFailedError('INSERT INTO "cards"', [], {
+        code: 'P0001',
+        message: CARD_LIMIT_REACHED,
+      } as never),
+    );
+
+    await expect(
+      service.create(USER_ID, { name: 'Race', type: 'debit' }),
+    ).rejects.toMatchObject({
+      response: { statusCode: 400, code: CARD_LIMIT_REACHED },
+    });
+  });
+
+  it('rethrows database errors that are not the card limit', async () => {
+    const { service, repo } = await setup();
+    repo.countByUser.mockResolvedValue(2);
+    const dbError = new QueryFailedError('INSERT INTO "cards"', [], {
+      code: '23505',
+      message: 'duplicate key value violates unique constraint',
+    } as never);
+    repo.create.mockRejectedValue(dbError);
+
+    await expect(
+      service.create(USER_ID, { name: 'Duplicate', type: 'debit' }),
+    ).rejects.toBe(dbError);
+  });
+
+  it('rethrows other P0001 violations from the same database', async () => {
+    const { service, repo } = await setup();
+    repo.countByUser.mockResolvedValue(2);
+    const dbError = new QueryFailedError('INSERT INTO "cards"', [], {
+      code: 'P0001',
+      message: 'ANOTHER_RULE_REJECTED',
+    } as never);
+    repo.create.mockRejectedValue(dbError);
+
+    await expect(
+      service.create(USER_ID, { name: 'Blocked', type: 'debit' }),
+    ).rejects.toBe(dbError);
   });
 
   it('edits only the fields that arrive and clears the limit on a switch to debit', async () => {

@@ -63,9 +63,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.26",
+    version: "1.27",
     date: "2026-12-03",
     highlight: true,
+    title: {
+      en: "A limit of four cards",
+      es: "Un límite de cuatro tarjetas",
+    },
+    description: {
+      en: "Your account can now hold up to four cards in total, whether they are debit or credit. When you reach that number, the add button tells you so. If you need to add another, remove cards until you are below four; cards you already have are never deleted for you.",
+      es: "Tu cuenta puede tener ahora hasta cuatro tarjetas en total, sean de débito o de crédito. Cuando llegues a esa cifra, el botón de añadir te lo indica. Si necesitas añadir otra, elimina tarjetas hasta quedarte por debajo de cuatro; las que ya tengas nunca se borran solas.",
+    },
+  },
+  {
+    version: "1.26",
+    date: "2026-12-03",
     title: {
       en: "Your notification choices now stay saved",
       es: "Tus preferencias de notificaciones ya se guardan",

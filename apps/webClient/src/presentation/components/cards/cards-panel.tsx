@@ -5,7 +5,13 @@ import {
   useDeleteCard,
   useUpdateCard,
 } from "@adapters/query/cards";
-import { availableCredit, Card, CardType } from "@domain/cards/card.entity";
+import {
+  availableCredit,
+  Card,
+  CardType,
+  hasReachedCardLimit,
+  isCardLimitReachedError,
+} from "@domain/cards/card.entity";
 import { CardInput } from "@domain/cards/card.repository";
 import CardsLoading from "@presentation/components/cards/cards-loading";
 import { Modal } from "@presentation/components/modal/modal";
@@ -82,8 +88,16 @@ function CardForm({ card, onDone }: CardFormProps) {
         successToast(t("cards.created"), 3000, "card-saved");
       }
       onDone();
-    } catch {
-      errorToast(t("cards.saveError"), 3000, "card-saved");
+    } catch (error) {
+      errorToast(
+        t(
+          isCardLimitReachedError(error)
+            ? "cards.limitReached"
+            : "cards.saveError",
+        ),
+        3000,
+        "card-saved",
+      );
     }
   };
 
@@ -177,11 +191,13 @@ export function CardsPanel() {
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editing, setEditing] = useState<Card | null>(null);
+  const limitReached = hasReachedCardLimit(cards);
 
   const formatMoney = (value: number) =>
     currencyService.formatCurrency(value, currency, false).formatted;
 
   const openNew = () => {
+    if (limitReached) return;
     setEditing(null);
     setIsFormOpen(true);
   };
@@ -209,10 +225,29 @@ export function CardsPanel() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("cards.title")} description={t("cards.description")}>
-        <Button variant="primary" onClick={openNew} className="gap-1">
-          <Plus className="h-4 w-4" />
-          {t("cards.addCard")}
-        </Button>
+        <div className="flex flex-col items-end gap-1.5">
+          <Button
+            variant="primary"
+            onClick={openNew}
+            className="gap-1"
+            disabled={limitReached}
+            title={limitReached ? t("cards.limitReached") : undefined}
+            aria-describedby={
+              limitReached ? "cards-limit-reached" : undefined
+            }
+          >
+            <Plus className="h-4 w-4" />
+            {t("cards.addCard")}
+          </Button>
+          {limitReached && (
+            <p
+              id="cards-limit-reached"
+              className="max-w-xs text-right text-xs text-amber-600 dark:text-amber-300"
+            >
+              {t("cards.limitReached")}
+            </p>
+          )}
+        </div>
       </PageHeader>
 
       {isLoading ? (

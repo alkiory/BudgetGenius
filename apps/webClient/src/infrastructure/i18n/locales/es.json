@@ -643,6 +643,7 @@
     "title": "Tarjetas",
     "description": "Añade tus tarjetas a mano y lleva su saldo al día. No se conecta con ningún banco.",
     "addCard": "Añadir tarjeta",
+    "limitReached": "Has alcanzado el límite de 4 tarjetas.",
     "editCard": "Editar tarjeta",
     "deleteCard": "Eliminar tarjeta",
     "empty": "Todavía no tienes tarjetas",

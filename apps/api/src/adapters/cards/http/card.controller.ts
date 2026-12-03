@@ -37,6 +37,11 @@ export class CardController {
   @Post()
   @ApiOperation({ summary: 'Add a card manually' })
   @ApiResponse({ status: 201, type: Card })
+  @ApiResponse({
+    status: 400,
+    description:
+      'CARD_LIMIT_REACHED — the account already has the maximum of 4 cards.',
+  })
   create(@Req() req, @Body() dto: CreateCardDto) {
     return this.svc.create(req.user.userId, dto);
   }
