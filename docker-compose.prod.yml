@@ -1,6 +1,44 @@
 name: budgetgenius-prod
 
+# Shared by the one-shot migration service and the API so both always read the
+# same database and Redis credentials.
+x-backend-environment: &backend-environment
+  PORT: 5000
+  NODE_ENV: production
+  PGSSLMODE: disable
+  DB_HOST: database
+  DB_NAME: budgetgenius_prod
+  DB_USER: postgres_admin_prod
+  DB_PASS: ${DB_PASSWORD}
+  # QA-0.6 — Redis exige AUTH. RedisService y el ThrottlerModule
+  # leen esta misma variable.
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  # Catalogue images are authored assets: keep them on a volume so a
+  # redeploy (which recreates the container) does not drop every page's
+  # image.
+  UPLOAD_DIR: /data
+
 services:
+  # Runs before the API: creates bg_public and applies pending migrations with
+  # the compiled runner. A completed container is not restarted with the
+  # backend, so a crash/restart never re-runs a migration mid-request.
+  migrate:
+    container_name: bg-migrate-prod
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file:
+      - ./apps/api/.env.production
+    environment: *backend-environment
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - app-network
+    command:
+      ["sh", "-c", "node dist/src/setup-db.js && node dist/src/migrate.js"]
+    restart: "no"
+
   backend:
     container_name: bg-backend-prod
     restart: always
@@ -10,21 +48,7 @@ services:
     # ELIMINADO: El bloque "ports" para obligar al tráfico a pasar por NPM
     env_file:
       - ./apps/api/.env.production
-    environment:
-      - PORT=5000
-      - NODE_ENV=production
-      - PGSSLMODE=disable
-      - DB_HOST=database
-      - DB_NAME=budgetgenius_prod
-      - DB_USER=postgres_admin_prod
-      - DB_PASS=${DB_PASSWORD}
-      # QA-0.6 — Redis exige AUTH. RedisService y el ThrottlerModule
-      # leen esta misma variable.
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
-      # Catalogue images are authored assets: keep them on a volume so a
-      # redeploy (which recreates the container) does not drop every page's
-      # image.
-      - UPLOAD_DIR=/data
+    environment: *backend-environment
     volumes:
       - api_uploads:/data
     networks:
@@ -35,6 +59,21 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # Node 22 ships fetch; the image has no curl/wget.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5000/api').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   database:
     image: postgres:15-alpine

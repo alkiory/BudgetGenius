@@ -12,3 +12,9 @@
 **/node_modules
 **/dist
 **/logs
+
+# Runtime data, not source: uploads are a mounted volume and coverage/turbo
+# caches only bloat the build context.
+**/uploads
+**/coverage
+**/.turbo
