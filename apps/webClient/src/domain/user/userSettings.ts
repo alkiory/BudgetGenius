@@ -13,6 +13,15 @@ export type UserSettings = {
    * in a re-prompt loop on a hot-swap recovery.
    */
   hasCompletedOnboarding?: boolean;
+  /**
+   * Persisted notification preferences (migration 1800000000036).
+   * Optional so a slice hydrated before the migration still typechecks;
+   * the profile card falls back to the same server defaults.
+   */
+  emailNotifications?: boolean;
+  budgetAlerts?: boolean;
+  transactionAlerts?: boolean;
+  marketingEmails?: boolean;
 };
 
 export function UserSettings({
@@ -21,6 +30,10 @@ export function UserSettings({
   currency,
   locale,
   hasCompletedOnboarding,
+  emailNotifications,
+  budgetAlerts,
+  transactionAlerts,
+  marketingEmails,
 }: UserSettings) {
   return {
     id,
@@ -28,5 +41,9 @@ export function UserSettings({
     currency,
     locale,
     hasCompletedOnboarding,
+    emailNotifications,
+    budgetAlerts,
+    transactionAlerts,
+    marketingEmails,
   };
 }

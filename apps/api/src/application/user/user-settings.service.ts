@@ -52,6 +52,10 @@ export class UserSettingsService {
         // explicitly here keeps the row shape consistent with the
         // front-end UserSettings type.
         hasCompletedOnboarding: false,
+        emailNotifications: true,
+        budgetAlerts: true,
+        transactionAlerts: false,
+        marketingEmails: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       } as UserSettings);
@@ -71,6 +75,12 @@ export class UserSettingsService {
       // `undefined` rather than the SQL DEFAULT. Frontend treats
       // `undefined` and `false` identically.
       hasCompletedOnboarding: settings.hasCompletedOnboarding ?? false,
+      // Rows created before migration 1800000000036 hydrate `undefined`
+      // rather than the SQL DEFAULT, so mirror the same defaults here.
+      emailNotifications: settings.emailNotifications ?? true,
+      budgetAlerts: settings.budgetAlerts ?? true,
+      transactionAlerts: settings.transactionAlerts ?? false,
+      marketingEmails: settings.marketingEmails ?? false,
     } as UserSettingsDto;
   }
 
@@ -105,6 +115,10 @@ export class UserSettingsService {
         currency: DEFAULT_CURRENCY,
         locale: 'en-US',
         hasCompletedOnboarding: false,
+        emailNotifications: true,
+        budgetAlerts: true,
+        transactionAlerts: false,
+        marketingEmails: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       } as UserSettings);
