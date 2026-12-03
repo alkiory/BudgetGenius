@@ -63,15 +63,17 @@ export class ScheduledPaymentController {
   @Post(':id/pay')
   @ApiOperation({ summary: 'Mark the pending occurrence as paid' })
   @ApiResponse({ status: 200, description: 'Payment rolled to its next date' })
+  @ApiResponse({
+    status: 400,
+    description: 'occurrenceDate missing or invalid',
+  })
   @ApiResponse({ status: 409, description: 'Occurrence already paid' })
   pay(
     @Param('id') id: string,
     @Body() dto: PayScheduledPaymentDto,
     @Req() req,
   ) {
-    // A body-less call is still valid (older clients): `occurrenceDate` is
-    // optional, so read it defensively instead of dereferencing undefined.
-    return this.svc.markPaid(req.user.userId, +id, dto?.occurrenceDate);
+    return this.svc.markPaid(req.user.userId, +id, dto.occurrenceDate);
   }
 
   @Delete(':id')

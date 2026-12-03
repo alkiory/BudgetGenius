@@ -59,11 +59,17 @@ export class CreateScheduledPaymentDto {
   active?: boolean;
 }
 
-/** Body of the "mark paid" call: the occurrence the client is looking at. */
+/**
+ * Body of the "mark paid" call: the occurrence the client is looking at.
+ *
+ * Required on purpose. It is what tells the server which day the tap meant, so
+ * a double tap or a stale tab is refused instead of paying the following
+ * month. A body-less call is a 400, never a silent next occurrence.
+ */
 export class PayScheduledPaymentDto {
-  @IsOptional()
+  @IsNotEmpty()
   @IsISO8601({ strict: true })
-  occurrenceDate?: string;
+  occurrenceDate: string;
 }
 
 export class UpdateScheduledPaymentDto {

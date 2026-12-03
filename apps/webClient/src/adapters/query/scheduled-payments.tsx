@@ -56,7 +56,7 @@ export const usePayScheduledPayment = () => {
       occurrenceDate,
     }: {
       id: number;
-      occurrenceDate?: string;
+      occurrenceDate: string;
     }) => HttpScheduledPaymentRepository.pay(id, occurrenceDate),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PAYMENTS_KEY });

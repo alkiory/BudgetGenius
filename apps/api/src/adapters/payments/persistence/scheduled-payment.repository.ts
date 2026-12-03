@@ -68,9 +68,9 @@ export class ScheduledPaymentRepository {
    * transaction.
    *
    * The schedule row is locked first, so two taps cannot both pay. The caller
-   * forwards the occurrence it saw on screen; if the stored day already moved
-   * on, nothing is written and `stale` lets the service answer 409 instead of
-   * silently paying the next month. The partial unique index on
+   * forwards the occurrence it saw on screen (required); if the stored day
+   * already moved on, nothing is written and `stale` lets the service answer
+   * 409 instead of silently paying the next month. The partial unique index on
    * `(scheduledPaymentId, date)` backs that up at the database level.
    *
    * Budget attribution mirrors the transaction form: only expenses link, and
@@ -83,7 +83,7 @@ export class ScheduledPaymentRepository {
   }: {
     userId: number;
     paymentId: number;
-    occurrenceDate?: string;
+    occurrenceDate: string;
   }): Promise<PayOccurrenceResult | null> {
     return this.repo.manager.transaction(async (manager) => {
       const payments = manager.getRepository(ScheduledPayment);
@@ -96,7 +96,7 @@ export class ScheduledPaymentRepository {
       }
 
       const occurrence = payment.nextDueDate;
-      if (occurrenceDate && occurrenceDate !== occurrence) {
+      if (occurrenceDate !== occurrence) {
         return { status: 'stale', payment };
       }
 

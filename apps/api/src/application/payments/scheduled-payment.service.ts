@@ -107,15 +107,21 @@ export class ScheduledPaymentService {
    * forward. Without a card the ledger row is still written; only the card
    * figure has nowhere to land.
    *
-   * `occurrenceDate` is the day the client is paying. When the schedule has
-   * already moved past it the request is refused with a 409 instead of paying
-   * the following month by mistake (double tap, stale tab).
+   * `occurrenceDate` is the day the client is paying and is required. When the
+   * schedule has already moved past it the request is refused with a 409
+   * instead of paying the following month by mistake (double tap, stale tab).
+   * A request without it is a 400 before anything is written, so there is no
+   * path that pays an occurrence nobody asked for.
    */
   async markPaid(
     userId: number,
     id: number,
-    occurrenceDate?: string,
+    occurrenceDate: string,
   ): Promise<{ payment: ScheduledPayment; card: Card | null }> {
+    if (!occurrenceDate) {
+      throw new BadRequestException('occurrenceDate is required');
+    }
+
     let result;
     try {
       result = await this.repo.payOccurrence({

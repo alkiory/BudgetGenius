@@ -12,7 +12,7 @@ export interface ScheduledPaymentRepository {
   ) => Promise<ScheduledPayment>;
   pay: (
     id: number,
-    occurrenceDate?: string,
+    occurrenceDate: string,
   ) => Promise<{ payment: ScheduledPayment }>;
   delete: (id: number) => Promise<{ id: number }>;
 }

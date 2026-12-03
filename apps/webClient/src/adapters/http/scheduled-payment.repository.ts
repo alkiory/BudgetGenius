@@ -18,7 +18,7 @@ export const HttpScheduledPaymentRepository: ScheduledPaymentRepository = {
     return response.data;
   },
 
-  async pay(id: number, occurrenceDate?: string) {
+  async pay(id: number, occurrenceDate: string) {
     const response = await api.post(`/scheduled-payments/${id}/pay`, {
       occurrenceDate,
     });

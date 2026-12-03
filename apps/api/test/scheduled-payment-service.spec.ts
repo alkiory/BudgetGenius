@@ -166,10 +166,19 @@ describe('ScheduledPaymentService', () => {
       card: null,
     });
 
-    const result = await service.markPaid(USER_ID, 1);
+    const result = await service.markPaid(USER_ID, 1, '2026-12-05');
 
     expect(result.card).toBeNull();
     expect(result.payment.nextDueDate).toBe('2027-01-05');
+  });
+
+  it('refuses a payment with no occurrence date before writing anything', async () => {
+    const { service, repo } = await setup();
+
+    await expect(service.markPaid(USER_ID, 1, '')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(repo.payOccurrence).not.toHaveBeenCalled();
   });
 
   it('refuses an occurrence that was already paid instead of paying the next one', async () => {
@@ -190,7 +199,7 @@ describe('ScheduledPaymentService', () => {
       driverError: { code: '23505' },
     });
 
-    await expect(service.markPaid(USER_ID, 1)).rejects.toThrow(
+    await expect(service.markPaid(USER_ID, 1, '2026-12-05')).rejects.toThrow(
       ConflictException,
     );
   });
@@ -200,7 +209,7 @@ describe('ScheduledPaymentService', () => {
     repo.findById.mockResolvedValue(null);
     repo.payOccurrence.mockResolvedValue(null);
 
-    await expect(service.markPaid(USER_ID, 99)).rejects.toThrow(
+    await expect(service.markPaid(USER_ID, 99, '2026-12-05')).rejects.toThrow(
       NotFoundException,
     );
     await expect(service.update(USER_ID, 99, { name: 'Mine' })).rejects.toThrow(
