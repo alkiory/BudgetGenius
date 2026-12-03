@@ -32,6 +32,18 @@ export class UserSettingsDto {
   @IsBoolean()
   hasCompletedOnboarding: boolean;
 
+  @IsBoolean()
+  emailNotifications: boolean;
+
+  @IsBoolean()
+  budgetAlerts: boolean;
+
+  @IsBoolean()
+  transactionAlerts: boolean;
+
+  @IsBoolean()
+  marketingEmails: boolean;
+
   @CreateDateColumn({ type: 'timestamp' })
   createdAt: Date;
 
@@ -71,4 +83,20 @@ export class UserSettingsUpdateDto {
   @IsBoolean()
   @IsOptional()
   hasCompletedOnboarding?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  emailNotifications?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  budgetAlerts?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  transactionAlerts?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  marketingEmails?: boolean;
 }

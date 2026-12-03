@@ -15,15 +15,13 @@ import { UserSettings } from '@domain/user/user-settings.entity';
  * Postgres enum).
  */
 const makeRepo = (initial?: UserSettings, history = 0) => {
-  let stored: UserSettings | undefined = initial
-    ? { ...initial }
-    : undefined;
+  let stored: UserSettings | undefined = initial ? { ...initial } : undefined;
 
   return {
     findByUserId: jest.fn(async () => stored),
     countFinancialHistory: jest.fn(async () => history),
-    create: jest.fn((settings: Partial<UserSettings>) =>
-      ({ ...settings }) as UserSettings,
+    create: jest.fn(
+      (settings: Partial<UserSettings>) => ({ ...settings }) as UserSettings,
     ),
     save: jest.fn(async (settings: UserSettings) => {
       stored = settings;
@@ -39,6 +37,10 @@ const existingRow: UserSettings = {
   currency: 'EUR',
   locale: 'en-US',
   hasCompletedOnboarding: false,
+  emailNotifications: true,
+  budgetAlerts: true,
+  transactionAlerts: false,
+  marketingEmails: false,
   createdAt: new Date(),
   updatedAt: new Date(),
   user: { id: 1 } as UserSettings['user'],
