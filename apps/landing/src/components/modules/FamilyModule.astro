@@ -1,0 +1,161 @@
+---
+/**
+ * FamilyModule (10.5) — a family panel where the owner creates an invitation
+ * and another person joins, so the visitor sees what a family is and what each
+ * member shares.
+ *
+ * The panel mirrors the app's family page: the family name and seats, members
+ * with their role and sharing chips, a one-use invite code, and the caller's
+ * sharing switches. A simulated cursor creates the code; the third member
+ * appears and the seats fill. It is decorative and hidden from assistive tech;
+ * the wrapper carries the summary and the pause control.
+ *
+ * Vanilla by decision (docs/epica-10-landing-interactiva.md §4): no React, no
+ * QR dependency. The invite shows the code and the link, which is the same
+ * journey without inventing a QR image.
+ *
+ * Cursor icon: "cursor" by Icons8 (https://icons8.com/icon/BG7R3C9bJpCt/cursor),
+ * used under the Icons8 free licence with attribution.
+ */
+import { getCopy } from "../../i18n";
+
+interface Props {
+  t: ReturnType<typeof getCopy>;
+}
+
+const { t } = Astro.props;
+const family = t.interactiveModules.family;
+---
+
+<div class="fam" data-family-module aria-hidden="true" data-fam-initial-seats="2">
+  <div class="fam__panel">
+    <header class="fam__head">
+      <span class="fam__photo" aria-hidden="true">A</span>
+      <span class="fam__identity">
+        <span class="fam__name">
+          {family.name}
+          <span class="fam__new">{family.new}</span>
+        </span>
+        <span class="fam__seats">
+          <b data-fam-seats>2</b> {family.seatsLabel}
+        </span>
+      </span>
+    </header>
+
+    <div class="fam__body">
+      <section class="fam__members">
+        <span class="fam__section-head">{family.members}</span>
+        <ul class="fam__list">
+          <li class="fam__row">
+            <span class="fam__avatar fam__avatar--teal" aria-hidden="true">A</span>
+            <span class="fam__row-text">
+              <span class="fam__row-name">
+                Alex <span class="fam__you">{family.you}</span>
+              </span>
+              <span class="fam__row-role">{family.owner}</span>
+            </span>
+            <span class="fam__chips">
+              <span>{family.sharesTransactions}</span>
+              <span>{family.sharesBudgets}</span>
+            </span>
+          </li>
+
+          <li class="fam__row">
+            <span class="fam__avatar fam__avatar--violet" aria-hidden="true">M</span>
+            <span class="fam__row-text">
+              <span class="fam__row-name">Marta</span>
+              <span class="fam__row-role">{family.member}</span>
+            </span>
+            <span class="fam__chips">
+              <span>{family.sharesTransactions}</span>
+            </span>
+          </li>
+
+          <li class="fam__row fam__row--slot" data-fam-slot>
+            <span class="fam__slot" aria-hidden="true">+</span>
+            <span class="fam__row-text">
+              <span class="fam__row-name">{family.inviteSlot}</span>
+            </span>
+          </li>
+
+          <li class="fam__row fam__row--joined is-hidden" data-fam-joined>
+            <span class="fam__avatar fam__avatar--amber" aria-hidden="true">L</span>
+            <span class="fam__row-text">
+              <span class="fam__row-name">{family.memberNew}</span>
+              <span class="fam__row-role">{family.member}</span>
+            </span>
+            <span class="fam__chips">
+              <span>{family.sharesBudgets}</span>
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <div class="fam__side">
+        <section class="fam__card">
+          <span class="fam__card-title">{family.inviteTitle}</span>
+
+          <div class="fam__invite" data-fam-idle>
+            <span class="fam__hint">{family.inviteHint}</span>
+            <span class="fam__button" data-fam-invite>{family.invite}</span>
+          </div>
+
+          <div class="fam__invite is-hidden" data-fam-created>
+            <span class="fam__label">{family.codeLabel}</span>
+            <span class="fam__code">{family.code}</span>
+            <span class="fam__link">{family.link}</span>
+            <span class="fam__expires">{family.expires}</span>
+            <span class="fam__full is-hidden" data-fam-full>{family.full}</span>
+          </div>
+        </section>
+
+        <section class="fam__card">
+          <span class="fam__card-title">{family.sharingTitle}</span>
+          <span class="fam__switch-row">
+            <span>{family.transactions}</span>
+            <span class="fam__switch is-on" aria-hidden="true"></span>
+          </span>
+          <span class="fam__switch-row">
+            <span>{family.budgets}</span>
+            <span class="fam__switch is-on" aria-hidden="true"></span>
+          </span>
+        </section>
+      </div>
+    </div>
+
+    <svg
+      class="fam__cursor"
+      data-fam-cursor
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient
+          id="fam-cursor-gradient"
+          x1="13.42"
+          x2="13.42"
+          y1="1"
+          y2="22.997"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0" stop-color="#6ab9ff"></stop>
+          <stop offset="1" stop-color="#3a3dff"></stop>
+        </linearGradient>
+      </defs>
+      <path
+        fill="url(#fam-cursor-gradient)"
+        d="M20.509 14.055 8.057 1.362c-.751-.766-2.054-.235-2.055.838L5.987 19.981c-.001.968 1.086 1.538 1.882.986l3.136-2.137c.522-.356 1.239-.144 1.485.438l1.299 3.086c.223.529.83.781 1.362.564l.71-.29c.54-.22.796-.84.57-1.377l-1.312-3.116c-.25-.593.118-1.264.752-1.373l3.984-.687c.948-.152 1.326-1.32.648-2.011z"
+      ></path>
+    </svg>
+  </div>
+</div>
+
+<script>
+  import { FamilyDemo } from "../../lib/family-demo";
+
+  document
+    .querySelectorAll<HTMLElement>("[data-family-module]")
+    .forEach((root) => new FamilyDemo(root));
+</script>

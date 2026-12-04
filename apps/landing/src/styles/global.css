@@ -1744,6 +1744,25 @@ html:not(.js) .interactive-module__stage {
   display: none;
 }
 
+/* A module with no raster poster serves its server HTML as the fallback. */
+html:not(.js) .interactive-module--static .interactive-module__stage {
+  display: block;
+}
+
+html:not(.js) .interactive-module--static .interactive-module__toggle {
+  display: none;
+}
+
+/* The point icons are custom elements, so they need JS; text-only without it. */
+html:not(.js) .family-point-icon {
+  display: none;
+}
+
+/* The simulated cursor is a JS affordance; the static panel has no pointer. */
+html:not(.js) .fam__cursor {
+  display: none;
+}
+
 .interactive-module__poster img {
   display: block;
   width: 100%;
@@ -2926,4 +2945,449 @@ html:not(.js) .interactive-module__stage {
   color: var(--accent);
   font-size: 0.85em;
   font-weight: 800;
+}
+
+/* ---------------------------------------------------------- family (10.5) -- */
+
+.family-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.family-copy h2 {
+  max-width: 16ch;
+}
+
+.family-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.6rem;
+  border: 1px solid color-mix(in oklab, var(--accent) 38%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.family-lead {
+  max-width: 46ch;
+  color: var(--muted);
+}
+
+.family-points {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1.1rem 0 1.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.family-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  color: var(--muted);
+}
+
+.family-point-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--border));
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+
+.fam {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 0.8rem;
+  overflow: hidden;
+  color: var(--text);
+  font-size: clamp(0.58rem, 0.3vw + 0.5rem, 0.68rem);
+}
+
+.fam__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem 0.65rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+}
+
+.fam__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fam__photo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  color: var(--accent-ink);
+  font-weight: 800;
+}
+
+.fam__identity {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.fam__name {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 1.02em;
+  font-weight: 700;
+}
+
+.fam__new {
+  padding: 0.02em 0.4em;
+  border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fam__seats {
+  color: var(--muted);
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+}
+
+.fam__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  gap: 0.45rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.fam__members {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-height: 0;
+  padding: 0.45rem 0.45rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--surface) 45%, transparent);
+}
+
+.fam__section-head {
+  color: var(--muted);
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fam__list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.26rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fam__row {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  min-height: 2.4em;
+  padding: 0.2rem 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 0.45em;
+  background: color-mix(in oklab, var(--surface-solid) 55%, transparent);
+}
+
+.fam__row--slot {
+  border-style: dashed;
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+.fam__row--joined {
+  border-color: color-mix(in oklab, var(--accent) 38%, transparent);
+  animation: fam-row-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fam-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fam__avatar,
+.fam__slot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 50%;
+  font-size: 0.86em;
+  font-weight: 700;
+}
+
+.fam__avatar--teal {
+  background: color-mix(in oklab, #2dd4bf 22%, transparent);
+  color: var(--text);
+}
+
+.fam__avatar--violet {
+  background: color-mix(in oklab, #a78bfa 22%, transparent);
+  color: var(--text);
+}
+
+.fam__avatar--amber {
+  background: color-mix(in oklab, #fbbf24 22%, transparent);
+  color: var(--text);
+}
+
+.fam__slot {
+  border: 1px dashed var(--border);
+  color: var(--muted);
+}
+
+.fam__row-text {
+  display: grid;
+  gap: 0.02rem;
+  min-width: 0;
+}
+
+.fam__row-name {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow: hidden;
+  font-size: 0.88em;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fam__you {
+  padding: 0 0.3em;
+  border: 1px solid color-mix(in oklab, var(--accent) 30%, transparent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.72em;
+  font-weight: 600;
+}
+
+.fam__row-role {
+  color: var(--muted);
+  font-size: 0.72em;
+}
+
+.fam__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.18rem;
+  margin-left: auto;
+}
+
+.fam__chips span {
+  padding: 0.05em 0.3em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.68em;
+  white-space: nowrap;
+}
+
+.fam__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-height: 0;
+}
+
+.fam__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  padding: 0.4rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--surface) 45%, transparent);
+}
+
+.fam__card-title {
+  font-size: 0.78em;
+  font-weight: 700;
+}
+
+.fam__hint {
+  color: var(--muted);
+  font-size: 0.74em;
+  line-height: 1.35;
+}
+
+.fam__button {
+  align-self: flex-start;
+  margin-top: 0.2rem;
+  padding: 0.16em 0.55em;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.78em;
+  font-weight: 700;
+}
+
+.fam__label {
+  color: var(--muted);
+  font-size: 0.7em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fam__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.05em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.fam__invite {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.fam__link {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 0.7em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fam__expires {
+  color: var(--muted);
+  font-size: 0.68em;
+}
+
+.fam__full {
+  align-self: flex-start;
+  margin-top: 0.1rem;
+  padding: 0.02em 0.4em;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 0.7em;
+  font-weight: 700;
+}
+
+.fam__switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.76em;
+}
+
+.fam__switch {
+  position: relative;
+  flex: none;
+  width: 1.9em;
+  height: 1.05em;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted) 28%, transparent);
+}
+
+.fam__switch.is-on {
+  background: color-mix(in oklab, var(--accent) 75%, transparent);
+}
+
+.fam__switch::after {
+  content: "";
+  position: absolute;
+  top: 0.15em;
+  left: 0.15em;
+  width: 0.75em;
+  height: 0.75em;
+  border-radius: 50%;
+  background: var(--surface-solid);
+}
+
+.fam__switch.is-on::after {
+  left: auto;
+  right: 0.15em;
+}
+
+.fam__cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  width: 1.15rem;
+  height: 1.15rem;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  transition: opacity 240ms ease;
+  will-change: transform;
+}
+
+.fam__cursor.is-out {
+  opacity: 0;
+}
+
+.fam .is-hidden {
+  display: none !important;
+}
+
+@media (max-width: 960px) {
+  .family-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .fam__chips {
+    display: none;
+  }
+
+  .fam__card-title {
+    font-size: 0.74em;
+  }
 }

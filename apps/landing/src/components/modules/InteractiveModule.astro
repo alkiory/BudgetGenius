@@ -20,8 +20,8 @@ import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 
 interface Props {
-  poster: ImageMetadata;
-  posterAlt: string;
+  poster?: ImageMetadata;
+  posterAlt?: string;
   summary: string;
   pauseLabel: string;
   resumeLabel: string;
@@ -38,7 +38,7 @@ interface Props {
 
 const {
   poster,
-  posterAlt,
+  posterAlt = "",
   summary,
   pauseLabel,
   resumeLabel,
@@ -49,21 +49,27 @@ const {
 ---
 
 <div
-  class:list={["interactive-module", compact && "interactive-module--compact"]}
+  class:list={[
+    "interactive-module",
+    compact && "interactive-module--compact",
+    !poster && "interactive-module--static",
+  ]}
   data-interactive-module
   style={`--module-ratio: ${ratio}`}
 >
-  <div class="interactive-module__poster" data-module-poster>
-    <Image
-      src={poster}
-      alt={posterAlt}
-      format="webp"
-      widths={[420, 640, 900]}
-      sizes="(max-width: 960px) 92vw, 520px"
-      loading="lazy"
-      quality={78}
-    />
-  </div>
+  {poster && (
+    <div class="interactive-module__poster" data-module-poster>
+      <Image
+        src={poster}
+        alt={posterAlt}
+        format="webp"
+        widths={[420, 640, 900]}
+        sizes="(max-width: 960px) 92vw, 520px"
+        loading="lazy"
+        quality={78}
+      />
+    </div>
+  )}
 
   <div class="interactive-module__stage" data-module-stage>
     <slot />
