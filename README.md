@@ -1042,12 +1042,15 @@ VITE_FIREBASE_AUTH_DOMAIN=
 VITE_FIREBASE_MEASUREMENT_ID=
 ```
 
-> **Wave 1 [T1.4] alias note.** Operators who set this var under the older
-> name `VITE_FIREBASE_MEASURENT_ID` (the typo'd spelling historically
-> propagated through this README, `.env.example` and 3 GitHub Actions
-> workflows) — ensure your GitHub Secret is renamed too, otherwise the
-> `firebaseConfig.ts` `measurementId` reads as `undefined` and Analytics
-> silently fails to initialize.
+> **Analytics measurement ID.** The web build reads
+> `VITE_FIREBASE_MEASUREMENT_ID`; the GitHub workflows fall back to the existing
+> `FIREBASE_MEASUREMENT_ID` repository secret. If neither is set,
+> `firebaseConfig.ts` leaves Analytics off and logs a warning instead of
+> silently dropping events.
+>
+> With Analytics enabled, the SPA sends one `page_view` per screen after the
+> full cookie consent. Paths are normalized to route patterns, so invitation
+> codes, user ids and auth tokens are not sent.
 
 ### Complete Reference
 

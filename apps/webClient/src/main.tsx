@@ -2,6 +2,7 @@ import { ThemeProvider } from "@adapters/hooks/themeContext";
 import { store } from "@adapters/store/rootStore";
 import { initI18n } from "@infrastructure/i18n/i18n";
 import { queryClient } from "@infrastructure/queryClient";
+import { RoutePageViews } from "@presentation/components/analytics/route-page-views";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { StrictMode } from "react";
@@ -31,6 +32,7 @@ async function bootstrap() {
           <BrowserRouter>
             <ThemeProvider>
               <App />
+              <RoutePageViews />
             </ThemeProvider>
           </BrowserRouter>
         </Provider>

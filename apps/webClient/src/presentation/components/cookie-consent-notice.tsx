@@ -5,6 +5,7 @@ import {
 } from "@infrastructure/cookie-consent";
 import { startAnalytics } from "@infrastructure/firebaseConfig";
 import { Button } from "@presentation/components/ui/button";
+import { pageViewPath } from "@presentation/utils/page-view-path";
 import { landingHref } from "@presentation/utils/routes";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,14 +22,24 @@ export function CookieConsentNotice() {
   // Analytics was started as a module side effect before; it now loads only
   // for visitors who already granted the full consent.
   useEffect(() => {
-    if (readCookieConsent()?.choice === "all") void startAnalytics();
+    if (readCookieConsent()?.choice === "all") {
+      void startAnalytics(
+        pageViewPath(window.location.pathname),
+        document.title,
+      );
+    }
   }, []);
 
   if (answered) return null;
 
   const answer = (choice: CookieConsentChoice) => {
     saveCookieConsent(choice);
-    if (choice === "all") void startAnalytics();
+    if (choice === "all") {
+      void startAnalytics(
+        pageViewPath(window.location.pathname),
+        document.title,
+      );
+    }
     setAnswered(true);
   };
 
