@@ -891,6 +891,13 @@
       "resume": "Reanudar animación",
       "summary": "Vista animada: un cursor añade una transacción en el panel, la fila aparece y el saldo y los gastos se actualizan.",
       "summaryMobile": "Vista animada: llega una transacción al móvil, la fila entra en la lista y el saldo se actualiza.",
+      "dashboard": {
+        "live": "En vivo",
+        "summary": "Vista animada: el panel recibe un gasto y una nómina; saldo, ingresos, gastos y presupuesto se actualizan.",
+        "incomeConcept": "Proyecto freelance",
+        "incomeCategory": "Ingreso",
+        "incomeAmount": "1250"
+      },
       "app": {
         "brand": "My Kinyuu",
         "nav": {

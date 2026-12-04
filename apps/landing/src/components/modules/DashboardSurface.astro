@@ -1,0 +1,204 @@
+---
+/**
+ * DashboardSurface — the dashboard window shared by the transaction demo (10.3)
+ * and the live dashboard (10.4).
+ *
+ * It owns the chrome, side nav, three KPI cards, recent movements and budget
+ * bars; the caller supplies the copy, the initial numbers and a footer slot
+ * (the quick-add form in 10.3). Data hooks are namespaced with `scope` so each
+ * controller queries only its own surface.
+ */
+interface SurfaceRow {
+  icon: string;
+  tone: "housing" | "income" | "food" | "transport" | "leisure";
+  title: string;
+  meta: string;
+  amount: string;
+  direction: "in" | "out";
+}
+
+interface SurfaceBudget {
+  label: string;
+  meta: string;
+  percent: number;
+}
+
+interface Props {
+  brand: string;
+  nav: {
+    overview: string;
+    transactions: string;
+    budgets: string;
+    reports: string;
+  };
+  title: string;
+  welcome: string;
+  period: string;
+  stats: { balance: string; income: string; expenses: string };
+  numbers: { balance: number; income: number; expenses: number };
+  locale: string;
+  recent: string;
+  viewAll: string;
+  rows: SurfaceRow[];
+  budgetLabel: string;
+  budgets: SurfaceBudget[];
+  scope?: "tx" | "db";
+  /** Reserves a badge on each KPI for the live dashboard deltas. */
+  deltas?: boolean;
+}
+
+const {
+  brand,
+  nav,
+  title,
+  welcome,
+  period,
+  stats,
+  numbers,
+  locale,
+  recent,
+  viewAll,
+  rows,
+  budgetLabel,
+  budgets,
+  scope = "tx",
+  deltas = false,
+} = Astro.props;
+
+const currency = new Intl.NumberFormat(locale, {
+  style: "currency",
+  currency: "EUR",
+});
+
+const hook = (name: string) => ({ [`data-${scope}-${name}`]: "true" });
+const width = (percent: number) =>
+  `${Math.min(Math.max(percent, 0), 100)}%`;
+---
+
+<div class="tx__window" {...hook("window")}>
+  <div class="tx__chrome">
+    <span class="tx__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="tx__crumb">
+      <b>{brand}</b> <span>/</span> app <span>/</span> dashboard
+    </span>
+    <slot name="chrome" />
+  </div>
+
+  <div class="tx__body">
+    <nav class="tx__nav">
+      <span class="tx__brand">
+        <span aria-hidden="true">MK</span>{brand}
+      </span>
+      <span class="tx__navitem is-active">{nav.overview}</span>
+      <span class="tx__navitem">{nav.transactions}</span>
+      <span class="tx__navitem">{nav.budgets}</span>
+      <span class="tx__navitem">{nav.reports}</span>
+    </nav>
+
+    <div class="tx__main">
+      <div class="tx__head">
+        <span>
+          <span class="tx__title">{title}</span>
+          <span class="tx__sub">{welcome}</span>
+        </span>
+        <span class="tx__period">{period}</span>
+      </div>
+
+      <div class="tx__stats">
+        <div class="tx__stat">
+          <span class="tx__stat-label">{stats.balance}</span>
+          <span class="tx__stat-value" {...hook("balance")}>
+            {currency.format(numbers.balance)}
+          </span>
+          {deltas && (
+            <span
+              class="db__delta"
+              data-db-delta="balance"
+              aria-hidden="true"></span>
+          )}
+        </div>
+        <div class="tx__stat tx__stat--income">
+          <span class="tx__stat-label">{stats.income}</span>
+          <span class="tx__stat-value" {...hook("income")}>
+            {currency.format(numbers.income)}
+          </span>
+          {deltas && (
+            <span
+              class="db__delta"
+              data-db-delta="income"
+              aria-hidden="true"></span>
+          )}
+        </div>
+        <div class="tx__stat tx__stat--expenses">
+          <span class="tx__stat-label">{stats.expenses}</span>
+          <span class="tx__stat-value" {...hook("expenses")}>
+            {currency.format(numbers.expenses)}
+          </span>
+          {deltas && (
+            <span
+              class="db__delta"
+              data-db-delta="expenses"
+              aria-hidden="true"></span>
+          )}
+        </div>
+      </div>
+
+      <div class="tx__cols">
+        <div class="tx__card">
+          <div class="tx__card-head">
+            <span>{recent}</span>
+            <span class="tx__viewall">{viewAll}</span>
+          </div>
+
+          <ul class="tx__list" {...hook("list")}>
+            {rows.map((row) => (
+              <li class="tx__row">
+                <span
+                  class={`tx__row-icon tx__row-icon--${row.tone}`}
+                  aria-hidden="true">
+                  <animate-icons
+                    name={row.icon}
+                    size="12"
+                    is-animated="false"
+                  />
+                </span>
+                <span>
+                  <span class="tx__row-title">{row.title}</span>
+                  <span class="tx__row-meta">{row.meta}</span>
+                </span>
+                <span
+                  class={`tx__row-amount tx__row-amount--${row.direction}`}>
+                  {row.amount}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <slot name="footer" />
+        </div>
+
+        <div class="tx__card tx__budget">
+          <div class="tx__card-head"><span>{budgetLabel}</span></div>
+          {budgets.map((item, index) => (
+            <div class="tx__bar">
+              <span class="tx__bar-label">{item.label}</span>
+              <span class="tx__track">
+                <i
+                  style={`width: ${width(item.percent)}`}
+                  {...(index === 0 ? hook("budget-fill") : {})}
+                />
+              </span>
+              <span
+                class="tx__bar-meta"
+                {...(index === 0 ? hook("budget-meta") : {})}>
+                {item.meta}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <slot name="overlay" />
+  </div>
+</div>

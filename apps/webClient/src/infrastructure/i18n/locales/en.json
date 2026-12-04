@@ -891,6 +891,13 @@
       "resume": "Resume animation",
       "summary": "Animated preview: a cursor adds a transaction in the dashboard, the row appears and the balance and expenses update.",
       "summaryMobile": "Animated preview: a transaction arrives on the phone, the row slides in and the balance updates.",
+      "dashboard": {
+        "live": "Live",
+        "summary": "Animated preview: the dashboard receives an expense and a salary; balance, income, expenses and budget update.",
+        "incomeConcept": "Freelance project",
+        "incomeCategory": "Income",
+        "incomeAmount": "1250"
+      },
       "app": {
         "brand": "My Kinyuu",
         "nav": {

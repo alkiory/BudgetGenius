@@ -1,7 +1,8 @@
 ---
-import { Image } from "astro:assets";
 import dashboard from "../assets/presentation_dashboard.png";
 import { appHref, getCopy, type Lang } from "../i18n";
+import DashboardModule from "./modules/DashboardModule.astro";
+import InteractiveModule from "./modules/InteractiveModule.astro";
 
 interface Props {
   t: ReturnType<typeof getCopy>;
@@ -35,18 +36,16 @@ const titleLead = t.heroTitleLead ?? t.heroTitle;
     </div>
 
     <div class="hero-art" data-reveal style="--reveal-delay: 120ms">
-      <div class="frame">
-        <Image
-          src={dashboard}
-          alt={t.dashboardTitle}
-          format="webp"
-          widths={[420, 640, 900]}
-          sizes="(max-width: 960px) 92vw, 520px"
-          loading="eager"
-          fetchpriority="high"
-          quality={78}
-        />
-      </div>
+      <InteractiveModule
+        poster={dashboard}
+        posterAlt={t.dashboardTitle}
+        summary={t.interactiveModules.dashboard.summary}
+        pauseLabel={t.interactiveModules.pause}
+        resumeLabel={t.interactiveModules.resume}
+        ratio="32 / 25"
+      >
+        <DashboardModule t={t} lang={lang} />
+      </InteractiveModule>
     </div>
   </div>
 </section>
