@@ -886,6 +886,57 @@
     "heroTitleAccent1": "dinero",
     "heroTitleBody": "con claridad y",
     "heroTitleAccent2": "control",
+    "interactiveModules": {
+      "pause": "Pausar animación",
+      "resume": "Reanudar animación",
+      "summary": "Vista animada: un cursor añade una transacción en el panel, la fila aparece y el saldo y los gastos se actualizan.",
+      "summaryMobile": "Vista animada: llega una transacción al móvil, la fila entra en la lista y el saldo se actualiza.",
+      "app": {
+        "brand": "My Kinyuu",
+        "nav": {
+          "overview": "Resumen",
+          "transactions": "Transacciones",
+          "budgets": "Presupuestos",
+          "reports": "Informes"
+        },
+        "title": "Panel",
+        "welcome": "Hola de nuevo, Alex",
+        "period": "Diciembre 2026",
+        "stats": {
+          "balance": "Saldo",
+          "income": "Ingresos",
+          "expenses": "Gastos"
+        },
+        "recent": "Transacciones recientes",
+        "viewAll": "Ver todas",
+        "budget": "Progreso del presupuesto",
+        "budgetMonthly": "Presupuesto mensual",
+        "budgetVacation": "Fondo de vacaciones",
+        "concept": "Cena con amigos",
+        "amount": "42,50",
+        "category": "Comida",
+        "save": "Guardar",
+        "saved": "Guardado",
+        "toast": "Transacción guardada",
+        "rows": {
+          "rent": "Alquiler",
+          "rentMeta": "Vivienda · 3 nov",
+          "rentAmount": "-480,00 €",
+          "salary": "Nómina",
+          "salaryMeta": "Ingreso · 1 nov",
+          "salaryAmount": "+2.150,00 €",
+          "groceries": "Compra",
+          "groceriesMeta": "Comida · 28 oct",
+          "groceriesAmount": "-64,20 €",
+          "transport": "Abono transporte",
+          "transportMeta": "Transporte · 24 oct",
+          "transportAmount": "-21,90 €",
+          "cinema": "Cine",
+          "cinemaMeta": "Ocio · 21 oct",
+          "cinemaAmount": "-18,00 €"
+        }
+      }
+    },
     "sectionFeatures": {
       "badge": "Funciones",
       "title": "Todo lo que necesitas, nada que sobre",
