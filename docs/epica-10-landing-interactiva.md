@@ -399,8 +399,12 @@ autorización expresa, y no hace falta para explicar la feature.
 El presupuesto de JS deja ~19 KB gzip para los cinco módulos, holgado para
 controladores vanilla y suficiente para detectar si alguien mete una librería.
 
-Medido tras la reescritura de 10.3 (build de producción, móvil): Perf 99, LCP
-2,0 s, CLS 0, TBT 10 ms, 200 KB y 29,4 KB de JS. Todo dentro de presupuesto.
+Medido tras la reescritura de 10.3 y el showcase móvil (build de producción,
+móvil): Perf 99, LCP 2,0 s, CLS 0, TBT 10 ms, 201 KB y 31,5 KB de JS. Todo dentro
+de presupuesto.
+
+![Showcase de escritorio](epica-10-showcase-desktop.png)
+![Showcase móvil](epica-10-showcase-phone.png)
 
 ---
 
