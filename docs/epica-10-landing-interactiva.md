@@ -160,6 +160,37 @@ del módulo, al ser un bloque con texto pequeño, no competía por el LCP. Por e
 10.3 vive en Showcase y el Hero no se toca hasta 10.7, cuando el dashboard aporte
 un pintado propio.
 
+### Reverificación tras la reescritura visual del módulo
+
+El módulo dejó de ser un formulario y pasó a ser una miniatura del dashboard (§6).
+Misma metodología, build de producción, `/` en móvil:
+
+| Métrica | Baseline | 10.3 (formulario) | 10.3 (miniatura de la app) |
+|---|---|---|---|
+| Perf | 99 | 99 | **99** |
+| LCP | 2,01 s | 2,02 s | **2,0 s** |
+| CLS | 0 | 0,0005 | **0** |
+| TBT | 0 ms | 5 ms | **10 ms** |
+| Peso móvil | 190 KB | 196 KB | **200 KB** |
+| JS (gzip) | 26,1 KB | 28,4 KB | **29,4 KB** |
+
+### Verificación del shader WebGL
+
+El backdrop es un shader propio, así que se comprobó contra píxeles y no a ojo. El
+canvas no usa `preserveDrawingBuffer`, de modo que leerlo desde fuera no es
+estable; la prueba instrumenta `drawArrays` y hace `readPixels` de un bloque 64×64
+dentro de cada draw:
+
+| Comprobación | Resultado |
+|---|---|
+| Con WebGL: los draws avanzan y sus huellas de píxeles cambian | 14 huellas distintas, `draws` 7 → 14 |
+| Pausa: no se dibuja ni un frame más | `draws` 25 → 25 en 1,2 s |
+| Reanudar: vuelve a dibujar | `draws` 25 → 31 |
+| Sin WebGL: `getContext("webgl")` nulo, 0 draws, módulo intacto | 5 filas, fondo CSS `radial-gradient(...)`, 0 errores |
+
+![Showcase con WebGL](epica-10-webgl-on.png)
+![Showcase sin WebGL](epica-10-webgl-off.png)
+
 ---
 
 ## 4. Decisión: islas React o vanilla
@@ -235,8 +266,9 @@ cada uno:
 | `SessionSplash` | **Descartar** | Es la transición de arranque de la app; en la landing no hay sesión que restaurar | — |
 
 Consecuencia: no se porta código de referencia. Se implementa solo lo que la
-landing usa de verdad, y `AnimatedNumber` ya está en uso (el saldo del módulo de
-transacción) a la espera de 10.4 y 10.6.
+landing usa de verdad, y `AnimatedNumber` ya está en uso en las tres tarjetas del
+módulo (Saldo, Ingresos y Gastos): al guardar, Saldo y Gastos cuentan hasta el
+valor nuevo, no saltan. 10.4 y 10.6 lo reutilizan.
 
 ---
 
@@ -244,7 +276,7 @@ transacción) a la espera de 10.4 y 10.6.
 
 | Módulo | Dónde | Historia | Sustituye | Estado final (fallback) |
 |---|---|---|---|---|
-| `TransactionModule` | Showcase (hero en 10.7) | 10.3 | Captura de escritorio de Showcase | Formulario con la transacción ya guardada |
+| `TransactionModule` | Showcase (hero en 10.7) | 10.3 | Captura de escritorio de Showcase | Miniatura del dashboard con la transacción ya guardada |
 | `DashboardModule` | Hero | 10.4 | Resto de la captura del Hero | Totales con la transacción aplicada |
 | `FamilyModule` | Showcase | 10.5 | Captura de escritorio | Miembro ya unido a la familia |
 | `SubscriptionModule` | Showcase | 10.6 | Captura móvil | Pago ya ejecutado y siguiente fecha |
@@ -262,6 +294,34 @@ Notas:
   dashboard del Hero. Pendiente de decisión antes de 10.7.
 - Orden de entrega: 10.3 en Showcase (entregada) → 10.4 dashboard → familia y
   suscripción → 10.7, que compone el Hero cuando exista el dashboard.
+- **La captura de Showcase ya está sustituida.** Se decidió así porque el módulo
+  pasó a ser una miniatura reconocible del dashboard (§6.1) y deja el Showcase con
+  contenido real en vez de una imagen. Revertirlo es un commit de una línea
+  (quitar `<TransactionModule>` del `InteractiveModule` de `Showcase.astro`) si se
+  prefiere esperar a 10.7.
+
+### 6.1 Fidelidad con la app
+
+La primera versión del módulo era un formulario con tres campos. No se parecía a
+la app: el visitante no reconocía el producto. La segunda versión replica la
+estructura real de `apps/webClient/src/presentation/pages/dashboard/dashboardPage.tsx`:
+
+- barra de ventana con los tres puntos y la ruta `My Kinyuu / app / dashboard`;
+- navegación lateral con el ítem activo (Resumen, Transacciones, Presupuestos,
+  Informes);
+- cabecera con título, saludo y periodo;
+- **Overview** con las tres tarjetas reales (Saldo, Ingresos, Gastos) y sus tonos
+  teal / emerald / rose;
+- **Transacciones recientes** con icono de categoría, concepto, `Categoría · fecha`
+  e importe con signo y color;
+- **Progreso del presupuesto** con dos barras;
+- una fila de alta rápida, que es donde el cursor escribe y guarda.
+
+El dashboard vive en una ventana flotante con margen sobre el shader, como la
+referencia: así el degradado se ve por los bordes y a través del panel.
+
+`AnimatedNumber` se ve en las tarjetas: al guardar, Saldo y Gastos cuentan hasta el
+valor nuevo (5.151,00 → 5.146,02 → … → 5.108,50).
 
 ### Reglas de layout de un módulo
 
@@ -293,9 +353,12 @@ dura más de 5 s. Cada sección con módulos lleva un botón «Pausar animacione
 módulos también se pausan cuando salen del viewport (`IntersectionObserver`) y
 cuando la pestaña queda oculta (`visibilitychange`).
 
-**Cursor simulado.** Punto + aro con CSS (`transform: translate3d`, transiciones),
-`aria-hidden="true"`, sin SVG dibujado a mano. Se mueve por coordenadas calculadas
-sobre el propio módulo, no por posiciones absolutas frágiles.
+**Cursor simulado.** Icono «cursor» de Icons8 (`BG7R3C9bJpCt`), PNG de 128 px en
+`src/assets/cursor.png`; licencia gratuita de Icons8 con atribución, anotada en la
+cabecera del componente y aquí. El SVG de esa ficha es de pago, así que se usa el
+PNG. Se posiciona con `transform: translate3d` sobre coordenadas del propio
+módulo, no por posiciones absolutas frágiles; si un objetivo está oculto en móvil
+(el chip de categoría) no se mueve, y al redimensionar vuelve a su sitio.
 
 **Marcas.** Nada de logos de Netflix o Codex: iconos genéricos de AnimateIcons y
 textos «Streaming» / «AI tools». Los nombres de marca solo aparecerían con
@@ -318,6 +381,9 @@ autorización expresa, y no hace falta para explicar la feature.
 
 El presupuesto de JS deja ~19 KB gzip para los cinco módulos, holgado para
 controladores vanilla y suficiente para detectar si alguien mete una librería.
+
+Medido tras la reescritura de 10.3 (build de producción, móvil): Perf 99, LCP
+2,0 s, CLS 0, TBT 10 ms, 200 KB y 29,4 KB de JS. Todo dentro de presupuesto.
 
 ---
 

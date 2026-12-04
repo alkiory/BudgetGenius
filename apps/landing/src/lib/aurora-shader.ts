@@ -50,7 +50,7 @@ void main() {
 
   float curtain = smoothstep(0.35, 1.15, uv.y);
   vec3 color = mix(teal, violet, clamp(b * 0.85, 0.0, 1.0));
-  float alpha = (a * 0.32 + b * 0.26) * (0.55 + 0.45 * curtain);
+  float alpha = (a * 0.46 + b * 0.38) * (0.55 + 0.45 * curtain);
 
   gl_FragColor = vec4(color * alpha, alpha);
 }

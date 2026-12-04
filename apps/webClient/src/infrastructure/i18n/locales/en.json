@@ -889,23 +889,51 @@
     "interactiveModules": {
       "pause": "Pause animation",
       "resume": "Resume animation",
-      "summary": "Animated preview: a transaction is typed, saved, and added to the list while the balance updates.",
-      "transaction": {
-        "title": "New transaction",
-        "balance": "Balance",
-        "conceptField": "Description",
-        "conceptValue": "Dinner with friends",
-        "amountField": "Amount",
-        "amountValue": "42.50",
-        "categoryField": "Category",
-        "categoryValue": "Food",
-        "categoryAlt": "Transport",
+      "summary": "Animated preview: a cursor adds a transaction in the dashboard, the row appears and the balance and expenses update.",
+      "app": {
+        "brand": "My Kinyuu",
+        "nav": {
+          "overview": "Overview",
+          "transactions": "Transactions",
+          "budgets": "Budgets",
+          "reports": "Reports"
+        },
+        "title": "Dashboard",
+        "welcome": "Welcome back, Alex",
+        "period": "December 2026",
+        "stats": {
+          "balance": "Balance",
+          "income": "Income",
+          "expenses": "Expenses"
+        },
+        "recent": "Recent transactions",
+        "viewAll": "View all",
+        "budget": "Budget progress",
+        "budgetMonthly": "Monthly budget",
+        "budgetVacation": "Vacation fund",
+        "concept": "Dinner with friends",
+        "amount": "42.50",
+        "category": "Food",
         "save": "Save",
         "saved": "Saved",
-        "rowRent": "Rent",
-        "rowRentAmount": "-€480.00",
-        "rowSalary": "Salary",
-        "rowSalaryAmount": "+€2,150.00"
+        "toast": "Transaction saved",
+        "rows": {
+          "rent": "Rent",
+          "rentMeta": "Housing · Nov 3",
+          "rentAmount": "-€480.00",
+          "salary": "Salary",
+          "salaryMeta": "Income · Nov 1",
+          "salaryAmount": "+€2,150.00",
+          "groceries": "Groceries",
+          "groceriesMeta": "Food · Oct 28",
+          "groceriesAmount": "-€64.20",
+          "transport": "Train pass",
+          "transportMeta": "Transport · Oct 24",
+          "transportAmount": "-€21.90",
+          "cinema": "Cinema",
+          "cinemaMeta": "Leisure · Oct 21",
+          "cinemaAmount": "-€18.00"
+        }
       }
     },
     "sectionFeatures": {
