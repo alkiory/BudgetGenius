@@ -56,13 +56,20 @@ export function getFirebaseApp(): Promise<FirebaseApp | null> {
 /**
  * Loads Analytics only once the visitor has accepted every cookie. The landing
  * and the app both write the answer through infrastructure/cookie-consent, so
- * either surface can grant it. Callers are the app's notice and the landing's
- * own bootstrap.
+ * either surface can grant it; the app's notice starts Analytics on the first
+ * load that already carries the full consent.
  */
 export async function startAnalytics(): Promise<void> {
   if (analytics) return;
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (!hasAnalyticsConsent()) return;
+  if (!firebaseConfig.measurementId) {
+    console.warn(
+      "Firebase Analytics is not configured (missing VITE_FIREBASE_MEASUREMENT_ID). " +
+        "Skipping Analytics.",
+    );
+    return;
+  }
 
   const firebaseApp = await getFirebaseApp();
   if (!firebaseApp) return;
