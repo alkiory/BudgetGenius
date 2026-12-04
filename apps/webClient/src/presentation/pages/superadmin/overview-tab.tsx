@@ -1,6 +1,7 @@
 import { useSuperAdminOverview } from "@adapters/query/superadmin";
 import Loader from "@presentation/components/loader";
 import { BarChart3 } from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { useTranslation } from "react-i18next";
 import { panel } from "./shared";
 
@@ -12,7 +13,7 @@ function StatCard({
   note,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   note?: string;
 }) {
   return (
@@ -52,23 +53,29 @@ export function OverviewTab() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label={t("superadmin.overview.users")}
-          value={number(data.users.total)}
+          value={<AnimatedNumber value={data.users.total} format={number} />}
           note={t("superadmin.overview.usersNote", {
             count: number(data.users.last30d),
           })}
         />
         <StatCard
           label={t("superadmin.overview.transactions")}
-          value={number(data.transactions.total)}
+          value={
+            <AnimatedNumber value={data.transactions.total} format={number} />
+          }
           note={t("superadmin.overview.transactionsNote", {
             count: number(data.transactions.last24h),
           })}
         />
         <StatCard
           label={t("superadmin.overview.modules")}
-          value={`${number(data.modules.active)} / ${number(
-            data.modules.total,
-          )}`}
+          value={
+            <>
+              <AnimatedNumber value={data.modules.active} format={number} />
+              {" / "}
+              <AnimatedNumber value={data.modules.total} format={number} />
+            </>
+          }
           note={t("superadmin.overview.modulesBreakdown", {
             modules: number(data.modules.byKind.module),
             components: number(data.modules.byKind.component),
@@ -79,9 +86,13 @@ export function OverviewTab() {
         />
         <StatCard
           label={t("superadmin.overview.apiKeys")}
-          value={`${number(data.apiKeys.active)} / ${number(
-            data.apiKeys.total,
-          )}`}
+          value={
+            <>
+              <AnimatedNumber value={data.apiKeys.active} format={number} />
+              {" / "}
+              <AnimatedNumber value={data.apiKeys.total} format={number} />
+            </>
+          }
           note={t("superadmin.overview.keysNote")}
         />
       </div>

@@ -1,11 +1,21 @@
 import { useLocale } from "@adapters/hooks/useLocale";
-import { ArrowDownRight, ArrowUpRight, DollarSign } from "@presentation/components/ui/animated-icons";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  DollarSign,
+} from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
+import {
+  currencyService,
+  type Currency,
+} from "@presentation/utils/currencyService";
 import { useTranslation } from "react-i18next";
 
 interface OverviewCardProps {
-  balance: string;
-  income: string;
-  expenses: string;
+  balance: number;
+  income: number;
+  expenses: number;
+  currency: Currency;
   period: Date;
 }
 
@@ -13,6 +23,7 @@ export function OverviewCard({
   balance,
   income,
   expenses,
+  currency,
   period,
 }: OverviewCardProps) {
   const { t } = useTranslation();
@@ -20,15 +31,14 @@ export function OverviewCard({
   // (e.g. `overview?.period`); `new Date(x)` tolerates both Date
   // instances and ISO strings, so we just normalize here.
   const periodDate = new Date(period);
-  // Hook reads `state.userSettings.settings.locale` (BCP-47 tag) via
-  // `useSelector`, with `"en-US"` fallback while the slice still
-  // holds `locale: ""` (the initial state per `settingsSlice.ts`).
-  // Using the user’s chosen locale here replaces the previous
-  // `periodDate.toDateString()` — `toDateString()` ignores locale
-  // entirely and always emits the English `"Thu Jun 28 2026"` form,
-  // which is the root cause of the Spanish-UI-but-English-date
-  // mismatch on the dashboard.
+  // `useLocale` reads the BCP-47 tag from settings, so the date follows the
+  // same language as the rest of the dashboard.
   const locale = useLocale();
+
+  // Every figure counts into place instead of appearing: the three cards share
+  // one formatter so rounding and the currency never drift between them.
+  const format = (value: number) =>
+    currencyService.formatCurrency(value, currency, false).formatted;
 
   return (
     <section>
@@ -49,18 +59,21 @@ export function OverviewCard({
         <StatCard
           label={t("common.balance")}
           value={balance}
+          format={format}
           icon={DollarSign}
           tone="teal"
         />
         <StatCard
           label={t("dashboard.summaryIncome")}
           value={income}
+          format={format}
           icon={ArrowUpRight}
           tone="emerald"
         />
         <StatCard
           label={t("dashboard.totalExpenses")}
           value={expenses}
+          format={format}
           icon={ArrowDownRight}
           tone="rose"
         />
@@ -72,11 +85,13 @@ export function OverviewCard({
 function StatCard({
   label,
   value,
+  format,
   icon: Icon,
   tone,
 }: {
   label: string;
-  value: string;
+  value: number;
+  format: (value: number) => string;
   icon: React.ElementType;
   tone: "teal" | "emerald" | "rose";
 }) {
@@ -120,9 +135,9 @@ function StatCard({
         </span>
       </div>
       <p
-        className={`mt-5 text-2xl font-semibold tracking-tight ${tones.value}`}
+        className={`mt-5 text-2xl font-semibold tracking-tight tabular-nums ${tones.value}`}
       >
-        {value}
+        <AnimatedNumber value={value} format={format} />
       </p>
     </div>
   );

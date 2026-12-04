@@ -1,16 +1,27 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useMemo, useState } from "react";
 import { RootState } from "@adapters/store/rootStore";
 import Loader from "@presentation/components/loader";
+import {
+  TrendingUp,
+  ArrowDownUp,
+  PieChartIcon,
+  BarChart3,
+} from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { CategoryViewToggle } from "@presentation/components/ui/category-view-toggle";
 import {
   CATEGORY_GROUP_LIMIT,
   summarizeCategories,
   toCategorySlices,
 } from "@presentation/utils/category-groups";
+import {
+  chartAxisProps,
+  chartGridProps,
+  chartTooltipProps,
+} from "@presentation/utils/chart-theme";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { translateCategory } from "@presentation/utils/display-translations";
-import { TrendingUp, ArrowDownUp, PieChartIcon, BarChart3 } from "@presentation/components/ui/animated-icons";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import {
@@ -26,11 +37,6 @@ import {
   BarChart,
   PieChart,
 } from "recharts";
-import {
-  chartAxisProps,
-  chartGridProps,
-  chartTooltipProps,
-} from "@presentation/utils/chart-theme";
 import { ChartContainer } from "./inner-componets";
 import SummaryCard from "./summary-card";
 
@@ -98,7 +104,7 @@ export default function OverviewTab({
       <div className="grid gap-6 md:grid-cols-4">
         <SummaryCard
           title={t("reports.totalIncome")}
-          value={formatCurrency(totalIncome)}
+          value={<AnimatedNumber value={totalIncome} format={formatCurrency} />}
           icon={TrendingUp}
           color="green"
           subtitle={timeframeText[timeframe]}
@@ -106,7 +112,9 @@ export default function OverviewTab({
 
         <SummaryCard
           title={t("reports.totalExpenses")}
-          value={formatCurrency(totalExpenses)}
+          value={
+            <AnimatedNumber value={totalExpenses} format={formatCurrency} />
+          }
           icon={ArrowDownUp}
           color="red"
           subtitle={timeframeText[timeframe]}
@@ -114,7 +122,9 @@ export default function OverviewTab({
 
         <SummaryCard
           title={t("reports.savings")}
-          value={formatCurrency(savingsAmount)}
+          value={
+            <AnimatedNumber value={savingsAmount} format={formatCurrency} />
+          }
           icon={PieChartIcon}
           color="blue"
           subtitle={`${savingsRate}% ${t("reports.ofIncomeSaved")}`}

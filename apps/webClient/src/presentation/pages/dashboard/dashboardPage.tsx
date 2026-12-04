@@ -45,23 +45,6 @@ export default function DashboardPage() {
   // the sync effect below runs on first render.
   const locale = useLocale();
 
-  const formattedBalance = currencyService.formatCurrency(
-    overview?.balance ?? 0,
-    targetCurrency,
-  );
-
-  const formattedExpences = currencyService.formatCurrency(
-    overview?.expenses ?? 0,
-    targetCurrency,
-    false,
-  );
-
-  const formattedIncome = currencyService.formatCurrency(
-    overview?.income ?? 0,
-    targetCurrency,
-    false,
-  );
-
   const rawBreackdownCategories = breackdown?.byCategory;
 
   const rawBreackdownLargest = breackdown?.largest?.value
@@ -129,9 +112,10 @@ export default function DashboardPage() {
       />
 
       <OverviewCard
-        balance={formattedBalance.formatted}
-        income={formattedIncome.formatted}
-        expenses={formattedExpences.formatted}
+        balance={overview?.balance ?? 0}
+        income={overview?.income ?? 0}
+        expenses={overview?.expenses ?? 0}
+        currency={targetCurrency}
         period={overview?.period ?? new Date()}
       />
 
