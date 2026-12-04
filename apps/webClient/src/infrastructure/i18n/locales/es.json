@@ -898,6 +898,31 @@
         "incomeCategory": "Ingreso",
         "incomeAmount": "1250"
       },
+      "family": {
+        "summary": "Vista animada: el panel crea una invitación, Lucía se une y las plazas se completan.",
+        "name": "Casa de Alex",
+        "new": "Nuevo",
+        "seatsLabel": "de 3 plazas ocupadas",
+        "members": "Miembros",
+        "you": "Tú",
+        "owner": "Propietario",
+        "member": "Miembro",
+        "sharesTransactions": "Transacciones",
+        "sharesBudgets": "Presupuestos",
+        "inviteSlot": "Invitar a alguien",
+        "inviteTitle": "Invitar a alguien",
+        "inviteHint": "Un código de un solo uso, válido siete días.",
+        "invite": "Crear código",
+        "codeLabel": "Código de invitación",
+        "code": "K7QP2MX4RT",
+        "link": "budgetgenius.com/join/K7QP2MX4RT",
+        "expires": "Caduca en 7 días",
+        "sharingTitle": "Qué compartes",
+        "transactions": "Transacciones",
+        "budgets": "Presupuestos",
+        "full": "Familia completa",
+        "memberNew": "Lucía"
+      },
       "app": {
         "brand": "My Kinyuu",
         "nav": {
@@ -996,6 +1021,15 @@
       "badge": "Resumen",
       "title": "Dos pantallas. Un flujo inteligente.",
       "subtitle": "Tu panel de un vistazo, tus metas a un toque."
+    },
+    "familySection": {
+      "eyebrow": "Nuevo",
+      "title": "Tu dinero, compartido como tú quieras.",
+      "description": "Invita hasta a dos personas a tu panel. Todas ven la foto de familia; cada una decide qué números publica.",
+      "point1": "Transacciones, presupuestos o nada: cada miembro elige.",
+      "point2": "Cambia lo que compartes cuando quieras.",
+      "point3": "Invita con un código o enlace de un solo uso, válido siete días.",
+      "cta": "Empieza con tu familia"
     },
     "sectionSecurity": {
       "badge": "Confianza y Seguridad",

@@ -40,7 +40,7 @@ Páginas construidas: `/`, `/es/`, `/changelog/`, `/es/changelog/`,
 | 3 | Features | `Features.astro` | 3 tarjetas (track, Finny, metas) con icono animado al hover | No | No |
 | 4 | Finny | `FinnyBlock.astro` | Imagen + chat con «typing» CSS disparado por `IntersectionObserver` | Sí (IO, ~20 líneas) | No (patrón de referencia) |
 | 5 | How it works | `HowItWorks.astro` | 3 pasos estáticos | No | No |
-| 6 | Showcase | `Showcase.astro` | 2 capturas: dashboard escritorio + móvil | No | **Sí** — 10.5, 10.6, tarjetas |
+| 6 | Showcase | `Showcase.astro` | 2 capturas: dashboard escritorio + móvil | No | **Sí** — 10.6, tarjetas |
 | 7 | Security | `Security.astro` | 5 tarjetas con iconos AnimateIcons | No | No |
 | 8 | Testimonials | `Testimonials.astro` | Citas con `role="list"` | No | No |
 | 9 | FAQ | `Faq.astro` | `<details>` nativo + animación WAAPI de altura | Sí (WAAPI) | No |
@@ -193,6 +193,12 @@ queda a 0,1 s; se mantiene el módulo en el Hero porque el candidato LCP no es e
 módulo y Perf sigue en 97. Si se prefiere el gate estricto, el fallback es
 devolver la captura al Hero y montar el módulo en el Showcase.
 
+### Reverificación tras 10.5
+
+La familia añade una sección bajo el pliegue y no toca el LCP. No se repitió
+Lighthouse; la medición de Playwright del build de producción en escritorio da
+CLS 0,024 (presupuesto < 0,1) y ningún desborde del panel a 1280 ni a 390.
+
 ### Verificación del shader WebGL
 
 El backdrop es un shader propio, así que se comprobó contra píxeles y no a ojo. El
@@ -297,7 +303,7 @@ valor nuevo, no saltan. 10.4 y 10.6 lo reutilizan.
 |---|---|---|---|---|
 | `TransactionModule` | Showcase (hero en 10.7) | 10.3 | Captura de escritorio de Showcase | Miniatura del dashboard con la transacción ya guardada |
 | `DashboardModule` | Hero (montado) | 10.4 | Resto de la captura del Hero | Totales con la transacción aplicada |
-| `FamilyModule` | Showcase | 10.5 | Captura de escritorio | Miembro ya unido a la familia |
+| `FamilyModule` | Sección propia tras Showcase | 10.5 | — | Estado inicial del panel, con el asiento de invitación |
 | `SubscriptionModule` | Showcase | 10.6 | Captura móvil | Pago ya ejecutado y siguiente fecha |
 | `CardsModule` | Showcase | 10.7 (hueco) | — | Tarjeta creada y su límite de 4 |
 
@@ -322,6 +328,10 @@ Notas:
 - **`MobileModule` no tiene historia propia.** Sale de 10.7 («Showcase con
   tarjetas») y de la decisión de sustituir la captura móvil; se estima dentro de
   10.3 como el resto del showcase.
+- **Familia va en sección propia.** 10.5 necesitaba explicar el reparto y la
+  privacidad, que no caben en el pitch de dos pantallas del Showcase; el panel se
+  monta tras `Showcase` con copy, tres puntos y CTA propios. La tabla de módulos
+  ya refleja esa ubicación.
 
 ### 6.1 Fidelidad con la app
 
@@ -397,6 +407,44 @@ barra de presupuesto, sin píldora «Live» ni badges, que no caben en la tarjet
 Copy nuevo en `landing.interactiveModules.dashboard.*` (`live`, `summary`,
 `incomeConcept`, `incomeCategory`, `incomeAmount`) en `en.json` y `es.json`.
 
+### 6.3 La familia en vivo (10.5)
+
+`FamilySection.astro` monta la historia en una sección propia tras `Showcase`:
+el reparto y la privacidad no caben en el pitch de dos pantallas, así que la
+sección lleva su eyebrow «Nuevo», titular, tres puntos y CTA, y el panel a la
+derecha. `FamilyModule.astro` es el panel; `lib/family-demo.ts` lleva el estado.
+
+Ciclo determinista:
+
+| Momento | Evento | Panel |
+|---|---|---|
+| 0 s | Estado inicial | 2 de 3 plazas · Alex (propietario) y Marta; asiento de invitación |
+| 0,9 s | El cursor va a «Crear código» y pulsa | — |
+| ~1,7 s | Código y enlace de un solo uso | `K7QP2MX4RT` · caduca en 7 días |
+| ~4,7 s | Lucía se une | 3 de 3 · Lucía en la lista · «Familia completa» |
+| ~8,9 s | Hold y reinicio | Vuelta al inicio |
+
+El panel flota centrado sobre el degradado del módulo y su altura es la del
+contenido: así el aire alrededor es intencional y no una tarjeta estirada. La
+invitación muestra código y enlace, no un QR: el QR de la app no aporta nada al
+demo y añadiría una dependencia. El cursor (Icons8, §7) desaparece tras pulsar
+para no quedarse encima del texto.
+
+Fallback: el módulo no usa póster. Sin JS se sirve el estado inicial del panel
+(2 plazas, asiento de invitación); el botón de pausa y el cursor se ocultan, y
+los iconos de los tres puntos son custom elements y tampoco aparecen. Con movimiento reducido
+se pinta el fotograma final (Lucía unida, 3 de 3) sin cursor ni bucle. La pausa,
+el `IntersectionObserver` y `visibilitychange` son los del wrapper de 10.2.
+
+Los iconos `users`, `sliders-horizontal` y `key-round` se añaden al set curado de
+`Base.astro`. Copy en `landing.familySection.*` y
+`landing.interactiveModules.family.*` (`en.json` / `es.json`).
+
+Verificación (Playwright, build de producción): código visible a los 2,6 s,
+Lucía y «Familia completa» a los 6 s, CLS 0,024, cero desbordes a 1280 y 390,
+tres iconos renderizados, sin errores de consola; sin JS el panel se ve y la
+pausa y el cursor no; en ES el copy y el panel salen traducidos.
+
 ---
 
 ## 7. Política de fallback, cursor y marcas
@@ -404,7 +452,10 @@ Copy nuevo en `landing.interactiveModules.dashboard.*` (`live`, `summary`,
 **Fallback sin JS.** El módulo y el poster comparten caja y proporción. Con JS, la
 clase `js` del documento oculta el poster y muestra el módulo; sin JS ocurre lo
 contrario y el visitante ve la captura. No se usa `<noscript>` y el contenido no
-depende de JavaScript para aparecer.
+depende de JavaScript para aparecer. La excepción es `FamilyModule`: no usa
+póster y su HTML servido ya es el estado inicial, así que sin JS se ve el panel
+completo (sin los iconos de los tres puntos, que son custom elements) y el botón
+de pausa y el cursor se ocultan.
 
 **Red de seguridad del revelado.** Si el `IntersectionObserver` de `[data-reveal]`
 no llega a informar (página restaurada, motor que lo limita, entrada de bfcache),
@@ -509,11 +560,14 @@ Repetir con `--preset=desktop` para `/es/`. Comparar `categories.performance`,
 2. **10.4 — `DashboardModule` entregado:** montado en el Hero, KPIs de Saldo,
    Ingresos y Gastos con `animateNumber`, presupuesto que avanza y ciclo propio
    de gasto e ingreso. Medido en §3 y detallado en §6.2.
-3. Decidir el alcance de tarjetas (§6) antes de 10.7.
-4. **10.7:** componer el Hero con el dashboard ya montado y el resto de módulos;
+3. **10.5 — `FamilySection` entregada:** panel de familia en sección propia tras
+   Showcase, invitación con código y enlace, Lucía se une y las plazas se
+   completan; fallback estático sin póster. Verificado en §6.3.
+4. Decidir el alcance de tarjetas (§6) antes de 10.7.
+5. **10.7:** componer el Hero con el dashboard ya montado y el resto de módulos;
    decidir si el estado de 10.3 y 10.4 se unifica en un controlador (hoy son
    ciclos independientes) y resolver el techo del LCP del `H1` (§9).
-5. Mantener MYKIN-33 y las historias en curso en **Desarrollo**; el resto sigue
+6. Mantener MYKIN-33 y las historias en curso en **Desarrollo**; el resto sigue
    en Backlog.
 
 ---
@@ -528,3 +582,5 @@ Repetir con `--preset=desktop` para `/es/`. Comparar `categories.performance`,
 - [x] Presupuesto de performance para 10.9.
 - [ ] Visto bueno a la decisión de §4 y al alcance de tarjetas (§6).
 - [x] 10.4: dashboard en vivo con KPIs animados, presupuesto y ciclo propio.
+- [x] 10.5: panel de familia en sección propia, invitación y miembro unido, con
+  fallback estático y movimiento reducido.
