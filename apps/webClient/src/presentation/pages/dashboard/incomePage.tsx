@@ -28,7 +28,7 @@ export default function IncomePage() {
   const [offset] = useState(0);
   const limit = 50;
 
-  const { data, isLoading } = useFetchTransactions(offset, limit, "income");
+  const { data } = useFetchTransactions(offset, limit, "income");
   const incomes = useMemo(() => data?.transactions ?? [], [data]);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [filters, setFilters] = useState<FilterCriteria>({
@@ -134,7 +134,7 @@ export default function IncomePage() {
   const averageIncomeIsFinite =
     averageIncome !== null && Number.isFinite(averageIncome);
 
-  if (isLoading) {
+  if (!data) {
     return <IncomeLoading />;
   }
 

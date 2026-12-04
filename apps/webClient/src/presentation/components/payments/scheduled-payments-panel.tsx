@@ -31,6 +31,7 @@ import {
   RefreshCw,
   Trash2,
 } from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { Button } from "@presentation/components/ui/button";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
@@ -376,28 +377,37 @@ export function ScheduledPaymentsPanel() {
       ) : orderedPayments.length > 0 ? (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="rounded-2xl border border-slate-300/80 bg-white/90 p-4 shadow-[0_14px_30px_-24px_rgb(15_23_42_/_0.45)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
                 {t("payments.pendingCount")}
               </p>
-              <p className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
-                {activePayments.length}
+              <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
+                <AnimatedNumber
+                  value={activePayments.length}
+                  format={(value) => String(Math.round(value))}
+                />
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="rounded-2xl border border-slate-300/80 bg-white/90 p-4 shadow-[0_14px_30px_-24px_rgb(15_23_42_/_0.45)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
                 {t("payments.toPay30")}
               </p>
-              <p className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
-                {formatMoney(sumOf(dueSoon, "expense"))}
+              <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
+                <AnimatedNumber
+                  value={sumOf(dueSoon, "expense")}
+                  format={formatMoney}
+                />
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="rounded-2xl border border-slate-300/80 bg-white/90 p-4 shadow-[0_14px_30px_-24px_rgb(15_23_42_/_0.45)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
                 {t("payments.toReceive30")}
               </p>
-              <p className="mt-1 text-xl font-semibold text-teal-700 dark:text-teal-300">
-                {formatMoney(sumOf(dueSoon, "income"))}
+              <p className="mt-1 text-xl font-semibold tabular-nums text-teal-700 dark:text-teal-300">
+                <AnimatedNumber
+                  value={sumOf(dueSoon, "income")}
+                  format={formatMoney}
+                />
               </p>
             </div>
           </div>
@@ -415,10 +425,10 @@ export function ScheduledPaymentsPanel() {
               return (
                 <li
                   key={payment.id}
-                  className={`rounded-2xl border bg-white/70 p-4 transition-colors dark:bg-white/[0.03] ${
+                  className={`rounded-2xl border bg-white/90 p-4 shadow-[0_14px_30px_-26px_rgb(15_23_42_/_0.4)] transition-colors hover:bg-white dark:bg-white/[0.03] dark:shadow-none dark:hover:bg-white/[0.05] ${
                     isPaused
                       ? "border-dashed border-slate-300/80 opacity-70 dark:border-white/15"
-                      : "border-slate-200/80 hover:border-teal-500/40 dark:border-white/10"
+                      : "border-slate-300/90 hover:border-teal-500/40 dark:border-white/10"
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
@@ -470,7 +480,11 @@ export function ScheduledPaymentsPanel() {
                         }`}
                       >
                         {isIncome ? "+" : "−"}
-                        {formatMoney(payment.amount)}
+                        <AnimatedNumber
+                          value={payment.amount}
+                          format={formatMoney}
+                          duration={700}
+                        />
                       </p>
                       <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                         <Calendar className="h-3.5 w-3.5" />
@@ -532,7 +546,7 @@ export function ScheduledPaymentsPanel() {
           </ul>
         </>
       ) : (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-200/90 bg-white/70 px-6 py-14 text-center dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300/90 bg-white/90 px-6 py-14 text-center shadow-[0_14px_30px_-24px_rgb(15_23_42_/_0.45)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
           <Calendar className="h-10 w-10 text-teal-500" />
           <p className="text-base font-medium text-slate-900 dark:text-slate-100">
             {t("payments.empty")}

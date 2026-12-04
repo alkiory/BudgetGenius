@@ -222,8 +222,12 @@ export default function OverviewTab({
               <p className="mt-1 text-2xl font-bold">
                 {highestSpendingMonth?.month}
               </p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {formatCurrency(highestSpendingMonth?.expenses)}{" "}
+              <p className="mt-1 text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                <AnimatedNumber
+                  value={Number(highestSpendingMonth?.expenses) || 0}
+                  format={formatCurrency}
+                  duration={700}
+                />{" "}
                 {t("reports.spent")}
               </p>
             </div>
@@ -232,8 +236,12 @@ export default function OverviewTab({
               <h4 className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {t("reports.averageMonthlyExpenses")}
               </h4>
-              <p className="mt-1 text-2xl font-bold">
-                {formatCurrency(insights.data.averageAmountExpenses)}
+              <p className="mt-1 text-2xl font-bold tabular-nums">
+                <AnimatedNumber
+                  value={Number(insights.data.averageAmountExpenses) || 0}
+                  format={formatCurrency}
+                  duration={700}
+                />
               </p>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 {t("reports.perMonth")}
@@ -244,8 +252,12 @@ export default function OverviewTab({
               <h4 className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {t("reports.expenseToIncomeRatio")}
               </h4>
-              <p className="mt-1 text-2xl font-bold">
-                {Math.round(insights.data.expenseToIncomeRatio)}%
+              <p className="mt-1 text-2xl font-bold tabular-nums">
+                <AnimatedNumber
+                  value={Number(insights.data.expenseToIncomeRatio) || 0}
+                  format={(value) => `${Math.round(value)}%`}
+                  duration={700}
+                />
               </p>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 {t("reports.lowerIsBetter")}

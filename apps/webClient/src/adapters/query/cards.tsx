@@ -1,7 +1,12 @@
 import { HttpCardRepository } from "@adapters/http/card.repository";
 import { CardInput } from "@domain/cards/card.repository";
 import { shouldRetryQuery } from "@infrastructure/queryClient";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 1000 * 60 * 5;
@@ -12,6 +17,7 @@ export const useCards = () => {
   return useQuery({
     queryKey: CARDS_KEY,
     queryFn: HttpCardRepository.getAll,
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,

@@ -55,11 +55,7 @@ export default function TransactionsPage() {
   const offset = 0;
   const limit = 1000;
 
-  const {
-    data: transactions,
-    isSuccess,
-    isLoading,
-  } = useFetchTransactions(offset, limit);
+  const { data: transactions, isSuccess } = useFetchTransactions(offset, limit);
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [filters, setFilters] = useState<FilterCriteria>({
@@ -254,7 +250,7 @@ export default function TransactionsPage() {
     }
   }, [isSuccess, filteredTransactions, activeFiltersCount]);
 
-  if (isLoading) {
+  if (!transactions) {
     return <TransactionsLoading />;
   }
 

@@ -28,10 +28,9 @@ export default function DashboardPage() {
 
   const { data: userSettings } = useGetSettings();
 
-  const { data: overview, isLoading } = useFetchDashboard();
+  const { data: overview } = useFetchDashboard();
 
-  const { data: breackdown, isLoading: isloadingExpenseCat } =
-    useFetchExpenseCategories();
+  const { data: breackdown } = useFetchExpenseCategories();
 
   // The currency chosen during onboarding (EUR by default) drives every
   // amount on the page, including the expense-breakdown chart. Falls
@@ -87,7 +86,10 @@ export default function DashboardPage() {
     return pickRandomGreeting(messages, () => greetingSeed);
   }, [t, timeOfDay, greetingSeed]);
 
-  if (isLoading || isloadingExpenseCat) {
+  // Only the first load owns the full-page skeleton. A background refetch
+  // (after a transaction is added, for instance) keeps the page mounted so
+  // the totals can count from their previous value instead of being repainted.
+  if (!overview) {
     return <DashboardLoading />;
   }
 
