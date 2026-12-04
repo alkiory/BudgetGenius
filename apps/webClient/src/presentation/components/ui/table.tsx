@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowUp,
 } from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { translateCategory } from "@presentation/utils/display-translations";
 import {
@@ -185,7 +186,13 @@ export default function Table({
                 : "text-rose-600 dark:text-rose-400"
             }
           >
-            {formatted.formatted}
+            <AnimatedNumber
+              value={transaction.amount}
+              format={(value) =>
+                currencyService.formatCurrency(value, targetCurrency).formatted
+              }
+              duration={700}
+            />
           </span>
         );
       },

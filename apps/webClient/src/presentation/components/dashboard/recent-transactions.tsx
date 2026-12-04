@@ -1,7 +1,5 @@
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
 import { useFetchRecentSummary } from "@adapters/query/dashboard";
-import { Currency, currencyService } from "@presentation/utils/currencyService";
-import { RoutePaths } from "@presentation/utils/routes";
 import {
   DollarSign,
   ShoppingBag,
@@ -20,6 +18,9 @@ import {
   Wifi,
   Activity,
 } from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
+import { Currency, currencyService } from "@presentation/utils/currencyService";
+import { RoutePaths } from "@presentation/utils/routes";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -45,7 +46,10 @@ const CATEGORY_ICONS: Record<string, React.FC<{ className?: string }>> = {
 
 // Colores y fondos para los iconos
 const CATEGORY_STYLES: Record<string, { color: string; bg: string }> = {
-  Income: { color: "text-emerald-500", bg: "bg-emerald-100 dark:bg-emerald-900" },
+  Income: {
+    color: "text-emerald-500",
+    bg: "bg-emerald-100 dark:bg-emerald-900",
+  },
   Shopping: { color: "text-blue-500", bg: "bg-blue-100 dark:bg-blue-900" },
   Food: { color: "text-amber-500", bg: "bg-amber-100 dark:bg-amber-900" },
   Housing: { color: "text-teal-400", bg: "bg-teal-500/10 dark:bg-teal-400/15" },
@@ -109,8 +113,6 @@ export function RecentTransactions() {
               const { IconComponent, color, bg } = getTransactionIcon(
                 transaction.category,
               );
-              const formatted = renderAmount(transaction.amount);
-
               return (
                 <div
                   key={transaction.id}
@@ -133,13 +135,17 @@ export function RecentTransactions() {
                     </div>
                   </div>
                   <span
-                    className={`font-medium ${
+                    className={`font-medium tabular-nums ${
                       transaction.amount >= 0
                         ? "text-emerald-600 dark:text-emerald-400"
                         : "text-rose-600 dark:text-rose-400"
                     }`}
                   >
-                    {formatted.formatted}
+                    <AnimatedNumber
+                      value={transaction.amount}
+                      format={(value) => renderAmount(value).formatted}
+                      duration={700}
+                    />
                   </span>
                 </div>
               );

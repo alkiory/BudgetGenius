@@ -1,7 +1,12 @@
 import { HttpScheduledPaymentRepository } from "@adapters/http/scheduled-payment.repository";
 import { ScheduledPaymentInput } from "@domain/payments/scheduled-payment.entity";
 import { shouldRetryQuery } from "@infrastructure/queryClient";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 1000 * 60 * 5;
@@ -13,6 +18,7 @@ export const useScheduledPayments = () => {
   return useQuery({
     queryKey: PAYMENTS_KEY,
     queryFn: HttpScheduledPaymentRepository.getAll,
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,

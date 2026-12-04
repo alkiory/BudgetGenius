@@ -22,6 +22,7 @@ import {
   Trash2,
   Wallet,
 } from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { Button } from "@presentation/components/ui/button";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
@@ -288,8 +289,8 @@ export function CardsPanel() {
                   <p className="text-[10px] uppercase tracking-[0.14em] text-white/60">
                     {t("cards.balance")}
                   </p>
-                  <p className="text-xl font-semibold">
-                    {formatMoney(card.balance)}
+                  <p className="text-xl font-semibold tabular-nums">
+                    <AnimatedNumber value={card.balance} format={formatMoney} />
                   </p>
                 </div>
                 {card.type === "credit" && (
@@ -297,8 +298,12 @@ export function CardsPanel() {
                     <p className="text-[10px] uppercase tracking-[0.14em] text-white/60">
                       {t("cards.available")}
                     </p>
-                    <p className="text-sm font-medium text-white/90">
-                      {formatMoney(availableCredit(card))}
+                    <p className="text-sm font-medium tabular-nums text-white/90">
+                      <AnimatedNumber
+                        value={availableCredit(card)}
+                        format={formatMoney}
+                        duration={700}
+                      />
                     </p>
                   </div>
                 )}

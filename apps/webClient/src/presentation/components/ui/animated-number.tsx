@@ -5,14 +5,51 @@ import { useEffect, useRef, useState } from "react";
  *
  * It is the same idea as the landing module, but owned by the app so every
  * surface that shows money or totals behaves the same way: dashboard, reports,
- * income, transactions and the backoffice.
+ * income, payments, budgets and the backoffice.
  *
- * - Counts from the previous value on updates and from zero on mount, so the
- *   first paint after a fetch shows the figure moving into place.
+ * - Counts from the previous displayed value on updates and from zero on
+ *   mount, so a figure that changes after a mutation travels to its new value
+ *   instead of being repainted by a refetch.
+ * - Every instance shares one `requestAnimationFrame` loop: a table with fifty
+ *   amounts still runs a single frame callback, not fifty.
  * - `prefers-reduced-motion` renders the value directly.
  * - `format` receives the in-between value; the parent keeps owning currency,
  *   locale and rounding.
  */
+
+type Tick = (now: number) => boolean;
+
+const ticks = new Set<Tick>();
+let frame = 0;
+
+function pump(now: number) {
+  frame = 0;
+  for (const tick of [...ticks]) {
+    if (!tick(now)) ticks.delete(tick);
+  }
+  if (ticks.size > 0) frame = requestAnimationFrame(pump);
+}
+
+function schedule(tick: Tick) {
+  ticks.add(tick);
+  if (!frame) frame = requestAnimationFrame(pump);
+
+  return () => {
+    ticks.delete(tick);
+    if (ticks.size === 0 && frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+  };
+}
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 export function AnimatedNumber({
   value,
   format,
@@ -25,44 +62,41 @@ export function AnimatedNumber({
   className?: string;
 }) {
   const [display, setDisplay] = useState(0);
-  const from = useRef(0);
+  const displayed = useRef(0);
 
   useEffect(() => {
-    const start = from.current;
-    from.current = value;
+    if (!Number.isFinite(value)) return;
 
-    if (start === value) {
+    const from = displayed.current;
+
+    if (from === value || duration <= 0 || prefersReducedMotion()) {
+      displayed.current = value;
       setDisplay(value);
       return;
     }
 
-    if (
-      typeof window === "undefined" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setDisplay(value);
-      return;
-    }
-
-    let frame = 0;
     const began = performance.now();
 
-    const tick = (now: number) => {
+    return schedule((now) => {
       const progress = Math.min(1, (now - began) / duration);
       // Ease-out cubic: fast first, settles softly on the exact figure.
       const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(start + (value - start) * eased);
+      const next = from + (value - from) * eased;
 
-      if (progress < 1) {
-        frame = requestAnimationFrame(tick);
-      } else {
-        setDisplay(value);
-      }
-    };
+      displayed.current = next;
+      setDisplay(next);
 
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+      if (progress < 1) return true;
+
+      displayed.current = value;
+      setDisplay(value);
+      return false;
+    });
   }, [value, duration]);
 
-  return <span className={className}>{format(display)}</span>;
+  return (
+    <span className={className}>
+      {format(Number.isFinite(value) ? display : value)}
+    </span>
+  );
 }

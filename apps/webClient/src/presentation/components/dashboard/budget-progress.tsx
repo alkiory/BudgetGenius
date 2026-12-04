@@ -1,5 +1,6 @@
 import { useFetchBudgets } from "@adapters/query/dashboard";
 import { RootState } from "@adapters/store/rootStore";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { OverBudgetIcon } from "@presentation/components/ui/budget-status";
 import getColorBasedOnEndDate from "@presentation/utils/colorGeneratorBasedOnDate";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
@@ -57,24 +58,26 @@ export function BudgetProgress() {
 
             const targetCurrency = (settings?.currency || "EUR") as Currency;
 
-            const formattedSpent = currencyService.formatCurrency(
-              budget.totalSpent,
-              targetCurrency,
-              false,
-            );
-
-            const formattedAllocated = currencyService.formatCurrency(
-              budget.totalAllocated,
-              targetCurrency,
-              false,
-            );
+            const formatMoney = (value: number) =>
+              currencyService.formatCurrency(value, targetCurrency, false)
+                .formatted;
 
             return (
               <div key={budget.id}>
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-sm font-medium">{budget.name}</span>
-                  <span className="text-sm text-slate-500 dark:text-slate-400">
-                    {formattedSpent.formatted} / {formattedAllocated.formatted}
+                  <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                    <AnimatedNumber
+                      value={budget.totalSpent}
+                      format={formatMoney}
+                      duration={700}
+                    />
+                    {" / "}
+                    <AnimatedNumber
+                      value={budget.totalAllocated}
+                      format={formatMoney}
+                      duration={700}
+                    />
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-white/[0.07]">

@@ -8,7 +8,12 @@ import {
 } from "@domain/dashboard/budgets/budget.repository";
 import { TransactionTypeFilter } from "@domain/dashboard/transactions/transaction.entity";
 import { shouldRetryQuery } from "@infrastructure/queryClient";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 1000 * 60 * 5;
@@ -17,6 +22,10 @@ export const useFetchDashboard = () => {
   return useQuery({
     queryKey: ["dashboard"],
     queryFn: HttpDashboardRepository.getAll,
+    // Invalidation after a mutation must keep the current figures on screen
+    // until the new ones arrive; otherwise the page falls back to its skeleton
+    // and the totals are repainted instead of counted to their new value.
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
@@ -43,6 +52,7 @@ export const useFetchTransactions = (
       ? ["transactions", offset, limit, type]
       : ["transactions", offset, limit],
     queryFn: () => HttpTransactionRepository.getAll(offset, limit, type),
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
@@ -53,6 +63,7 @@ export const useFetchBudgets = () => {
   return useQuery({
     queryKey: ["budgets"],
     queryFn: HttpBudgetRepository.getAll,
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
@@ -120,6 +131,7 @@ export const useFetchRecentSummary = (limit: number = 50) => {
   return useQuery({
     queryKey: ["recent-summary", limit],
     queryFn: () => HttpDashboardRepository.getRecentSummary(limit),
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,

@@ -260,10 +260,18 @@ body {
     box-shadow 180ms ease;
 }
 
+/* Hover lifts the whole surface, never a one-sided accent bar: the row the
+   pointer is on is the row that reads as selected. */
 .glow-row:hover {
-  background-color: rgb(45 212 191 / 0.065);
-  border-color: rgb(45 212 191 / 0.22);
-  box-shadow: inset 2px 0 0 rgb(45 212 191 / 0.75);
+  background-color: rgb(45 212 191 / 0.07);
+  border-color: rgb(45 212 191 / 0.3);
+  box-shadow: 0 12px 26px -22px rgb(15 23 42 / 0.55);
+}
+
+.dark .glow-row:hover {
+  background-color: rgb(45 212 191 / 0.08);
+  border-color: rgb(45 212 191 / 0.32);
+  box-shadow: 0 12px 26px -20px rgb(0 0 0 / 0.9);
 }
 
 .finny-rail {
