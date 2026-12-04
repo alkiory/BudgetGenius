@@ -886,6 +886,57 @@
     "heroTitleAccent1": "Money",
     "heroTitleBody": "with Clarity and",
     "heroTitleAccent2": "Control",
+    "interactiveModules": {
+      "pause": "Pause animation",
+      "resume": "Resume animation",
+      "summary": "Animated preview: a cursor adds a transaction in the dashboard, the row appears and the balance and expenses update.",
+      "summaryMobile": "Animated preview: a transaction arrives on the phone, the row slides in and the balance updates.",
+      "app": {
+        "brand": "My Kinyuu",
+        "nav": {
+          "overview": "Overview",
+          "transactions": "Transactions",
+          "budgets": "Budgets",
+          "reports": "Reports"
+        },
+        "title": "Dashboard",
+        "welcome": "Welcome back, Alex",
+        "period": "December 2026",
+        "stats": {
+          "balance": "Balance",
+          "income": "Income",
+          "expenses": "Expenses"
+        },
+        "recent": "Recent transactions",
+        "viewAll": "View all",
+        "budget": "Budget progress",
+        "budgetMonthly": "Monthly budget",
+        "budgetVacation": "Vacation fund",
+        "concept": "Dinner with friends",
+        "amount": "42.50",
+        "category": "Food",
+        "save": "Save",
+        "saved": "Saved",
+        "toast": "Transaction saved",
+        "rows": {
+          "rent": "Rent",
+          "rentMeta": "Housing · Nov 3",
+          "rentAmount": "-€480.00",
+          "salary": "Salary",
+          "salaryMeta": "Income · Nov 1",
+          "salaryAmount": "+€2,150.00",
+          "groceries": "Groceries",
+          "groceriesMeta": "Food · Oct 28",
+          "groceriesAmount": "-€64.20",
+          "transport": "Train pass",
+          "transportMeta": "Transport · Oct 24",
+          "transportAmount": "-€21.90",
+          "cinema": "Cinema",
+          "cinemaMeta": "Leisure · Oct 21",
+          "cinemaAmount": "-€18.00"
+        }
+      }
+    },
     "sectionFeatures": {
       "badge": "Features",
       "title": "Everything you need, nothing you don't",
