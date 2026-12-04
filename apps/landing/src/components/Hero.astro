@@ -36,16 +36,19 @@ const titleLead = t.heroTitleLead ?? t.heroTitle;
     </div>
 
     <div class="hero-art" data-reveal style="--reveal-delay: 120ms">
-      <InteractiveModule
-        poster={dashboard}
-        posterAlt={t.dashboardTitle}
-        summary={t.interactiveModules.dashboard.summary}
-        pauseLabel={t.interactiveModules.pause}
-        resumeLabel={t.interactiveModules.resume}
-        ratio="32 / 25"
-      >
-        <DashboardModule t={t} lang={lang} />
-      </InteractiveModule>
+      <div class="module-hover">
+        <InteractiveModule
+          poster={dashboard}
+          posterAlt={t.dashboardTitle}
+          summary={t.interactiveModules.dashboard.summary}
+          pauseLabel={t.interactiveModules.pause}
+          resumeLabel={t.interactiveModules.resume}
+          ratio="32 / 25"
+          spotlight
+        >
+          <DashboardModule t={t} lang={lang} />
+        </InteractiveModule>
+      </div>
     </div>
   </div>
 </section>

@@ -32,6 +32,8 @@ interface Props {
    * The label stays in the accessibility tree through a visually hidden node.
    */
   compact?: boolean;
+  /** Soft accent glow that follows the pointer over the module (hero). */
+  spotlight?: boolean;
 }
 
 const {
@@ -42,6 +44,7 @@ const {
   resumeLabel,
   ratio = "16 / 10",
   compact = false,
+  spotlight = false,
 } = Astro.props;
 ---
 
@@ -65,6 +68,10 @@ const {
   <div class="interactive-module__stage" data-module-stage>
     <slot />
   </div>
+
+  {spotlight && (
+    <span class="interactive-module__glow" data-module-glow aria-hidden="true" />
+  )}
 
   <p class="sr-only">{summary}</p>
 
@@ -94,6 +101,26 @@ const {
     modules.forEach((element) => {
       const toggle = element.querySelector("[data-module-toggle]");
       const label = element.querySelector("[data-module-toggle-label]");
+      const glow = element.querySelector("[data-module-glow]");
+
+      if (glow && window.matchMedia("(hover: hover)").matches) {
+        element.addEventListener("pointermove", (event) => {
+          if (event.pointerType !== "mouse") return;
+          const box = element.getBoundingClientRect();
+          element.style.setProperty(
+            "--glow-x",
+            `${event.clientX - box.left}px`,
+          );
+          element.style.setProperty(
+            "--glow-y",
+            `${event.clientY - box.top}px`,
+          );
+          element.classList.add("is-pointer");
+        });
+        element.addEventListener("pointerleave", () => {
+          element.classList.remove("is-pointer");
+        });
+      }
 
       if (reduceMotion) {
         element.classList.add("is-static");
