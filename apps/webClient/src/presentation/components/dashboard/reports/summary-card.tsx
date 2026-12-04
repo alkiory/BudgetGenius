@@ -25,7 +25,8 @@ export default function SummaryCard({
   subtitle,
 }: {
   title: string;
-  value: string;
+  /** Text, or an `AnimatedNumber` node for the money cards. */
+  value: React.ReactNode;
   icon: React.ElementType;
   color: string;
   subtitle?: string;
