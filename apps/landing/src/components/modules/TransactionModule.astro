@@ -19,6 +19,7 @@
  * SVG so it costs no request and no raster bytes.
  */
 import { getCopy, type Lang } from "../../i18n";
+import DashboardSurface from "./DashboardSurface.astro";
 
 interface Props {
   t: ReturnType<typeof getCopy>;
@@ -30,15 +31,59 @@ const copy = t.interactiveModules;
 const app = copy.app;
 
 const locale = lang === "es" ? "es-ES" : "en-US";
-const currency = new Intl.NumberFormat(locale, {
-  style: "currency",
-  currency: "EUR",
-});
 
 const initialBalance = 5151;
 const initialExpenses = 4899;
 // The copy carries the amount the way the locale writes it ("42.50" / "42,50").
 const amount = Number(app.amount.replace(",", "."));
+
+const rows = [
+  {
+    icon: "receipt-text",
+    tone: "housing",
+    title: app.rows.rent,
+    meta: app.rows.rentMeta,
+    amount: app.rows.rentAmount,
+    direction: "out",
+  },
+  {
+    icon: "trending-up",
+    tone: "income",
+    title: app.rows.salary,
+    meta: app.rows.salaryMeta,
+    amount: app.rows.salaryAmount,
+    direction: "in",
+  },
+  {
+    icon: "coffee",
+    tone: "food",
+    title: app.rows.groceries,
+    meta: app.rows.groceriesMeta,
+    amount: app.rows.groceriesAmount,
+    direction: "out",
+  },
+  {
+    icon: "database",
+    tone: "transport",
+    title: app.rows.transport,
+    meta: app.rows.transportMeta,
+    amount: app.rows.transportAmount,
+    direction: "out",
+  },
+  {
+    icon: "sun",
+    tone: "leisure",
+    title: app.rows.cinema,
+    meta: app.rows.cinemaMeta,
+    amount: app.rows.cinemaAmount,
+    direction: "out",
+  },
+] as const;
+
+const budgets = [
+  { label: app.budgetMonthly, meta: "€1,588 / €2,000", percent: 79 },
+  { label: app.budgetVacation, meta: "€650 / €1,000", percent: 65 },
+];
 ---
 
 <div
@@ -55,161 +100,43 @@ const amount = Number(app.amount.replace(",", "."));
 >
   <canvas class="tx__canvas" data-tx-canvas></canvas>
 
-  <div class="tx__window">
-    <div class="tx__chrome">
-      <span class="tx__dots"><i></i><i></i><i></i></span>
-      <span class="tx__crumb">
-        <b>{app.brand}</b> <span>/</span> app <span>/</span> dashboard
+  <DashboardSurface
+    brand={app.brand}
+    nav={app.nav}
+    title={app.title}
+    welcome={app.welcome}
+    period={app.period}
+    stats={app.stats}
+    numbers={{
+      balance: initialBalance,
+      income: 10050,
+      expenses: initialExpenses,
+    }}
+    locale={locale}
+    recent={app.recent}
+    viewAll={app.viewAll}
+    rows={[...rows]}
+    budgetLabel={app.budget}
+    budgets={budgets}
+  >
+    <div slot="footer" class="tx__quickadd">
+      <span class="tx__qa-field">
+        <span data-tx-concept></span>
+        <i class="tx__caret"></i>
+      </span>
+      <span class="tx__qa-amount">
+        €<span data-tx-amount></span>
+      </span>
+      <span class="tx__qa-cat" data-tx-category>{app.category}</span>
+      <span class="tx__qa-save" data-tx-save data-tx-saved={app.saved}>
+        {app.save}
       </span>
     </div>
 
-    <div class="tx__body">
-      <nav class="tx__nav">
-        <span class="tx__brand">
-          <span aria-hidden="true">MK</span>{app.brand}
-        </span>
-        <span class="tx__navitem is-active">{app.nav.overview}</span>
-        <span class="tx__navitem">{app.nav.transactions}</span>
-        <span class="tx__navitem">{app.nav.budgets}</span>
-        <span class="tx__navitem">{app.nav.reports}</span>
-      </nav>
-
-      <div class="tx__main">
-        <div class="tx__head">
-          <span>
-            <span class="tx__title">{app.title}</span>
-            <span class="tx__sub">{app.welcome}</span>
-          </span>
-          <span class="tx__period">{app.period}</span>
-        </div>
-
-        <div class="tx__stats">
-          <div class="tx__stat">
-            <span class="tx__stat-label">{app.stats.balance}</span>
-            <span class="tx__stat-value" data-tx-balance>
-              {currency.format(initialBalance)}
-            </span>
-          </div>
-          <div class="tx__stat tx__stat--income">
-            <span class="tx__stat-label">{app.stats.income}</span>
-            <span class="tx__stat-value" data-tx-income>
-              {currency.format(10050)}
-            </span>
-          </div>
-          <div class="tx__stat tx__stat--expenses">
-            <span class="tx__stat-label">{app.stats.expenses}</span>
-            <span class="tx__stat-value" data-tx-expenses>
-              {currency.format(initialExpenses)}
-            </span>
-          </div>
-        </div>
-
-        <div class="tx__cols">
-          <div class="tx__card">
-            <div class="tx__card-head">
-              <span>{app.recent}</span>
-              <span class="tx__viewall">{app.viewAll}</span>
-            </div>
-
-            <ul class="tx__list" data-tx-list>
-              <li class="tx__row">
-                <span class="tx__row-icon tx__row-icon--housing" aria-hidden="true">
-                  <animate-icons name="receipt-text" size="12" is-animated="false"></animate-icons>
-                </span>
-                <span>
-                  <span class="tx__row-title">{app.rows.rent}</span>
-                  <span class="tx__row-meta">{app.rows.rentMeta}</span>
-                </span>
-                <span class="tx__row-amount tx__row-amount--out">
-                  {app.rows.rentAmount}
-                </span>
-              </li>
-              <li class="tx__row">
-                <span class="tx__row-icon tx__row-icon--income" aria-hidden="true">
-                  <animate-icons name="trending-up" size="12" is-animated="false"></animate-icons>
-                </span>
-                <span>
-                  <span class="tx__row-title">{app.rows.salary}</span>
-                  <span class="tx__row-meta">{app.rows.salaryMeta}</span>
-                </span>
-                <span class="tx__row-amount tx__row-amount--in">
-                  {app.rows.salaryAmount}
-                </span>
-              </li>
-              <li class="tx__row">
-                <span class="tx__row-icon tx__row-icon--food" aria-hidden="true">
-                  <animate-icons name="coffee" size="12" is-animated="false"></animate-icons>
-                </span>
-                <span>
-                  <span class="tx__row-title">{app.rows.groceries}</span>
-                  <span class="tx__row-meta">{app.rows.groceriesMeta}</span>
-                </span>
-                <span class="tx__row-amount tx__row-amount--out">
-                  {app.rows.groceriesAmount}
-                </span>
-              </li>
-              <li class="tx__row">
-                <span class="tx__row-icon tx__row-icon--transport" aria-hidden="true">
-                  <animate-icons name="database" size="12" is-animated="false"></animate-icons>
-                </span>
-                <span>
-                  <span class="tx__row-title">{app.rows.transport}</span>
-                  <span class="tx__row-meta">{app.rows.transportMeta}</span>
-                </span>
-                <span class="tx__row-amount tx__row-amount--out">
-                  {app.rows.transportAmount}
-                </span>
-              </li>
-              <li class="tx__row">
-                <span class="tx__row-icon tx__row-icon--leisure" aria-hidden="true">
-                  <animate-icons name="sun" size="12" is-animated="false"></animate-icons>
-                </span>
-                <span>
-                  <span class="tx__row-title">{app.rows.cinema}</span>
-                  <span class="tx__row-meta">{app.rows.cinemaMeta}</span>
-                </span>
-                <span class="tx__row-amount tx__row-amount--out">
-                  {app.rows.cinemaAmount}
-                </span>
-              </li>
-            </ul>
-
-            <div class="tx__quickadd">
-              <span class="tx__qa-field">
-                <span data-tx-concept></span>
-                <i class="tx__caret"></i>
-              </span>
-              <span class="tx__qa-amount">
-                €<span data-tx-amount></span>
-              </span>
-              <span class="tx__qa-cat" data-tx-category>{app.category}</span>
-              <span class="tx__qa-save" data-tx-save data-tx-saved={app.saved}>
-                {app.save}
-              </span>
-            </div>
-          </div>
-
-          <div class="tx__card tx__budget">
-            <div class="tx__card-head"><span>{app.budget}</span></div>
-            <div class="tx__bar">
-              <span class="tx__bar-label">{app.budgetMonthly}</span>
-              <span class="tx__track"><i style="width: 79%"></i></span>
-              <span class="tx__bar-meta">€1,588 / €2,000</span>
-            </div>
-            <div class="tx__bar">
-              <span class="tx__bar-label">{app.budgetVacation}</span>
-              <span class="tx__track"><i style="width: 65%"></i></span>
-              <span class="tx__bar-meta">€650 / €1,000</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="tx__toast" data-tx-toast>
+    <div slot="overlay" class="tx__toast" data-tx-toast>
       <span class="tx__toast-check" aria-hidden="true">✓</span>{app.toast}
     </div>
-  </div>
+  </DashboardSurface>
 
   <svg
     class="tx__cursor"

@@ -25,15 +25,17 @@ const modules = t.interactiveModules;
 
     <div class="showcase-grid">
       <figure style="margin: 0;" data-reveal>
-        <InteractiveModule
-          poster={dashboard}
-          posterAlt={t.dashboardTitle}
-          summary={modules.summary}
-          pauseLabel={modules.pause}
-          resumeLabel={modules.resume}
-        >
-          <TransactionModule t={t} lang={lang} />
-        </InteractiveModule>
+        <div class="module-hover">
+          <InteractiveModule
+            poster={dashboard}
+            posterAlt={t.dashboardTitle}
+            summary={modules.summary}
+            pauseLabel={modules.pause}
+            resumeLabel={modules.resume}
+          >
+            <TransactionModule t={t} lang={lang} />
+          </InteractiveModule>
+        </div>
         <figcaption class="showcase-label">{labels.desktop}</figcaption>
       </figure>
 

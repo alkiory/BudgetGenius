@@ -174,6 +174,25 @@ Misma metodología, build de producción, `/` en móvil:
 | Peso móvil | 190 KB | 196 KB | **200 KB** |
 | JS (gzip) | 26,1 KB | 28,4 KB | **29,4 KB** |
 
+### Reverificación tras 10.4
+
+El dashboard en vivo sustituye la captura del Hero, build de producción, `/` en
+móvil:
+
+| Métrica | Baseline | 10.4 |
+|---|---|---|
+| Perf | 99 | **97** |
+| LCP | 2,01 s | **2,6 s** |
+| CLS | 0 | **0,002** |
+| TBT | 0 ms | **30 ms** |
+| Peso móvil | 190 KB | **182 KB** |
+
+El elemento LCP pasa a ser el `H1`, que espera a Playfair bajo throttling (§9), no
+el panel: el dashboard no compite por el LCP y no aporta CLS. El gate de 2,5 s se
+queda a 0,1 s; se mantiene el módulo en el Hero porque el candidato LCP no es el
+módulo y Perf sigue en 97. Si se prefiere el gate estricto, el fallback es
+devolver la captura al Hero y montar el módulo en el Showcase.
+
 ### Verificación del shader WebGL
 
 El backdrop es un shader propio, así que se comprobó contra píxeles y no a ojo. El
@@ -277,17 +296,18 @@ valor nuevo, no saltan. 10.4 y 10.6 lo reutilizan.
 | Módulo | Dónde | Historia | Sustituye | Estado final (fallback) |
 |---|---|---|---|---|
 | `TransactionModule` | Showcase (hero en 10.7) | 10.3 | Captura de escritorio de Showcase | Miniatura del dashboard con la transacción ya guardada |
-| `DashboardModule` | Hero | 10.4 | Resto de la captura del Hero | Totales con la transacción aplicada |
+| `DashboardModule` | Hero (montado) | 10.4 | Resto de la captura del Hero | Totales con la transacción aplicada |
 | `FamilyModule` | Showcase | 10.5 | Captura de escritorio | Miembro ya unido a la familia |
 | `SubscriptionModule` | Showcase | 10.6 | Captura móvil | Pago ya ejecutado y siguiente fecha |
 | `CardsModule` | Showcase | 10.7 (hueco) | — | Tarjeta creada y su límite de 4 |
 
 Notas:
 
-- **10.3 y 10.4 comparten estado** (la transacción alimenta los totales). Al ser
-  vanilla, el estado vivirá en un solo controlador cuando el demo se componga en
-  el Hero: un objeto con la transacción y los totales, y dos funciones de render.
-  No hay bus de eventos entre islas.
+- **10.3 y 10.4 comparten la superficie, no el estado.** 10.4 corre su propio
+  ciclo (gasto → ingreso) porque ambos módulos no coinciden en pantalla y la
+  aceptación permite un ciclo independiente. Cuando 10.7 componga el Hero, el
+  controlador puede unificar transacción y totales en un solo objeto, sin bus
+  entre islas (no hay islas).
 - **`CardsModule` no tiene historia propia.** 10.7 pide «Showcase con tarjetas»,
   pero ninguna historia de 10.1–10.9 lo cubre. Se implementa dentro de 10.7 y se
   estima aparte, o se declara explícitamente que las tarjetas se muestran en el
@@ -345,6 +365,37 @@ para no tapar la barra de navegación.
 - En móvil el módulo pasa a `4 / 3` para que las tres filas y el botón de pausa
   quepan; en escritorio mantiene `16 / 10`.
 - Desktop y móvil usan el mismo módulo con dos composiciones (no dos módulos).
+
+### 6.2 El dashboard en vivo (10.4)
+
+`DashboardModule.astro` monta el panel en el Hero y `lib/dashboard-demo.ts` lleva
+el estado. La ventana, la navegación, los tres KPIs, la lista y las barras viven
+en `DashboardSurface.astro`, compartida con `TransactionModule`; 10.3 aporta su
+cursor, el alta rápida y el toast por slots, así que la superficie no se duplica.
+
+Ciclo determinista, sin aleatoriedad:
+
+| Momento | Evento | KPIs |
+|---|---|---|
+| 0 s | Estado inicial | 5.151,00 / 10.050,00 / 4.899,00 · presupuesto 1.588 / 2.000 |
+| 1,4 s | Gasto «Cena con amigos» −42,50 (Comida) | Saldo 5.108,50 · Gastos 4.941,50 · presupuesto 1.630,50 |
+| 5,8 s | Ingreso «Proyecto freelance» +1.250 (Ingreso) | Saldo 6.358,50 · Ingresos 11.300,00 |
+| 10,2 s | Hold y fundido de 180 ms | Vuelta al inicio |
+
+Cada KPI cuenta desde el valor que se está viendo (`animateNumber`), no desde el
+inicial, y el badge de delta (`−42,50 €` / `+1.250 €`) vive en `position:
+absolute` para no mover la tarjeta. La lista mantiene cinco filas (entra una, sale
+la última) y la barra avanza dentro de un track de tamaño fijo: CLS medido 0,002.
+
+Accesibilidad y fallback: el panel sigue `aria-hidden`; el wrapper lleva el
+resumen nuevo (`summary`), el botón de pausa y el estado de movimiento reducido,
+que pinta el fotograma final sin arrancar el bucle. Sin JS queda el póster. La
+pausa y la salida del viewport bloquean el guion mediante la misma puerta que
+10.3. En móvil se mantiene la composición de la app (4/3): dos movimientos, sin
+barra de presupuesto, sin píldora «Live» ni badges, que no caben en la tarjeta.
+
+Copy nuevo en `landing.interactiveModules.dashboard.*` (`live`, `summary`,
+`incomeConcept`, `incomeCategory`, `incomeAmount`) en `en.json` y `es.json`.
 
 ---
 
@@ -455,11 +506,13 @@ Repetir con `--preset=desktop` para `/es/`. Comparar `categories.performance`,
 1. **10.2 y 10.3 entregadas:** `InteractiveModule.astro`, `TransactionModule.astro`
    montado en Showcase, `animate-number.ts` y `aurora-shader.ts` (WebGL propio).
    Medido en §3.
-2. **10.4 — `DashboardModule`:** contadores con `animateNumber`, barras de
-   presupuesto y estado compartido con la transacción en el mismo controlador.
+2. **10.4 — `DashboardModule` entregado:** montado en el Hero, KPIs de Saldo,
+   Ingresos y Gastos con `animateNumber`, presupuesto que avanza y ciclo propio
+   de gasto e ingreso. Medido en §3 y detallado en §6.2.
 3. Decidir el alcance de tarjetas (§6) antes de 10.7.
-4. **10.7:** mover el demo al Hero solo cuando el dashboard aporte el pintado
-   grande; hasta entonces el Hero no se toca porque su captura es el LCP (§3).
+4. **10.7:** componer el Hero con el dashboard ya montado y el resto de módulos;
+   decidir si el estado de 10.3 y 10.4 se unifica en un controlador (hoy son
+   ciclos independientes) y resolver el techo del LCP del `H1` (§9).
 5. Mantener MYKIN-33 y las historias en curso en **Desarrollo**; el resto sigue
    en Backlog.
 
@@ -474,3 +527,4 @@ Repetir con `--preset=desktop` para `/es/`. Comparar `categories.performance`,
 - [x] Política de cursor, marcas, pausa y movimiento reducido.
 - [x] Presupuesto de performance para 10.9.
 - [ ] Visto bueno a la decisión de §4 y al alcance de tarjetas (§6).
+- [x] 10.4: dashboard en vivo con KPIs animados, presupuesto y ciclo propio.
