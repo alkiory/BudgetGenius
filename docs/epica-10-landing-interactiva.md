@@ -3,7 +3,8 @@
 **Fecha:** 3 de diciembre de 2026
 **Rama:** `feature/mykin-33-epica-10-landing-interactiva-con-modulos` (creada desde `develop` en `3078d31`)
 **Épica:** MYKIN-33 · historias 10.1–10.9
-**Estado:** 10.1 cerrada en contenido. Sin cambios de código de producto.
+**Estado:** 10.1 cerrada en contenido. 10.2 y 10.3 implementadas en esta rama
+(vanilla, sin React, con shader WebGL propio).
 
 ---
 
@@ -45,6 +46,19 @@ Páginas construidas: `/`, `/es/`, `/changelog/`, `/es/changelog/`,
 | 9 | FAQ | `Faq.astro` | `<details>` nativo + animación WAAPI de altura | Sí (WAAPI) | No |
 | 10 | Download | `Download.astro` | APK resuelto en build + captura móvil + CTA final | No | No |
 | 11 | Cookies | `CookieConsent.astro` | Banner de consentimiento | Sí | No |
+
+### Capturas del estado actual
+
+Antes de tocar nada, capturadas contra el build de `develop` en `3078d31` con el
+Chromium de Playwright (1280×900, `prefers-reduced-motion: reduce` para que los
+revelados no salgan a medio animar):
+
+![Hero actual, captura del dashboard como LCP](epica-10-hero-antes.png)
+
+![Showcase actual, dos capturas estáticas](epica-10-showcase-antes.png)
+
+El Hero conserva esa captura porque es su elemento LCP; el Showcase es la
+sección que 10.7 sustituye por módulos.
 
 Lo que **se conserva como imagen** en toda la épica: `finny.webp`,
 `create_budget_mobile.png`, `logo.webp` y el favicon. Solo se sustituyen las dos
@@ -126,6 +140,26 @@ Lectura:
   en producción debería ser igual o menor.
 - Los informes JSON viven en `/tmp/lh/*.json` (fuera del repositorio, a propósito).
 
+### Reverificación tras 10.2 y 10.3
+
+Con el `TransactionModule` montado en Showcase, misma metodología, `/` en móvil:
+
+| Métrica | Baseline | Después de 10.3 |
+|---|---|---|
+| Perf | 99 | **99** |
+| LCP | 2,01 s | **2,02 s** |
+| CLS | 0 | **0,0005** |
+| TBT | 0 ms | **5 ms** |
+| Peso móvil | 190 KB | **196 KB** |
+| JS (gzip) | 26,1 KB | **28,4 KB** (26,1 + 2,9 del módulo) |
+
+Intento descartado y por qué: montar el módulo en el Hero sustituyendo la captura
+subió el LCP a **2,55–2,62 s** (Perf 96–97). Al desaparecer el poster, el pintado
+mayor pasaba a ser el H1, que espera a Playfair bajo el throttling móvil; el panel
+del módulo, al ser un bloque con texto pequeño, no competía por el LCP. Por eso
+10.3 vive en Showcase y el Hero no se toca hasta 10.7, cuando el dashboard aporte
+un pintado propio.
+
 ---
 
 ## 4. Decisión: islas React o vanilla
@@ -174,7 +208,7 @@ Razones, en orden de peso:
 **Cuándo revisar esta decisión.** Si un módulo deja de ser una demo y pasa a
 tener interacción real del usuario (formularios con validación, listas editables,
 estado compartido entre varios módulos), React vuelve a ser candidato. En ese
-caso: una sola isla, `client:visible`, y el presupuesto de §7 como condición de
+caso: una sola isla, `client:visible`, y el presupuesto de §8 como condición de
 aceptación. No se adopta `framer-motion` en ninguna fase: CSS + WAAPI cubren
 cursor, contadores y barras.
 
@@ -185,11 +219,32 @@ como componente Astro con un `<script>` por módulo.
 
 ---
 
-## 5. Mapa de módulos
+## 5. Building blocks del ticket
+
+El ticket pide reutilizar cinco componentes de referencia. **Ninguno existe en el
+repositorio**: una búsqueda en todo el árbol solo los encuentra en el documento de
+planificación `docs/epica-8-organizacion-solicitudes-producto.md`. Decisión para
+cada uno:
+
+| Componente | Veredicto | Por qué | Dónde queda |
+|---|---|---|---|
+| `AnimatedNumber` | **Reimplementar** (vanilla) | Los contadores son una necesidad real del dashboard (10.4) y de la suscripción (10.6); la referencia es React y usa `lucide-react`, prohibido por `DESIGN.md` | `apps/landing/src/lib/animate-number.ts` |
+| `Skeleton` | **Descartar** | La landing no hace fetch ni tiene estados de carga: el poster sin JS ya cubre el hueco y un shimmer decorativo añadiría ruido | — |
+| `ProductPreview` | **Descartar como componente** | Es un layout de kanban que no representa el producto financiero; el mini-dashboard se escribe desde cero en 10.4 con los tokens propios | — (lo sustituye `DashboardModule`) |
+| `LoginHero` | **Descartar** | La landing no tiene pantalla de login y el Hero ya está resuelto con Playfair y el demo | — |
+| `SessionSplash` | **Descartar** | Es la transición de arranque de la app; en la landing no hay sesión que restaurar | — |
+
+Consecuencia: no se porta código de referencia. Se implementa solo lo que la
+landing usa de verdad, y `AnimatedNumber` ya está en uso (el saldo del módulo de
+transacción) a la espera de 10.4 y 10.6.
+
+---
+
+## 6. Mapa de módulos
 
 | Módulo | Dónde | Historia | Sustituye | Estado final (fallback) |
 |---|---|---|---|---|
-| `TransactionModule` | Hero | 10.3 | Parte de la captura del Hero | Formulario con la transacción ya guardada |
+| `TransactionModule` | Showcase (hero en 10.7) | 10.3 | Captura de escritorio de Showcase | Formulario con la transacción ya guardada |
 | `DashboardModule` | Hero | 10.4 | Resto de la captura del Hero | Totales con la transacción aplicada |
 | `FamilyModule` | Showcase | 10.5 | Captura de escritorio | Miembro ya unido a la familia |
 | `SubscriptionModule` | Showcase | 10.6 | Captura móvil | Pago ya ejecutado y siguiente fecha |
@@ -198,32 +253,35 @@ como componente Astro con un `<script>` por módulo.
 Notas:
 
 - **10.3 y 10.4 comparten estado** (la transacción alimenta los totales). Al ser
-  vanilla, el estado vive en un solo controlador del Hero: un objeto con la
-  transacción y los totales, y dos funciones de render. No hay bus de eventos.
+  vanilla, el estado vivirá en un solo controlador cuando el demo se componga en
+  el Hero: un objeto con la transacción y los totales, y dos funciones de render.
+  No hay bus de eventos entre islas.
 - **`CardsModule` no tiene historia propia.** 10.7 pide «Showcase con tarjetas»,
   pero ninguna historia de 10.1–10.9 lo cubre. Se implementa dentro de 10.7 y se
   estima aparte, o se declara explícitamente que las tarjetas se muestran en el
   dashboard del Hero. Pendiente de decisión antes de 10.7.
-- El orden de entrega recomendado sigue siendo: Hero (10.3 + 10.4) → familia y
-  suscripción → Showcase completo.
+- Orden de entrega: 10.3 en Showcase (entregada) → 10.4 dashboard → familia y
+  suscripción → 10.7, que compone el Hero cuando exista el dashboard.
 
 ### Reglas de layout de un módulo
 
 - El módulo ocupa exactamente la caja del poster: mismo `aspect-ratio` y mismo
   ancho, para que el cambio no mueva nada (CLS 0).
-- El poster del Hero conserva `loading="eager"` y `fetchpriority="high"` hasta
-  que 10.7 mida el reemplazo completo; en Showcase, `loading="lazy"`.
+- Con JS el módulo es el **primer pintado** (la clase `js` se pone en el `<head>`,
+  antes de pintar), así el intercambio no crea un candidato LCP tardío. El poster
+  queda para sin JS y se carga con `loading="lazy"`: con JS no se descarga.
+- En móvil el módulo pasa a `4 / 3` para que las tres filas y el botón de pausa
+  quepan; en escritorio mantiene `16 / 10`.
 - Desktop y móvil usan el mismo módulo con dos composiciones (no dos módulos).
-  En móvil el Hero va a una columna, como hoy en 960 px.
 
 ---
 
-## 6. Política de fallback, cursor y marcas
+## 7. Política de fallback, cursor y marcas
 
-**Fallback sin JS.** El módulo renderiza el poster como hijo estático y el
-controlador lo oculta al primer fotograma. Sin JS no se oculta nada: el visitante
-ve la imagen final, que es el mismo estado que ve alguien con movimiento reducido.
-No se usa `<noscript>` ni se depende de `class="js"` para el contenido.
+**Fallback sin JS.** El módulo y el poster comparten caja y proporción. Con JS, la
+clase `js` del documento oculta el poster y muestra el módulo; sin JS ocurre lo
+contrario y el visitante ve la captura. No se usa `<noscript>` y el contenido no
+depende de JavaScript para aparecer.
 
 **Movimiento reducido.** Con `prefers-reduced-motion: reduce` el controlador no
 arranca: pinta el estado final (transacción guardada, miembro unido, pago hecho)
@@ -245,7 +303,7 @@ autorización expresa, y no hace falta para explicar la feature.
 
 ---
 
-## 7. Presupuesto de performance y accesibilidad (para 10.9)
+## 8. Presupuesto de performance y accesibilidad (para 10.9)
 
 | Métrica | Baseline medido | Presupuesto de la épica |
 |---|---|---|
@@ -263,20 +321,20 @@ controladores vanilla y suficiente para detectar si alguien mete una librería.
 
 ---
 
-## 8. Riesgos
+## 9. Riesgos
 
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
 | El Hero cambia y el LCP empeora | Métrica de la épica incumplida | Poster primero; medir con el mismo método de §3 tras cada fase |
 | Los módulos compiten con el scroll en móvil | Distracción y jank | `IntersectionObserver` + pausa al salir de vista; una sola animación activa |
 | El estado compartido del Hero crece | Controlador difícil de leer | Un objeto de estado y dos `render()`; si supera ~250 líneas, revisar la decisión de §4 |
-| Falta el módulo de tarjetas | 10.7 no se puede cerrar como pide el ticket | Decidirlo antes de 10.7 (§5) |
+| Falta el módulo de tarjetas | 10.7 no se puede cerrar como pide el ticket | Decidirlo antes de 10.7 (§6) |
 | Copy nuevo sin traducir | Rompe la paridad ES/EN | Todas las cadenas en `landing.*` de `en.json`/`es.json` (10.8) |
 | Fuentes de Google en el camino crítico | Techo del LCP móvil | Fuera de alcance de 10.3–10.6; candidato propio (autoalojar Playfair) |
 
 ---
 
-## 9. Cómo reproducir las mediciones
+## 10. Cómo reproducir las mediciones
 
 ```bash
 # Build y servidor estático
@@ -305,16 +363,18 @@ Repetir con `--preset=desktop` para `/es/`. Comparar `categories.performance`,
 
 ---
 
-## 10. Próximos pasos (10.2 y 10.3)
+## 11. Próximos pasos
 
-1. **10.2 — `InteractiveModule.astro`** con `poster`, `aspect-ratio`, botón de
-   pausa, `IntersectionObserver` y arranque sin JS. Sin dependencias nuevas.
-2. **10.3 — `TransactionModule`**: cursor CSS, tres campos, guardado y entrada en
-   la lista; estado final con movimiento reducido.
-3. Medir con §9 y comparar contra §3 antes de abrir PR.
-4. Decidir el alcance de tarjetas (§5) antes de 10.7.
-5. Mantener MYKIN-33 y las historias de la fase 1 en **Desarrollo** mientras dure
-   el trabajo; el resto sigue en Backlog.
+1. **10.2 y 10.3 entregadas:** `InteractiveModule.astro`, `TransactionModule.astro`
+   montado en Showcase, `animate-number.ts` y `aurora-shader.ts` (WebGL propio).
+   Medido en §3.
+2. **10.4 — `DashboardModule`:** contadores con `animateNumber`, barras de
+   presupuesto y estado compartido con la transacción en el mismo controlador.
+3. Decidir el alcance de tarjetas (§6) antes de 10.7.
+4. **10.7:** mover el demo al Hero solo cuando el dashboard aporte el pintado
+   grande; hasta entonces el Hero no se toca porque su captura es el LCP (§3).
+5. Mantener MYKIN-33 y las historias en curso en **Desarrollo**; el resto sigue
+   en Backlog.
 
 ---
 
@@ -326,4 +386,4 @@ Repetir con `--preset=desktop` para `/es/`. Comparar `categories.performance`,
 - [x] Baseline de Lighthouse mobile/desktop y ES/EN con LCP y CLS.
 - [x] Política de cursor, marcas, pausa y movimiento reducido.
 - [x] Presupuesto de performance para 10.9.
-- [ ] Visto bueno a la decisión de §4 y al alcance de tarjetas (§5).
+- [ ] Visto bueno a la decisión de §4 y al alcance de tarjetas (§6).
