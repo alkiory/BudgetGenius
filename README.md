@@ -1047,6 +1047,10 @@ VITE_FIREBASE_MEASUREMENT_ID=
 > `FIREBASE_MEASUREMENT_ID` repository secret. If neither is set,
 > `firebaseConfig.ts` leaves Analytics off and logs a warning instead of
 > silently dropping events.
+>
+> With Analytics enabled, the SPA sends one `page_view` per screen after the
+> full cookie consent. Paths are normalized to route patterns, so invitation
+> codes, user ids and auth tokens are not sent.
 
 ### Complete Reference
 
