@@ -923,6 +923,23 @@
         "full": "Familia completa",
         "memberNew": "Lucía"
       },
+      "subscription": {
+        "summary": "Vista animada: el panel de pagos programados marca Streaming como hecho, mueve el saldo de la tarjeta y fija la siguiente fecha.",
+        "title": "Pagos programados",
+        "pending": "2 pendientes",
+        "pendingOne": "1 pendiente",
+        "toPay": "Por pagar (30 días)",
+        "cardBalance": "Saldo de la tarjeta",
+        "card": "Tarjeta •••• 4821",
+        "streaming": "Streaming",
+        "aiTools": "Herramientas de IA",
+        "monthly": "Mensual",
+        "dueToday": "Vence hoy",
+        "inDays": "En 12 días",
+        "markPaid": "Marcar como hecho",
+        "paid": "Pagado hoy",
+        "nextDate": "Próximo: 12 mar"
+      },
       "app": {
         "brand": "My Kinyuu",
         "nav": {
@@ -1030,6 +1047,15 @@
       "point2": "Cambia lo que compartes cuando quieras.",
       "point3": "Invita con un código o enlace de un solo uso, válido siete días.",
       "cta": "Empieza con tu familia"
+    },
+    "subscriptionSection": {
+      "eyebrow": "Nuevo",
+      "title": "Los pagos que se repiten, sin sorpresas.",
+      "description": "Recibos, suscripciones y nómina tienen fecha. Márcalos como hechos cuando llegue el día: el saldo de la tarjeta se mueve y la siguiente fecha queda puesta.",
+      "point1": "Cada pago con su importe, su tarjeta y su fecha.",
+      "point2": "Márcalo como hecho: el saldo se mueve y la siguiente fecha se calcula sola.",
+      "point3": "Nada conectado a tu banco.",
+      "cta": "Organiza tus pagos"
     },
     "sectionSecurity": {
       "badge": "Confianza y Seguridad",

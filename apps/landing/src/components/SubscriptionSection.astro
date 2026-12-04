@@ -1,0 +1,62 @@
+---
+/**
+ * SubscriptionSection (10.6) — its own story while the Showcase keeps the
+ * desktop/mobile comparison. The panel sits on the left to alternate with
+ * Family; the copy is first in the DOM so mobile and screen readers read it
+ * before the visual.
+ */
+import { appHref, getCopy, type Lang } from "../i18n";
+import InteractiveModule from "./modules/InteractiveModule.astro";
+import SubscriptionModule from "./modules/SubscriptionModule.astro";
+
+interface Props {
+  t: ReturnType<typeof getCopy>;
+  lang: Lang;
+}
+
+const { t, lang } = Astro.props;
+const copy = t.subscriptionSection;
+const modules = t.interactiveModules;
+
+const points = [
+  { icon: "calendar", text: copy.point1 },
+  { icon: "refresh-cw", text: copy.point2 },
+  { icon: "shield-check", text: copy.point3 },
+] as const;
+---
+
+<section class="section" id="subscriptions">
+  <div class="container subscription-grid">
+    <div class="subscription-copy" data-reveal>
+      <span class="section-eyebrow">{copy.eyebrow}</span>
+      <h2>{copy.title}</h2>
+      <p class="subscription-lead">{copy.description}</p>
+
+      <ul class="subscription-points">
+        {points.map((point) => (
+          <li>
+            <span class="subscription-point-icon" aria-hidden="true">
+              <animate-icons name={point.icon} size="16" is-animated="false" />
+            </span>
+            {point.text}
+          </li>
+        ))}
+      </ul>
+
+      <a class="btn btn-primary" href={appHref("/auth/signup")}>{copy.cta}</a>
+    </div>
+
+    <div class="subscription-art" data-reveal style="--reveal-delay: 120ms">
+      <div class="module-hover">
+        <InteractiveModule
+          summary={modules.subscription.summary}
+          pauseLabel={modules.pause}
+          resumeLabel={modules.resume}
+          ratio="16 / 10"
+        >
+          <SubscriptionModule t={t} lang={lang} />
+        </InteractiveModule>
+      </div>
+    </div>
+  </div>
+</section>

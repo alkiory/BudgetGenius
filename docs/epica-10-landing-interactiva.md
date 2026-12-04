@@ -40,7 +40,7 @@ Páginas construidas: `/`, `/es/`, `/changelog/`, `/es/changelog/`,
 | 3 | Features | `Features.astro` | 3 tarjetas (track, Finny, metas) con icono animado al hover | No | No |
 | 4 | Finny | `FinnyBlock.astro` | Imagen + chat con «typing» CSS disparado por `IntersectionObserver` | Sí (IO, ~20 líneas) | No (patrón de referencia) |
 | 5 | How it works | `HowItWorks.astro` | 3 pasos estáticos | No | No |
-| 6 | Showcase | `Showcase.astro` | 2 capturas: dashboard escritorio + móvil | No | **Sí** — 10.6, tarjetas |
+| 6 | Showcase | `Showcase.astro` | 2 capturas: dashboard escritorio + móvil | No | **Sí** — tarjetas (10.7) |
 | 7 | Security | `Security.astro` | 5 tarjetas con iconos AnimateIcons | No | No |
 | 8 | Testimonials | `Testimonials.astro` | Citas con `role="list"` | No | No |
 | 9 | FAQ | `Faq.astro` | `<details>` nativo + animación WAAPI de altura | Sí (WAAPI) | No |
@@ -199,6 +199,12 @@ La familia añade una sección bajo el pliegue y no toca el LCP. No se repitió
 Lighthouse; la medición de Playwright del build de producción en escritorio da
 CLS 0,024 (presupuesto < 0,1) y ningún desborde del panel a 1280 ni a 390.
 
+### Reverificación tras 10.6
+
+La suscripción añade otra sección bajo el pliegue; tampoco se repitió
+Lighthouse. La medición de Playwright del build de producción da CLS 0,024 y
+ningún desborde del panel a 1280 ni a 390.
+
 ### Verificación del shader WebGL
 
 El backdrop es un shader propio, así que se comprobó contra píxeles y no a ojo. El
@@ -304,7 +310,7 @@ valor nuevo, no saltan. 10.4 y 10.6 lo reutilizan.
 | `TransactionModule` | Showcase (hero en 10.7) | 10.3 | Captura de escritorio de Showcase | Miniatura del dashboard con la transacción ya guardada |
 | `DashboardModule` | Hero (montado) | 10.4 | Resto de la captura del Hero | Totales con la transacción aplicada |
 | `FamilyModule` | Sección propia tras Showcase | 10.5 | — | Estado inicial del panel, con el asiento de invitación |
-| `SubscriptionModule` | Showcase | 10.6 | Captura móvil | Pago ya ejecutado y siguiente fecha |
+| `SubscriptionModule` | Sección propia tras Familia | 10.6 | — | Estado inicial, con Streaming vencido hoy |
 | `CardsModule` | Showcase | 10.7 (hueco) | — | Tarjeta creada y su límite de 4 |
 
 Notas:
@@ -332,6 +338,9 @@ Notas:
   privacidad, que no caben en el pitch de dos pantallas del Showcase; el panel se
   monta tras `Showcase` con copy, tres puntos y CTA propios. La tabla de módulos
   ya refleja esa ubicación.
+- **Suscripción también va en sección propia.** 10.6 cierra el bloque de producto
+  después de Familia, con el panel a la izquierda para alternar; el Showcase
+  conserva la comparativa escritorio/móvil y 10.7 decidirá el grid final.
 
 ### 6.1 Fidelidad con la app
 
@@ -445,6 +454,43 @@ Lucía y «Familia completa» a los 6 s, CLS 0,024, cero desbordes a 1280 y 390,
 tres iconos renderizados, sin errores de consola; sin JS el panel se ve y la
 pausa y el cursor no; en ES el copy y el panel salen traducidos.
 
+### 6.4 Los pagos programados en vivo (10.6)
+
+`SubscriptionSection.astro` cierra el bloque de producto después de Familia: el
+panel a la izquierda y el copy a la derecha, alternando con 10.5.
+`SubscriptionModule.astro` es el panel y `lib/subscription-demo.ts` el estado.
+
+Ciclo determinista:
+
+| Momento | Evento | Panel |
+|---|---|---|
+| 0 s | Estado inicial | Streaming vence hoy (15,99 €), Herramientas de IA en 12 días (20,00 €); 2 pendientes; saldo 1.240,00 €; por pagar 35,99 € |
+| 0,9 s | El cursor va a «Marcar como hecho» y pulsa | — |
+| ~1,7 s | Streaming queda pagado | 1 pendiente · saldo 1.224,01 € · por pagar 20,00 € · «Pagado hoy» y «Próximo: 12 mar» |
+| ~5,9 s | Hold y reinicio | Vuelta al inicio |
+
+El panel reutiliza `animateNumber` para el saldo y el total (en céntimos). La
+acción vive en una fila propia bajo el pago: en la misma línea se solapaba con
+el importe en ES. La sección lleva el distintivo «Nuevo» sobre el título, como
+Familia, y los leads de Familia y Suscripción se separan 0,75 rem del `h2` para
+que título y descripción respiren sin romper el grupo. Los importes son de
+ejemplo y las fechas relativas («Vence hoy», «En 12 días») no envejecen con el
+calendario.
+
+Las suscripciones son genéricas —«Streaming» y «Herramientas de IA»— con iconos
+AnimateIcons (`clapperboard`, `bot`, `refresh-cw`, `check`, `calendar`): sin
+logos ni nombres de marca, como decide §7. El módulo no usa póster: sin JS se
+sirve el estado inicial y se ocultan cursor, pausa e iconos custom. Con
+movimiento reducido se pinta el fotograma pagado, sin bucle.
+
+Copy en `landing.subscriptionSection.*` y
+`landing.interactiveModules.subscription.*` (`en.json` / `es.json`).
+
+Verificación (Playwright, build de producción): pago y siguiente fecha, saldo
+1224,01 €, total 20,00 € y «1 pendiente»; CLS 0,024; sin desbordes del panel
+a 1280 ni 390; sin errores de consola; sin JS el panel se ve y el cursor, la
+pausa y los iconos no; ES traducido y con formato es-ES (1240,00 €).
+
 ---
 
 ## 7. Política de fallback, cursor y marcas
@@ -452,10 +498,10 @@ pausa y el cursor no; en ES el copy y el panel salen traducidos.
 **Fallback sin JS.** El módulo y el poster comparten caja y proporción. Con JS, la
 clase `js` del documento oculta el poster y muestra el módulo; sin JS ocurre lo
 contrario y el visitante ve la captura. No se usa `<noscript>` y el contenido no
-depende de JavaScript para aparecer. La excepción es `FamilyModule`: no usa
-póster y su HTML servido ya es el estado inicial, así que sin JS se ve el panel
-completo (sin los iconos de los tres puntos, que son custom elements) y el botón
-de pausa y el cursor se ocultan.
+depende de JavaScript para aparecer. Las excepciones son `FamilyModule` y
+`SubscriptionModule`: no usan póster y su HTML servido ya es el estado inicial,
+así que sin JS se ve el panel completo (sin los iconos custom) y el botón de
+pausa y el cursor se ocultan.
 
 **Red de seguridad del revelado.** Si el `IntersectionObserver` de `[data-reveal]`
 no llega a informar (página restaurada, motor que lo limita, entrada de bfcache),
@@ -563,11 +609,14 @@ Repetir con `--preset=desktop` para `/es/`. Comparar `categories.performance`,
 3. **10.5 — `FamilySection` entregada:** panel de familia en sección propia tras
    Showcase, invitación con código y enlace, Lucía se une y las plazas se
    completan; fallback estático sin póster. Verificado en §6.3.
-4. Decidir el alcance de tarjetas (§6) antes de 10.7.
-5. **10.7:** componer el Hero con el dashboard ya montado y el resto de módulos;
+4. **10.6 — `SubscriptionSection` entregada:** pagos programados en sección
+   propia tras Familia, pago marcado, saldo y siguiente fecha; suscripciones
+   genéricas, fallback estático y reduced motion. Verificado en §6.4.
+5. Decidir el alcance de tarjetas (§6) antes de 10.7.
+6. **10.7:** componer el Hero con el dashboard ya montado y el resto de módulos;
    decidir si el estado de 10.3 y 10.4 se unifica en un controlador (hoy son
    ciclos independientes) y resolver el techo del LCP del `H1` (§9).
-6. Mantener MYKIN-33 y las historias en curso en **Desarrollo**; el resto sigue
+7. Mantener MYKIN-33 y las historias en curso en **Desarrollo**; el resto sigue
    en Backlog.
 
 ---
@@ -584,3 +633,5 @@ Repetir con `--preset=desktop` para `/es/`. Comparar `categories.performance`,
 - [x] 10.4: dashboard en vivo con KPIs animados, presupuesto y ciclo propio.
 - [x] 10.5: panel de familia en sección propia, invitación y miembro unido, con
   fallback estático y movimiento reducido.
+- [x] 10.6: pagos programados en sección propia, pago, saldo y siguiente fecha,
+  con suscripciones genéricas y fallback estático.

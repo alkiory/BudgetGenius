@@ -923,6 +923,23 @@
         "full": "Family full",
         "memberNew": "Lucía"
       },
+      "subscription": {
+        "summary": "Animated preview: the scheduled payments panel marks Streaming as done, moves the card balance and sets the next date.",
+        "title": "Scheduled payments",
+        "pending": "2 pending",
+        "pendingOne": "1 pending",
+        "toPay": "To pay (30 days)",
+        "cardBalance": "Card balance",
+        "card": "Card •••• 4821",
+        "streaming": "Streaming",
+        "aiTools": "AI tools",
+        "monthly": "Monthly",
+        "dueToday": "Due today",
+        "inDays": "In 12 days",
+        "markPaid": "Mark as done",
+        "paid": "Paid today",
+        "nextDate": "Next: 12 Mar"
+      },
       "app": {
         "brand": "My Kinyuu",
         "nav": {
@@ -1030,6 +1047,15 @@
       "point2": "Change what you share whenever you want.",
       "point3": "Invite with a one-use code or link, valid for seven days.",
       "cta": "Start with your family"
+    },
+    "subscriptionSection": {
+      "eyebrow": "New",
+      "title": "The payments that repeat, without surprises.",
+      "description": "Bills, subscriptions and the payroll have a date. Mark them as done when the day comes: the card balance moves and the next date is set.",
+      "point1": "Every payment with its amount, its card and its date.",
+      "point2": "Mark it as done: the balance moves and the next date is set for you.",
+      "point3": "Nothing is connected to your bank.",
+      "cta": "Put your payments on schedule"
     },
     "sectionSecurity": {
       "badge": "Trust & Security",
