@@ -890,6 +890,7 @@
       "pause": "Pause animation",
       "resume": "Resume animation",
       "summary": "Animated preview: a cursor adds a transaction in the dashboard, the row appears and the balance and expenses update.",
+      "summaryMobile": "Animated preview: a transaction arrives on the phone, the row slides in and the balance updates.",
       "app": {
         "brand": "My Kinyuu",
         "nav": {

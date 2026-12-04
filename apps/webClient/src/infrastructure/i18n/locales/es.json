@@ -890,6 +890,7 @@
       "pause": "Pausar animación",
       "resume": "Reanudar animación",
       "summary": "Vista animada: un cursor añade una transacción en el panel, la fila aparece y el saldo y los gastos se actualizan.",
+      "summaryMobile": "Vista animada: llega una transacción al móvil, la fila entra en la lista y el saldo se actualiza.",
       "app": {
         "brand": "My Kinyuu",
         "nav": {

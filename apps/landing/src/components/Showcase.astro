@@ -1,9 +1,9 @@
 ---
-import { Image } from "astro:assets";
 import dashboard from "../assets/presentation_dashboard.png";
 import mobile from "../assets/dashboard_mobile.png";
 import { getCopy, ui, type Lang } from "../i18n";
 import InteractiveModule from "./modules/InteractiveModule.astro";
+import MobileModule from "./modules/MobileModule.astro";
 import TransactionModule from "./modules/TransactionModule.astro";
 
 interface Props {
@@ -42,15 +42,17 @@ const modules = t.interactiveModules;
         data-reveal
       >
         <div class="frame phone-frame">
-          <Image
-            src={mobile}
-            alt={labels.screenshots}
-            format="webp"
-            widths={[200, 280, 360]}
-            sizes="(max-width: 960px) 55vw, 240px"
-            loading="lazy"
-            quality={76}
-          />
+          <InteractiveModule
+            poster={mobile}
+            posterAlt={labels.screenshots}
+            summary={modules.summaryMobile}
+            pauseLabel={modules.pause}
+            resumeLabel={modules.resume}
+            ratio="9 / 19.5"
+            compact
+          >
+            <MobileModule t={t} lang={lang} />
+          </InteractiveModule>
         </div>
         <figcaption class="showcase-label" style="text-align: center;">
           {labels.mobile}

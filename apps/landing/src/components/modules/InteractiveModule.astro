@@ -27,6 +27,11 @@ interface Props {
   resumeLabel: string;
   /** CSS aspect-ratio of the box; must match the poster to avoid CLS. */
   ratio?: string;
+  /**
+   * Icon-only pause control, for demos that live in a narrow frame (the phone).
+   * The label stays in the accessibility tree through a visually hidden node.
+   */
+  compact?: boolean;
 }
 
 const {
@@ -36,11 +41,12 @@ const {
   pauseLabel,
   resumeLabel,
   ratio = "16 / 10",
+  compact = false,
 } = Astro.props;
 ---
 
 <div
-  class="interactive-module"
+  class:list={["interactive-module", compact && "interactive-module--compact"]}
   data-interactive-module
   style={`--module-ratio: ${ratio}`}
 >

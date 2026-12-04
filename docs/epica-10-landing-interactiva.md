@@ -294,11 +294,14 @@ Notas:
   dashboard del Hero. Pendiente de decisión antes de 10.7.
 - Orden de entrega: 10.3 en Showcase (entregada) → 10.4 dashboard → familia y
   suscripción → 10.7, que compone el Hero cuando exista el dashboard.
-- **La captura de Showcase ya está sustituida.** Se decidió así porque el módulo
-  pasó a ser una miniatura reconocible del dashboard (§6.1) y deja el Showcase con
-  contenido real en vez de una imagen. Revertirlo es un commit de una línea
-  (quitar `<TransactionModule>` del `InteractiveModule` de `Showcase.astro`) si se
-  prefiere esperar a 10.7.
+- **La captura de Showcase ya está sustituida**, en las dos piezas: el escritorio
+  es `TransactionModule` y el teléfono es `MobileModule`. Ya no hay capturas en el
+  Showcase: las dos son la app en marcha. La imagen solo sobrevive como poster para
+  quien navega sin JavaScript. Revertir cualquiera de las dos es quitar su módulo
+  del `InteractiveModule` correspondiente en `Showcase.astro`.
+- **`MobileModule` no tiene historia propia.** Sale de 10.7 («Showcase con
+  tarjetas») y de la decisión de sustituir la captura móvil; se estima dentro de
+  10.3 como el resto del showcase.
 
 ### 6.1 Fidelidad con la app
 
@@ -323,6 +326,15 @@ referencia: así el degradado se ve por los bordes y a través del panel.
 `AnimatedNumber` se ve en las tarjetas: al guardar, Saldo y Gastos cuentan hasta el
 valor nuevo (5.151,00 → 5.146,02 → … → 5.108,50).
 
+**El móvil también es la app, no una captura.** El teléfono del Showcase usa el
+mismo marco (`InteractiveModule`, variante compacta) y un `MobileModule` con la
+composición de la app: saludo, saldo con ingresos/gastos, últimas transacciones,
+progreso del presupuesto y barra de navegación inferior. Cada ciclo llega una
+transacción, la fila entra en la lista, el saldo cuenta y un aviso lo confirma. No
+hay cursor: en un teléfono se mueve el contenido, no el puntero. El botón de pausa
+pasa a icono (texto oculto solo visualmente, sigue en el árbol de accesibilidad)
+para no tapar la barra de navegación.
+
 ### Reglas de layout de un módulo
 
 - El módulo ocupa exactamente la caja del poster: mismo `aspect-ratio` y mismo
@@ -343,6 +355,11 @@ clase `js` del documento oculta el poster y muestra el módulo; sin JS ocurre lo
 contrario y el visitante ve la captura. No se usa `<noscript>` y el contenido no
 depende de JavaScript para aparecer.
 
+**Red de seguridad del revelado.** Si el `IntersectionObserver` de `[data-reveal]`
+no llega a informar (página restaurada, motor que lo limita, entrada de bfcache),
+lo que ya está en pantalla se revela a los 1,2 s y al volver por `pageshow`. Sin
+eso, una sección podía quedarse transparente y la página parecer vacía.
+
 **Movimiento reducido.** Con `prefers-reduced-motion: reduce` el controlador no
 arranca: pinta el estado final (transacción guardada, miembro unido, pago hecho)
 y deja el botón de pausa en estado «en pausa».
@@ -353,12 +370,12 @@ dura más de 5 s. Cada sección con módulos lleva un botón «Pausar animacione
 módulos también se pausan cuando salen del viewport (`IntersectionObserver`) y
 cuando la pestaña queda oculta (`visibilitychange`).
 
-**Cursor simulado.** Icono «cursor» de Icons8 (`BG7R3C9bJpCt`), PNG de 128 px en
-`src/assets/cursor.png`; licencia gratuita de Icons8 con atribución, anotada en la
-cabecera del componente y aquí. El SVG de esa ficha es de pago, así que se usa el
-PNG. Se posiciona con `transform: translate3d` sobre coordenadas del propio
-módulo, no por posiciones absolutas frágiles; si un objetivo está oculto en móvil
-(el chip de categoría) no se mueve, y al redimensionar vuelve a su sitio.
+**Cursor simulado.** Icono «cursor» de Icons8 (`BG7R3C9bJpCt`), inline en el
+componente como SVG: 0 peticiones y 0 bytes de raster, frente al PNG de 2,4 KB que
+se usaba antes. Licencia gratuita de Icons8 con atribución, anotada en la cabecera
+del componente y aquí. Se posiciona con `transform: translate3d` sobre coordenadas
+del propio módulo, no por posiciones absolutas frágiles; si un objetivo está oculto
+en móvil (el chip de categoría) no se mueve, y al redimensionar vuelve a su sitio.
 
 **Marcas.** Nada de logos de Netflix o Codex: iconos genéricos de AnimateIcons y
 textos «Streaming» / «AI tools». Los nombres de marca solo aparecerían con

@@ -185,6 +185,25 @@ const spanishHref = new URL(
         );
 
         targets.forEach((element) => observer.observe(element));
+
+        // Safety net: if the observer never reports (a restored page, an engine
+        // that throttles it, a bfcache entry), what is already on screen must
+        // still paint. Without this the page can stay fully transparent.
+        const revealVisible = () => {
+          targets.forEach((element) => {
+            if (element.classList.contains("is-revealed")) return;
+            const box = element.getBoundingClientRect();
+            if (box.top < window.innerHeight * 0.9 && box.bottom > 0) {
+              element.classList.add("is-revealed");
+              observer.unobserve(element);
+            }
+          });
+        };
+
+        window.setTimeout(revealVisible, 1200);
+        window.addEventListener("pageshow", (event) => {
+          if (event.persisted) revealVisible();
+        });
       })();
     </script>
   </body>
