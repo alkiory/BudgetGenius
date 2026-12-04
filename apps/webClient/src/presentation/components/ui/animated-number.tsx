@@ -7,9 +7,9 @@ import { useEffect, useRef, useState } from "react";
  * surface that shows money or totals behaves the same way: dashboard, reports,
  * income, payments, budgets and the backoffice.
  *
- * - Counts from the previous displayed value on updates and from zero on
- *   mount, so a figure that changes after a mutation travels to its new value
- *   instead of being repainted by a refetch.
+ * - Counts from the value already on screen (zero only on mount), so a figure
+ *   that changes after a mutation travels to its new value instead of being
+ *   repainted by a refetch.
  * - Every instance shares one `requestAnimationFrame` loop: a table with fifty
  *   amounts still runs a single frame callback, not fifty.
  * - `prefers-reduced-motion` renders the value directly.
@@ -19,33 +19,98 @@ import { useEffect, useRef, useState } from "react";
 
 type Tick = (now: number) => boolean;
 
-const ticks = new Set<Tick>();
-let frame = 0;
-
-function pump(now: number) {
-  frame = 0;
-  for (const tick of [...ticks]) {
-    if (!tick(now)) ticks.delete(tick);
-  }
-  if (ticks.size > 0) frame = requestAnimationFrame(pump);
+export interface Scheduler {
+  /** Current time, from the same clock as the timestamps passed to a tick. */
+  now(): number;
+  /** Runs `tick` every frame until it returns false; returns a cancel. */
+  schedule(tick: Tick): () => void;
 }
 
-function schedule(tick: Tick) {
-  ticks.add(tick);
-  if (!frame) frame = requestAnimationFrame(pump);
+/**
+ * One frame loop for every animated number on the page. A tick returning
+ * `false` leaves the loop; the loop stops when no tick is left.
+ */
+const sharedScheduler: Scheduler = (() => {
+  const ticks = new Set<Tick>();
+  let handle = 0;
 
-  return () => {
-    ticks.delete(tick);
-    if (ticks.size === 0 && frame) {
-      cancelAnimationFrame(frame);
-      frame = 0;
+  const pump = (time: number) => {
+    handle = 0;
+    for (const tick of [...ticks]) {
+      if (!tick(time)) ticks.delete(tick);
+    }
+    // A tick may have subscribed while this frame ran (and already queued the
+    // next frame); only queue one if nobody did.
+    if (ticks.size > 0 && handle === 0) {
+      handle = requestAnimationFrame(pump);
     }
   };
+
+  return {
+    now: () => performance.now(),
+    schedule(tick) {
+      ticks.add(tick);
+      if (handle === 0) handle = requestAnimationFrame(pump);
+
+      return () => {
+        ticks.delete(tick);
+        if (ticks.size === 0 && handle !== 0) {
+          cancelAnimationFrame(handle);
+          handle = 0;
+        }
+      };
+    },
+  };
+})();
+
+export interface CountOptions {
+  duration?: number;
+  reducedMotion?: boolean;
+  onValue: (value: number) => void;
+  /** Test seam: the component uses the shared, batched frame loop. */
+  scheduler?: Scheduler;
+}
+
+/**
+ * Counts `from` → `to` and reports every intermediate value.
+ *
+ * `from` is the value the number is currently showing, never an assumed zero,
+ * which is what makes a refetched total continue from what the user saw.
+ * Returns a cancel function; reduced motion (or an unchanged value) reports
+ * the final value immediately without scheduling a frame.
+ */
+export function countFrom(
+  from: number,
+  to: number,
+  {
+    duration = 900,
+    reducedMotion = false,
+    onValue,
+    scheduler = sharedScheduler,
+  }: CountOptions,
+): () => void {
+  if (from === to || duration <= 0 || reducedMotion) {
+    onValue(to);
+    return () => {};
+  }
+
+  const began = scheduler.now();
+
+  return scheduler.schedule((now) => {
+    const progress = Math.min(1, Math.max(0, (now - began) / duration));
+    // Ease-out cubic: fast first, settles softly on the exact figure.
+    const value =
+      progress >= 1 ? to : from + (to - from) * (1 - Math.pow(1 - progress, 3));
+
+    onValue(value);
+    return progress < 1;
+  });
 }
 
 function prefersReducedMotion() {
   return (
     typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
@@ -67,36 +132,15 @@ export function AnimatedNumber({
   useEffect(() => {
     if (!Number.isFinite(value)) return;
 
-    const from = displayed.current;
-
-    if (from === value || duration <= 0 || prefersReducedMotion()) {
-      displayed.current = value;
-      setDisplay(value);
-      return;
-    }
-
-    const began = performance.now();
-
-    return schedule((now) => {
-      const progress = Math.min(1, (now - began) / duration);
-      // Ease-out cubic: fast first, settles softly on the exact figure.
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const next = from + (value - from) * eased;
-
-      displayed.current = next;
-      setDisplay(next);
-
-      if (progress < 1) return true;
-
-      displayed.current = value;
-      setDisplay(value);
-      return false;
+    return countFrom(displayed.current, value, {
+      duration,
+      reducedMotion: prefersReducedMotion(),
+      onValue: (next) => {
+        displayed.current = next;
+        setDisplay(next);
+      },
     });
   }, [value, duration]);
 
-  return (
-    <span className={className}>
-      {format(Number.isFinite(value) ? display : value)}
-    </span>
-  );
+  return <span className={className}>{format(display)}</span>;
 }
