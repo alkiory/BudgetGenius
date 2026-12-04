@@ -886,6 +886,28 @@
     "heroTitleAccent1": "Money",
     "heroTitleBody": "with Clarity and",
     "heroTitleAccent2": "Control",
+    "interactiveModules": {
+      "pause": "Pause animation",
+      "resume": "Resume animation",
+      "summary": "Animated preview: a transaction is typed, saved, and added to the list while the balance updates.",
+      "transaction": {
+        "title": "New transaction",
+        "balance": "Balance",
+        "conceptField": "Description",
+        "conceptValue": "Dinner with friends",
+        "amountField": "Amount",
+        "amountValue": "42.50",
+        "categoryField": "Category",
+        "categoryValue": "Food",
+        "categoryAlt": "Transport",
+        "save": "Save",
+        "saved": "Saved",
+        "rowRent": "Rent",
+        "rowRentAmount": "-€480.00",
+        "rowSalary": "Salary",
+        "rowSalaryAmount": "+€2,150.00"
+      }
+    },
     "sectionFeatures": {
       "badge": "Features",
       "title": "Everything you need, nothing you don't",

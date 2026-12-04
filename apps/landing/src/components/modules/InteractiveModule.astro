@@ -1,0 +1,160 @@
+---
+/**
+ * InteractiveModule — the shell every landing demo lives in (10.2).
+ *
+ * Contract:
+ * - Renders the animated module inside `[data-module-stage]` (the default slot)
+ *   and a static poster behind it. With JavaScript the stage is what paints
+ *   first (the `js` class is set in the head before first paint), and the
+ *   poster is never shown or downloaded. Without JavaScript the poster is the
+ *   module: same box, same ratio, no hole.
+ * - The stage is invisible until the child controller adds `is-live` to this
+ *   element, so a script that never runs leaves the poster in place.
+ * - Picks up `prefers-reduced-motion`: the child renders its final frame and
+ *   the pause control reports "paused" and is disabled.
+ * - Runs only while visible (`IntersectionObserver`) and while the tab is
+ *   foregrounded, and exposes a pause button (WCAG 2.2.2). State is broadcast to
+ *   the child as a `module:state` CustomEvent with `detail.running`.
+ */
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  poster: ImageMetadata;
+  posterAlt: string;
+  summary: string;
+  pauseLabel: string;
+  resumeLabel: string;
+  /** CSS aspect-ratio of the box; must match the poster to avoid CLS. */
+  ratio?: string;
+}
+
+const {
+  poster,
+  posterAlt,
+  summary,
+  pauseLabel,
+  resumeLabel,
+  ratio = "16 / 10",
+} = Astro.props;
+---
+
+<div
+  class="interactive-module"
+  data-interactive-module
+  style={`--module-ratio: ${ratio}`}
+>
+  <div class="interactive-module__poster" data-module-poster>
+    <Image
+      src={poster}
+      alt={posterAlt}
+      format="webp"
+      widths={[420, 640, 900]}
+      sizes="(max-width: 960px) 92vw, 520px"
+      loading="lazy"
+      quality={78}
+    />
+  </div>
+
+  <div class="interactive-module__stage" data-module-stage>
+    <slot />
+  </div>
+
+  <p class="sr-only">{summary}</p>
+
+  <button
+    class="interactive-module__toggle"
+    type="button"
+    data-module-toggle
+    aria-pressed="false"
+    data-label-pause={pauseLabel}
+    data-label-resume={resumeLabel}
+  >
+    <span data-module-toggle-label>{pauseLabel}</span>
+  </button>
+</div>
+
+<script>
+  (() => {
+    const modules = Array.from(
+      document.querySelectorAll("[data-interactive-module]"),
+    );
+    if (!modules.length) return;
+
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    modules.forEach((element) => {
+      const toggle = element.querySelector("[data-module-toggle]");
+      const label = element.querySelector("[data-module-toggle-label]");
+
+      if (reduceMotion) {
+        element.classList.add("is-static");
+        if (toggle) {
+          toggle.setAttribute("aria-pressed", "true");
+          toggle.setAttribute("aria-disabled", "true");
+          element.classList.add("is-live");
+        }
+        if (label && toggle) {
+          label.textContent =
+            toggle.dataset.labelResume ?? label.textContent;
+        }
+        return;
+      }
+
+      let userPaused = false;
+      let inView = false;
+      let running = false;
+
+      element.dataset.moduleRunning = "false";
+
+      const setLabel = (isRunning) => {
+        if (!label || !toggle) return;
+        label.textContent = isRunning
+          ? (toggle.dataset.labelPause ?? label.textContent)
+          : (toggle.dataset.labelResume ?? label.textContent);
+      };
+
+      const emit = (next) => {
+        if (next === running) return;
+        running = next;
+        toggle?.setAttribute("aria-pressed", String(!next));
+        setLabel(next);
+        // The observer can fire before the child controller subscribes to the
+        // event, so the current state is also exposed on the element. Children
+        // read this attribute once at start-up.
+        element.dataset.moduleRunning = String(next);
+        element.classList.toggle("is-running", next);
+        element.dispatchEvent(
+          new CustomEvent("module:state", { detail: { running: next } }),
+        );
+      };
+
+      const sync = () => emit(!userPaused && inView && !document.hidden);
+
+      toggle?.addEventListener("click", () => {
+        userPaused = !userPaused;
+        sync();
+      });
+
+      if ("IntersectionObserver" in window) {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              inView = entry.isIntersecting;
+            });
+            sync();
+          },
+          { threshold: 0.35 },
+        );
+        observer.observe(element);
+      } else {
+        inView = true;
+        sync();
+      }
+
+      document.addEventListener("visibilitychange", sync);
+    });
+  })();
+</script>

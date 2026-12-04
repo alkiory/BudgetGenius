@@ -3,6 +3,8 @@ import { Image } from "astro:assets";
 import dashboard from "../assets/presentation_dashboard.png";
 import mobile from "../assets/dashboard_mobile.png";
 import { getCopy, ui, type Lang } from "../i18n";
+import InteractiveModule from "./modules/InteractiveModule.astro";
+import TransactionModule from "./modules/TransactionModule.astro";
 
 interface Props {
   t: ReturnType<typeof getCopy>;
@@ -11,6 +13,7 @@ interface Props {
 
 const { t, lang } = Astro.props;
 const labels = ui[lang];
+const modules = t.interactiveModules;
 ---
 
 <section class="section" id="showcase">
@@ -22,17 +25,15 @@ const labels = ui[lang];
 
     <div class="showcase-grid">
       <figure style="margin: 0;" data-reveal>
-        <div class="frame">
-          <Image
-            src={dashboard}
-            alt={t.dashboardTitle}
-            format="webp"
-            widths={[520, 760, 1040]}
-            sizes="(max-width: 960px) 92vw, 640px"
-            loading="lazy"
-            quality={76}
-          />
-        </div>
+        <InteractiveModule
+          poster={dashboard}
+          posterAlt={t.dashboardTitle}
+          summary={modules.summary}
+          pauseLabel={modules.pause}
+          resumeLabel={modules.resume}
+        >
+          <TransactionModule t={t} lang={lang} />
+        </InteractiveModule>
         <figcaption class="showcase-label">{labels.desktop}</figcaption>
       </figure>
 

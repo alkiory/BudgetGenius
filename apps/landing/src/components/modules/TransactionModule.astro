@@ -1,0 +1,343 @@
+---
+/**
+ * TransactionModule (10.3) — the visitor watches a cursor fill in a transaction
+ * and save it, and the row appears with the balance updated.
+ *
+ * Vanilla by decision (see docs/epica-10-landing-interactiva.md §4): no React.
+ * The panel is decorative, so it is hidden from assistive tech; the wrapper
+ * carries a text summary and the pause button. The backdrop is a hand-written
+ * WebGL shader (`src/lib/aurora-shader.ts`) that falls back to the CSS gradient
+ * when WebGL is missing.
+ */
+import { getCopy, type Lang } from "../../i18n";
+
+interface Props {
+  t: ReturnType<typeof getCopy>;
+  lang: Lang;
+}
+
+const { t, lang } = Astro.props;
+const copy = t.interactiveModules;
+const tx = copy.transaction;
+
+const locale = lang === "es" ? "es-ES" : "en-US";
+const currency = new Intl.NumberFormat(locale, {
+  style: "currency",
+  currency: "EUR",
+});
+const initialBalance = 5151;
+const amount = Number(tx.amountValue);
+---
+
+<div
+  class="tx"
+  data-transaction-module
+  aria-hidden="true"
+  data-tx-locale={locale}
+  data-tx-initial={initialBalance}
+  data-tx-amount-value={amount}
+  data-tx-value-concept={tx.conceptValue}
+  data-tx-value-amount={tx.amountValue}
+  data-tx-value-category={tx.categoryValue}
+>
+  <canvas class="tx__canvas" data-tx-canvas></canvas>
+
+  <div class="tx__panel">
+    <div class="tx__top">
+      <span class="tx__kicker">{tx.title}</span>
+      <span class="tx__balance">
+        <span class="tx__balance-label">{tx.balance}</span>
+        <span class="tx__balance-value" data-tx-balance>
+          {currency.format(initialBalance)}
+        </span>
+      </span>
+    </div>
+
+    <div class="tx__form">
+      <div class="tx__field">
+        <span class="tx__label">{tx.conceptField}</span>
+        <span class="tx__input">
+          <span data-tx-concept></span>
+          <i class="tx__caret"></i>
+        </span>
+      </div>
+
+      <div class="tx__field tx__field--amount">
+        <span class="tx__label">{tx.amountField}</span>
+        <span class="tx__input tx__input--amount">
+          <span class="tx__currency">€</span>
+          <span data-tx-amount></span>
+          <i class="tx__caret"></i>
+        </span>
+      </div>
+
+      <div class="tx__cats">
+        <span class="tx__label">{tx.categoryField}</span>
+        <span class="tx__cat" data-tx-category>{tx.categoryValue}</span>
+        <span class="tx__cat tx__cat--ghost">{tx.categoryAlt}</span>
+      </div>
+
+      <span class="tx__save" data-tx-save data-tx-saved={tx.saved}>
+        {tx.save}
+      </span>
+    </div>
+
+    <ul class="tx__list" data-tx-list>
+      <li class="tx__row">
+        <span>{tx.rowRent}</span>
+        <span class="tx__row-amount">{tx.rowRentAmount}</span>
+      </li>
+      <li class="tx__row">
+        <span>{tx.rowSalary}</span>
+        <span class="tx__row-amount tx__row-amount--in">{tx.rowSalaryAmount}</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="tx__cursor" data-tx-cursor>
+    <span class="tx__cursor-ring" data-tx-cursor-ring></span>
+    <span class="tx__cursor-dot"></span>
+  </div>
+</div>
+
+<script>
+  import { animateNumber } from "../../lib/animate-number";
+  import { createAurora, type Aurora } from "../../lib/aurora-shader";
+
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+
+  class TransactionDemo {
+    private root: HTMLElement;
+    private wrapper: HTMLElement | null;
+    private conceptEl: HTMLElement;
+    private amountEl: HTMLElement;
+    private categoryEl: HTMLElement;
+    private saveEl: HTMLElement;
+    private listEl: HTMLElement;
+    private balanceEl: HTMLElement;
+    private cursor: HTMLElement;
+    private ring: HTMLElement | null;
+    private aurora: Aurora | null;
+    private currency: Intl.NumberFormat;
+    private initialBalance: number;
+    private amountValue: number;
+    private concept: string;
+    private amountText: string;
+    private running: boolean;
+    private waiters: Array<() => void> = [];
+    private saveLabel: string;
+
+    constructor(root: HTMLElement) {
+      this.root = root;
+      this.wrapper = root.closest("[data-interactive-module]");
+      this.conceptEl = root.querySelector("[data-tx-concept]")!;
+      this.amountEl = root.querySelector("[data-tx-amount]")!;
+      this.categoryEl = root.querySelector("[data-tx-category]")!;
+      this.saveEl = root.querySelector("[data-tx-save]")!;
+      this.listEl = root.querySelector("[data-tx-list]")!;
+      this.balanceEl = root.querySelector("[data-tx-balance]")!;
+      this.cursor = root.querySelector("[data-tx-cursor]")!;
+      this.ring = root.querySelector("[data-tx-cursor-ring]");
+
+      this.initialBalance = Number(root.dataset.txInitial ?? 0);
+      this.amountValue = Number(root.dataset.txAmountValue ?? 0);
+      this.concept = root.dataset.txValueConcept ?? "";
+      this.amountText = root.dataset.txValueAmount ?? "";
+      this.saveLabel = this.saveEl.textContent?.trim() ?? "";
+      this.currency = new Intl.NumberFormat(root.dataset.txLocale ?? "en-US", {
+        style: "currency",
+        currency: "EUR",
+      });
+
+      // Without a wrapper there is no pause contract to honour. The wrapper
+      // publishes its current state as an attribute, because its observer can
+      // resolve before this script runs.
+      this.running = this.wrapper
+        ? this.wrapper.dataset.moduleRunning === "true"
+        : true;
+      this.wrapper?.classList.add("is-live");
+
+      const canvas = root.querySelector<HTMLCanvasElement>("[data-tx-canvas]");
+      this.aurora = canvas ? createAurora(canvas) : null;
+
+      // Wait one frame so the module has its final size before placing the
+      // cursor; the constructor can run before the hero grid settles.
+      requestAnimationFrame(() => this.placeCursor(0.12, 0.88));
+
+      if (reducedMotion) {
+        this.aurora?.render();
+        this.renderFinal();
+        return;
+      }
+
+      if (this.running) this.aurora?.start();
+
+      this.wrapper?.addEventListener("module:state", (event) => {
+        const detail = (event as CustomEvent<{ running: boolean }>).detail;
+        if (detail.running) this.resume();
+        else this.pause();
+      });
+
+      void this.run();
+    }
+
+    private placeCursor(xRatio: number, yRatio: number) {
+      const x = this.root.clientWidth * xRatio;
+      const y = this.root.clientHeight * yRatio;
+      this.cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }
+
+    private pause() {
+      this.running = false;
+      this.aurora?.stop();
+    }
+
+    private resume() {
+      this.running = true;
+      this.aurora?.start();
+      const waiters = this.waiters;
+      this.waiters = [];
+      waiters.forEach((resolve) => resolve());
+    }
+
+    private gate(): Promise<void> {
+      if (this.running) return Promise.resolve();
+      return new Promise((resolve) => this.waiters.push(resolve));
+    }
+
+    private wait(ms: number): Promise<void> {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    private async moveTo(target: Element) {
+      const rootBox = this.root.getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+      const from = this.cursor.style.transform || "translate3d(0px, 0px, 0)";
+      const to = `translate3d(${box.left - rootBox.left + box.width * 0.55}px, ${
+        box.top - rootBox.top + box.height * 0.62
+      }px, 0)`;
+
+      const animation = this.cursor.animate(
+        [{ transform: from }, { transform: to }],
+        {
+          duration: 680,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "forwards",
+        },
+      );
+
+      await animation.finished.catch(() => undefined);
+      this.cursor.style.transform = to;
+      animation.cancel();
+    }
+
+    private async click(target: Element) {
+      this.ring?.animate(
+        [
+          { transform: "translate(-50%, -50%) scale(1)", opacity: 0.85 },
+          { transform: "translate(-50%, -50%) scale(0.55)", opacity: 0.4 },
+          { transform: "translate(-50%, -50%) scale(1)", opacity: 0.85 },
+        ],
+        { duration: 260, easing: "ease-out" },
+      );
+
+      target.classList.add("is-pressed");
+      await this.wait(180);
+      target.classList.remove("is-pressed");
+    }
+
+    private async type(element: HTMLElement, text: string) {
+      element.textContent = "";
+      element.classList.add("is-typing");
+
+      for (const char of text) {
+        await this.gate();
+        element.textContent += char;
+        await this.wait(42);
+      }
+
+      element.classList.remove("is-typing");
+    }
+
+    private async run() {
+      for (;;) {
+        await this.gate();
+        this.reset();
+        await this.wait(400);
+
+        await this.moveTo(this.conceptEl);
+        await this.type(this.conceptEl, this.concept);
+        await this.wait(240);
+
+        await this.moveTo(this.amountEl);
+        await this.type(this.amountEl, this.amountText);
+        await this.wait(240);
+
+        await this.moveTo(this.categoryEl);
+        await this.click(this.categoryEl);
+        this.categoryEl.classList.add("is-picked");
+        await this.wait(320);
+
+        await this.moveTo(this.saveEl);
+        await this.click(this.saveEl);
+        this.commit(false);
+        await this.wait(3200);
+      }
+    }
+
+    private reset() {
+      this.conceptEl.textContent = "";
+      this.amountEl.textContent = "";
+      this.categoryEl.classList.remove("is-picked");
+      this.root.querySelector(".tx__row--new")?.remove();
+      this.balanceEl.textContent = this.currency.format(this.initialBalance);
+      this.saveEl.textContent = this.saveLabel;
+      this.root.classList.remove("is-done");
+      this.placeCursor(0.12, 0.88);
+    }
+
+    private renderFinal() {
+      this.conceptEl.textContent = this.concept;
+      this.amountEl.textContent = this.amountText;
+      this.categoryEl.classList.add("is-picked");
+      this.commit(true);
+    }
+
+    private commit(instant: boolean) {
+      const row = document.createElement("li");
+      row.className = "tx__row tx__row--new";
+
+      const label = document.createElement("span");
+      label.textContent = this.concept;
+
+      const amount = document.createElement("span");
+      amount.className = "tx__row-amount";
+      amount.textContent = `-${this.currency.format(this.amountValue)}`;
+
+      row.append(label, amount);
+      this.listEl.prepend(row);
+
+      const target = this.initialBalance - this.amountValue;
+      const format = (value: number) => this.currency.format(value);
+
+      if (instant) {
+        this.balanceEl.textContent = format(target);
+      } else {
+        animateNumber(this.balanceEl, target, {
+          from: this.initialBalance,
+          duration: 900,
+          format,
+        });
+      }
+
+      this.saveEl.textContent = this.saveEl.dataset.txSaved ?? this.saveLabel;
+      this.root.classList.add("is-done");
+    }
+  }
+
+  document
+    .querySelectorAll<HTMLElement>("[data-transaction-module]")
+    .forEach((root) => new TransactionDemo(root));
+</script>

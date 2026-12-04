@@ -886,6 +886,28 @@
     "heroTitleAccent1": "dinero",
     "heroTitleBody": "con claridad y",
     "heroTitleAccent2": "control",
+    "interactiveModules": {
+      "pause": "Pausar animación",
+      "resume": "Reanudar animación",
+      "summary": "Vista animada: se escribe una transacción, se guarda y aparece en la lista mientras el saldo se actualiza.",
+      "transaction": {
+        "title": "Nueva transacción",
+        "balance": "Saldo",
+        "conceptField": "Concepto",
+        "conceptValue": "Cena con amigos",
+        "amountField": "Importe",
+        "amountValue": "42,50",
+        "categoryField": "Categoría",
+        "categoryValue": "Comida",
+        "categoryAlt": "Transporte",
+        "save": "Guardar",
+        "saved": "Guardado",
+        "rowRent": "Alquiler",
+        "rowRentAmount": "-480,00 €",
+        "rowSalary": "Nómina",
+        "rowSalaryAmount": "+2.150,00 €"
+      }
+    },
     "sectionFeatures": {
       "badge": "Funciones",
       "title": "Todo lo que necesitas, nada que sobre",
