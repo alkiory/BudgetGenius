@@ -90,7 +90,9 @@ describe('AuthService', () => {
     const passwordResetRepositoryMock = {
       saveToken: jest.fn().mockResolvedValue({}),
       findToken: jest.fn(),
-      deleteToken: jest.fn().mockResolvedValue(undefined),
+      // `deleteToken` reports whether it actually removed the row; `true` by
+      // default so the happy path behaves like a first, unspent use.
+      deleteToken: jest.fn().mockResolvedValue(true),
     };
     const loggerMock = {
       log: jest.fn(),
@@ -415,9 +417,16 @@ describe('AuthService', () => {
     // Access tokens already issued for the account are dead as well.
     expect(tokenEpochMock.bump).toHaveBeenCalledWith(user.id);
 
-    // Token must be deleted so it can't be reused.
+    // Token must be deleted so it can't be reused...
     expect(passwordResetRepositoryMock.deleteToken).toHaveBeenCalledWith(
       'tok-1',
+    );
+    // ...and consumed BEFORE the password write, so a replay of the same link
+    // cannot race this request into a second reset.
+    expect(
+      passwordResetRepositoryMock.deleteToken.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      (userRepository.updateUser as jest.Mock).mock.invocationCallOrder[0],
     );
   });
 
@@ -491,6 +500,32 @@ describe('AuthService', () => {
     expect(passwordResetRepositoryMock.deleteToken).toHaveBeenCalledWith(
       'tok-old',
     );
+  });
+
+  it('should reject reset-password when the token was already consumed (single use)', async () => {
+    const passwordResetRepositoryMock = (authService as any)
+      .passwordResetRepository as any;
+
+    // Two requests can both find the row (fresh, inside the TTL); only the
+    // one whose DELETE reports `affected === 1` may change the password.
+    passwordResetRepositoryMock.findToken.mockResolvedValueOnce({
+      id: 'tok-spent',
+      email: user.email,
+      token: 'alreadyspent-token',
+      createdAt: new Date(),
+    });
+    passwordResetRepositoryMock.deleteToken.mockResolvedValueOnce(false);
+
+    await expect(
+      authService.resetPassword({
+        token: 'alreadyspent-token',
+        newPassword: 'NewP4ssword!',
+      } as ResetPasswordDto),
+    ).rejects.toMatchObject({ status: 400 });
+
+    // The losing request MUST not touch the password or the sessions.
+    expect(userRepository.updateUser).not.toHaveBeenCalled();
+    expect(tokenEpochMock.bump).not.toHaveBeenCalled();
   });
 
   // ─── Signup (idempotent + conflict on takeover) ─────────────────────────

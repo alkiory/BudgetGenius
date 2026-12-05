@@ -19,7 +19,16 @@ export class PasswordResetRepository {
     return this.repo.findOne({ where: { token } });
   }
 
-  async deleteToken(id: string): Promise<void> {
-    await this.repo.delete(id);
+  /**
+   * Borra el token y dice si esta llamada lo borró de verdad.
+   *
+   * Ese booleano es la puerta de un solo uso: de dos peticiones concurrentes
+   * con el mismo enlace, solo la que recibe `affected === 1` puede seguir y
+   * cambiar la contraseña. Un `DELETE` que no afecta filas significa que otra
+   * petición ya lo gastó.
+   */
+  async deleteToken(id: string): Promise<boolean> {
+    const result = await this.repo.delete(id);
+    return (result.affected ?? 0) > 0;
   }
 }

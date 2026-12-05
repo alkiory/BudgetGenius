@@ -923,6 +923,20 @@ export class AuthService {
       throw new BadRequestException('🛑 Reset token expired');
     }
 
+    // El token se consume ANTES de tocar la contraseña, y `deleteToken`
+    // informa de si esta llamada lo borró. Así el enlace es de un solo uso
+    // también en concurrencia: dos pestañas (o alguien reenviando la URL)
+    // pueden pasar las dos por `findToken`, pero solo una recibe
+    // `affected === 1`; la otra se queda en el mismo 400 que un token
+    // inválido. Consumirlo primero implica que un fallo posterior obliga a
+    // pedir un enlace nuevo, que es el lado seguro del intercambio.
+    const consumed = await this.passwordResetRepository.deleteToken(
+      resetToken.id,
+    );
+    if (!consumed) {
+      throw new BadRequestException('🛑 Invalid token');
+    }
+
     const user = await this.userRepository.findByEmail(resetToken.email);
     if (!user) {
       throw new NotFoundException('⚠️ User not found');
@@ -944,8 +958,6 @@ export class AuthService {
     // The reset also has to end the access tokens already out there: a stolen
     // seven-day JWT would otherwise outlive the recovery.
     await this.tokenEpoch.bump(user.id);
-
-    await this.passwordResetRepository.deleteToken(resetToken.id);
 
     this.logger.log(`🔑 Password reset successfully for user ${user.email}`);
     return { message: '🔑 Password reset successfully' };
