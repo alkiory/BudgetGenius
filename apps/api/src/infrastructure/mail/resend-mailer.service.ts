@@ -2,12 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import { LoggingService } from '@infrastructure/log/logger.service';
+import {
+  renderCampaignEmail,
+  renderTransactionalEmail,
+  type TransactionalEmails,
+  type TransactionalTemplate,
+} from './email-templates';
 
 /**
- * Resend-based transactional mailer for BudgetGenius.
+ * Resend-based transactional mailer for My Kinyuu.
  *
- * Used by `AuthService.requestPasswordReset` to deliver the password
- * recovery link via Resend's HTTP API (no SMTP setup required).
+ * Delivers the password recovery link through Resend's HTTP API (no SMTP
+ * setup required) and is the single transport for every outbound message.
+ * Templates are rendered by `email-templates.ts`; this service only owns the
+ * client, the sender, the counters and the failure path.
  *
  * Provider resolution: RESEND_API_KEY env var. Resend's free tier ships
  * from `onboarding@resend.dev` until a custom domain is verified in
@@ -77,7 +85,7 @@ export class ResendMailerService {
     this.client = new Resend(apiKey);
     this.from =
       configService.get<string>('MAIL_FROM') ??
-      'BudgetGenius <onboarding@resend.dev>';
+      'My Kinyuu <onboarding@resend.dev>';
 
     // Resend's sandbox sender only delivers to the address that owns the
     // Resend account (see https://resend.com/docs/send-with-nodejs): using it
@@ -119,42 +127,26 @@ export class ResendMailerService {
   }
 
   /**
+   * Send a registered transactional template. The template name and its data
+   * are typed by `TransactionalEmails`, so a missing field is a compile error
+   * instead of a broken email at send time.
+   */
+  async sendTransactional<K extends TransactionalTemplate>(
+    to: string,
+    template: K,
+    data: TransactionalEmails[K],
+  ): Promise<string> {
+    const { subject, html, label } = renderTransactionalEmail(template, data);
+    return this.deliver(to, subject, html, label);
+  }
+
+  /**
    * Send a password-reset email. The reset URL must be fully qualified
    * (https://…). Returns the Resend message id; throws on transport
    * error so the caller (AuthService) can surface a 5xx.
-   *
-   * Counter semantics:
-   *  - `mailerAttempts` increments on every call (success OR failure).
-   *  - `mailerSuccesses` increments exclusively on confirmed send.
-   *  - `mailerFailures` increments on either a Resend API error or an
-   *    SDK/network exception.
-   * The same call NEVER lands in both successes and failures — the
-   * early-return guards enforce this.
    */
   async sendPasswordReset(to: string, resetUrl: string): Promise<string> {
-    const subject = '🔐 Restablece tu contraseña de BudgetGenius';
-    const html = `
-      <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: auto;">
-        <h2 style="color: #1a73e8;">Restablece tu contraseña</h2>
-        <p>Hola,</p>
-        <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta en BudgetGenius.
-           Si no fuiste tú, puedes ignorar este mensaje — tu contraseña seguirá siendo la misma.</p>
-        <p style="margin: 32px 0; text-align: center;">
-          <a href="${resetUrl}"
-             style="background-color: #1a73e8; color: white; padding: 12px 24px;
-                    text-decoration: none; border-radius: 6px; display: inline-block;">
-            Restablecer contraseña
-          </a>
-        </p>
-        <p>O copia y pega este enlace en tu navegador:</p>
-        <p style="word-break: break-all; color: #555;">${resetUrl}</p>
-        <p style="color: #999; font-size: 12px; margin-top: 32px;">
-          Este enlace expira en 1 hora. Por tu seguridad, después de usarlo ya no servirá.
-        </p>
-      </div>
-    `;
-
-    return this.deliver(to, subject, html, 'Password reset email');
+    return this.sendTransactional(to, 'password-reset', { resetUrl });
   }
 
   /**
@@ -171,8 +163,8 @@ export class ResendMailerService {
     text: string,
     locale: 'es' | 'en' = 'es',
   ): Promise<string> {
-    const html = campaignHtml(subject, text, locale);
-    return this.deliver(to, subject, html, 'Campaign email');
+    const rendered = renderCampaignEmail(subject, text, locale);
+    return this.deliver(to, rendered.subject, rendered.html, rendered.label);
   }
 
   /**
@@ -228,47 +220,3 @@ export class ResendMailerService {
     return messageId ?? 'unknown';
   }
 }
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
-/** Branded wrapper for campaign copy; every paragraph is escaped text. */
-const campaignHtml = (
-  subject: string,
-  text: string,
-  locale: 'es' | 'en',
-): string => {
-  const paragraphs = text
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean)
-    .map(
-      (paragraph) =>
-        `<p style="margin: 0 0 16px;">${escapeHtml(paragraph).replace(
-          /\n/g,
-          '<br />',
-        )}</p>`,
-    )
-    .join('');
-
-  return `
-    <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: auto; color: #0f172a;">
-      <h1 style="font-size: 22px; margin: 0 0 20px; color: #0f766e;">${escapeHtml(
-        subject,
-      )}</h1>
-      ${paragraphs}
-      <p style="color: #94a3b8; font-size: 12px; margin-top: 32px;">
-        ${
-          locale === 'en'
-            ? 'You receive this email because you turned on marketing emails in My Kinyuu. You can turn them off in your profile, under Notification Preferences.'
-            : 'Recibes este correo porque activaste los correos de marketing en My Kinyuu. Puedes desactivarlos en tu perfil, en Preferencias de Notificaciones.'
-        }
-      </p>
-    </div>
-  `;
-};
