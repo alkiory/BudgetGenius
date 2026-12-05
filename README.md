@@ -732,6 +732,31 @@ The earlier Google Cloud VM target (`docker-compose.gce.yml`,
 `scripts/gce-setup.sh`) has been removed: this stack is the only supported
 production deployment.
 
+#### Domain and brand URLs
+
+`brand.config.json` at the repository root is the single source of truth for
+the public origin and the hosts that still redirect to it:
+
+| Field | Consumers |
+|-------|-----------|
+| `origin` | Astro `site` (canonical, `og:url`, sitemap, robots, llms.txt), SPA fallbacks, API CORS defaults |
+| `legacyOrigins` | Canonical-host redirect in the SPA and the landing, API CORS allow-list |
+
+Changing the domain is one edit in that file. `VITE_PUBLIC_SITE_URL` (web
+build) and `PUBLIC_SITE_URL` (API) remain per-deployment overrides.
+`apps/api/src/config/brand.ts` mirrors the file because the API build cannot
+reach the repo root; `apps/api/test/brand-config.spec.ts` fails if they drift.
+
+Firebase evaluates `redirects`/`rewrites` per site, not per hostname, so the
+old `*.web.app` host cannot be 301'd from `firebase.json` while it serves the
+same site. Both hosts serve the same bundle: the SPA's
+`resolveCanonicalRedirect` and the inline guard in the landing layout move the
+legacy origin to the canonical one, preserving path, query and hash. A true
+HTTP 301 would need a second Hosting site, which this project does not use.
+Attaching `mykinyuu.alkiory.com` to the existing Hosting site, adding it to
+Firebase Auth → Settings → Authorized domains, and the Namecheap DNS records
+are console/DNS steps, not repository changes.
+
 #### Required secrets and variables
 
 The **Deploy** workflow publishes the web build only — the API credentials live

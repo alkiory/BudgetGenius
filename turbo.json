@@ -1,5 +1,6 @@
 {
   "$schema": "https://v2-11-13.turborepo.dev/schema.json",
+  "globalDependencies": ["brand.config.json"],
   "tasks": {
     "dev": {
       "persistent": true,

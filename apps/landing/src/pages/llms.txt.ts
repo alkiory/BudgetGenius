@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { BRAND_ORIGIN } from "../brand";
 
 /**
  * A short map for assistants that read the site on someone's behalf: what the
@@ -6,7 +7,7 @@ import type { APIRoute } from "astro";
  * Plain Markdown, as llms.txt expects.
  */
 export const GET: APIRoute = ({ site }) => {
-  const base = site ?? new URL("https://budgetgenius.com");
+  const base = site ?? BRAND_ORIGIN;
   const link = (path: string) => new URL(path, base).href;
 
   const body = `# My Kinyuu

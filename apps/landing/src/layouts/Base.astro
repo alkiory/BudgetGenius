@@ -4,6 +4,7 @@ import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import CookieConsent from "../components/CookieConsent.astro";
 import { ui, type Lang } from "../i18n";
+import { BRAND } from "../brand";
 
 interface Props {
   lang: Lang;
@@ -28,6 +29,20 @@ const spanishHref = new URL(
 <!doctype html>
 <html lang={lang} data-theme="dark">
   <head>
+    <!-- Legacy Firebase Hosting host → canonical origin. Firebase applies
+         redirects per site, not per hostname, so the landing carries the same
+         guard as the SPA; it runs before any other resource is fetched. -->
+    <script is:inline define:vars={{ canonicalOrigin: BRAND.origin, legacyOrigins: BRAND.legacyOrigins }}>
+      (() => {
+        if (!legacyOrigins.includes(window.location.origin)) return;
+        window.location.replace(
+          canonicalOrigin +
+            window.location.pathname +
+            window.location.search +
+            window.location.hash,
+        );
+      })();
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>

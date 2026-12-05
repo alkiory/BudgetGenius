@@ -1,5 +1,7 @@
 import { ThemeProvider } from "@adapters/hooks/themeContext";
 import { store } from "@adapters/store/rootStore";
+import { BRAND, PUBLIC_SITE_URL } from "@infrastructure/brand";
+import { resolveCanonicalRedirect } from "@infrastructure/canonical-origin";
 import { initI18n } from "@infrastructure/i18n/i18n";
 import { queryClient } from "@infrastructure/queryClient";
 import { RoutePageViews } from "@presentation/components/analytics/route-page-views";
@@ -41,4 +43,19 @@ async function bootstrap() {
   );
 }
 
-void bootstrap();
+// The legacy Firebase Hosting host keeps serving this bundle so old links,
+// bookmarks and QR codes do not break. Firebase cannot 301 per hostname, so
+// the bundle itself moves the legacy origin to the canonical one without
+// dropping the path, query or hash. Local dev and the Capacitor WebView never
+// match `legacyOrigins`, so the guard is a no-op there.
+const canonicalRedirect = resolveCanonicalRedirect(
+  window.location,
+  PUBLIC_SITE_URL,
+  BRAND.legacyOrigins,
+);
+
+if (canonicalRedirect) {
+  window.location.replace(canonicalRedirect);
+} else {
+  void bootstrap();
+}
