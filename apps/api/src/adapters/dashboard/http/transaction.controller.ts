@@ -2,6 +2,7 @@ import { CreateTransactionDto } from '@application/dashboard/dto/create-transact
 import { ImportTransactionsDto } from '@application/dashboard/dto/import-transactions.dto';
 import { UpdateTransactionDto } from '@application/dashboard/dto/update-transaction.dto';
 import { TransactionExportService } from '@application/dashboard/services/transaction-export.service';
+import { ExportDeliveryService } from '@application/dashboard/services/export-delivery.service';
 import {
   ExportFormat,
   resolveExportLocale,
@@ -47,6 +48,7 @@ export class TransactionController {
   constructor(
     private readonly transactionService: TransactionService,
     private readonly transactionExportService: TransactionExportService,
+    private readonly exportDelivery: ExportDeliveryService,
     private readonly logger: LoggingService,
   ) {}
 
@@ -148,7 +150,10 @@ export class TransactionController {
     required: false,
   })
   @ApiResponse({ status: 201, description: 'Transactions imported' })
-  @ApiResponse({ status: 409, description: 'Idempotency-Key reused with a different payload' })
+  @ApiResponse({
+    status: 409,
+    description: 'Idempotency-Key reused with a different payload',
+  })
   async importTransactions(
     @Body() dto: ImportTransactionsDto,
     @Req() req,
@@ -330,6 +335,15 @@ export class TransactionController {
     );
     res.setHeader('Content-Length', payload.buffer.length.toString());
     res.send(payload.buffer);
+
+    // El correo con el enlace de 7 días no retrasa la descarga: se lanza sin
+    // esperarlo y el servicio captura sus propios errores (incluida la
+    // preferencia del usuario, que puede silenciar estos avisos).
+    void this.exportDelivery.notifyReady({
+      userId: req.user.userId,
+      email: req.user.email,
+      payload,
+    });
   }
 
   // #endregion Get Transactions

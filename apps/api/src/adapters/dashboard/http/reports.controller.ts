@@ -21,6 +21,7 @@ import {
   ReportFormat,
 } from '@application/dashboard/services/report-export.service';
 import { resolveExportLocale } from '@application/dashboard/services/export/export-kit';
+import { ExportDeliveryService } from '@application/dashboard/services/export-delivery.service';
 import { ReportService } from '@application/dashboard/services/reports.service';
 
 @ApiTags('reports')
@@ -30,6 +31,7 @@ export class ReportsController {
   constructor(
     private svc: ReportService,
     private exportSvc: ReportExportService,
+    private exportDelivery: ExportDeliveryService,
   ) {}
 
   @Get('overview')
@@ -46,16 +48,29 @@ export class ReportsController {
     @Req() req,
   ) {
     if (start || end) {
-      if (!start || !end) throw new BadRequestException('Both start and end are required.');
+      if (!start || !end)
+        throw new BadRequestException('Both start and end are required.');
       const startDate = new Date(start);
       const endDate = new Date(end);
-      if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate >= endDate) {
+      if (
+        Number.isNaN(startDate.getTime()) ||
+        Number.isNaN(endDate.getTime()) ||
+        startDate >= endDate
+      ) {
         throw new BadRequestException('Invalid report date range.');
       }
-      return this.svc.getOverviewForRange({ start: startDate, end: endDate, userId: req.user.userId });
+      return this.svc.getOverviewForRange({
+        start: startDate,
+        end: endDate,
+        userId: req.user.userId,
+      });
     }
-    if (!year || !Number.isFinite(Number(year))) throw new BadRequestException('Provide a year or a date range.');
-    return this.svc.getOverview({ year: Number(year), userId: req.user.userId });
+    if (!year || !Number.isFinite(Number(year)))
+      throw new BadRequestException('Provide a year or a date range.');
+    return this.svc.getOverview({
+      year: Number(year),
+      userId: req.user.userId,
+    });
   }
 
   @Get('categories')
@@ -79,14 +94,29 @@ export class ReportsController {
   @ApiResponse({ status: 200 })
   @ApiQuery({ name: 'start', required: false })
   @ApiQuery({ name: 'end', required: false })
-  getWeekly(@Query('start') start: string, @Query('end') end: string, @Req() req) {
-    if (Boolean(start) !== Boolean(end)) throw new BadRequestException('Both start and end are required.');
+  getWeekly(
+    @Query('start') start: string,
+    @Query('end') end: string,
+    @Req() req,
+  ) {
+    if (Boolean(start) !== Boolean(end))
+      throw new BadRequestException('Both start and end are required.');
     const startDate = start ? new Date(start) : undefined;
     const endDate = end ? new Date(end) : undefined;
-    if (startDate && endDate && (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate >= endDate)) {
+    if (
+      startDate &&
+      endDate &&
+      (Number.isNaN(startDate.getTime()) ||
+        Number.isNaN(endDate.getTime()) ||
+        startDate >= endDate)
+    ) {
       throw new BadRequestException('Invalid report date range.');
     }
-    return this.svc.getWeekly({ userId: req.user.userId, start: startDate, end: endDate });
+    return this.svc.getWeekly({
+      userId: req.user.userId,
+      start: startDate,
+      end: endDate,
+    });
   }
 
   @Get('savings')
@@ -199,5 +229,13 @@ export class ReportsController {
     res.setHeader('Content-Length', payload.buffer.length.toString());
     // Disable Nest's auto-content-length recomputation; we already set it.
     res.send(payload.buffer);
+
+    // Best-effort, como en la exportación de movimientos: el archivo ya se
+    // está enviando y el aviso respeta la preferencia de correo del usuario.
+    void this.exportDelivery.notifyReady({
+      userId,
+      email: req.user.email,
+      payload,
+    });
   }
 }

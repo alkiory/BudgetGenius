@@ -60,3 +60,7 @@ Thumbs.db
 # Backoffice uploads (runtime files, not source)
 /uploads/
 apps/api/uploads/
+
+# Export copies linked from the "export ready" email (7-day buffer)
+/exports/
+apps/api/exports/
