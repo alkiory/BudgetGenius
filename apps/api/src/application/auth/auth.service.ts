@@ -888,10 +888,14 @@ export class AuthService {
 
     await this.mailer.sendPasswordReset(user.email, resetUrl);
 
-    // Still log the URL in dev so it's grep-able when debugging locally
-    // (Resend's sent inbox also shows the message, but a console line
-    // speeds up "did the call even fire?" triage).
-    this.logger.log(`🔗 Password reset URL for ${user.email}: ${resetUrl}`);
+    // El enlace lleva el token en claro: fuera de desarrollo no puede quedar
+    // en los logs, donde lo leería cualquiera con acceso a ellos y seguiría
+    // siendo una credencial válida durante una hora. En local se registra para
+    // poder copiarlo sin abrir el buzón; en el resto de entornos basta el id
+    // de Resend que ya imprime el mailer para rastrear el envío.
+    if (this.configService.get<string>('NODE_ENV') === 'development') {
+      this.logger.log(`🔗 Password reset URL for ${user.email}: ${resetUrl}`);
+    }
 
     return {
       message: '📨 Recovery link sent to your email',
