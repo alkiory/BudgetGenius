@@ -31,6 +31,10 @@
 
 import { Logger } from '@nestjs/common';
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
+import {
+  DEFAULT_PUBLIC_SITE_URL,
+  LEGACY_PUBLIC_SITE_URLS,
+} from './config/brand';
 
 const corsLogger = new Logger('CORS');
 
@@ -38,8 +42,10 @@ const corsLogger = new Logger('CORS');
 // is declared in the FRONTEND_URL env var so deployment-specific
 // domains can be added without code changes.
 export const PRODUCTION_DEFAULT_ORIGINS = [
-  'https://budgetgeniusia.web.app',
-  'https://budgetgeniusia.firebaseapp.com',
+  // Canonical brand origin, from `apps/api/src/config/brand.ts`.
+  DEFAULT_PUBLIC_SITE_URL,
+  // Firebase Hosting hosts that keep serving the app during the transition.
+  ...LEGACY_PUBLIC_SITE_URLS,
   // Capacitor mobile APK origins.
   //   - https://localhost: Capacitor 4+ with androidScheme: 'https' (current default in
   //     mobile/capacitor.config.ts). The Android WebView origin is the host loopback.

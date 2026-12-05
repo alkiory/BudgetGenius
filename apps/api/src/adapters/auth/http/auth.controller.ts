@@ -34,6 +34,7 @@ import {
 } from '@nestjs/swagger';
 import { LoginDto } from '@application/auth/dto/login.dto';
 import { CookieService } from '@infrastructure/config/cookie.service';
+import { DEFAULT_PUBLIC_SITE_URL } from '../../../config/brand';
 import { AuthGuard } from '@nestjs/passport';
 import { User } from '@domain/user/user.entity';
 import { toPublicUser } from '@application/user/public-user';
@@ -123,7 +124,7 @@ export class AuthController {
       this.logger.error(`🚨 Falló el OAuth de Google: ${error.message}`);
       const fallbackUrl =
         this.configService.get<string>('NODE_ENV') === 'production'
-          ? 'https://budgetgeniusia.web.app'
+          ? DEFAULT_PUBLIC_SITE_URL
           : 'http://localhost:5173';
       const frontendUrl =
         this.configService.get<string>('FRONTEND_URL')?.split(',')[0]?.trim() ||

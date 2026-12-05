@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@infrastructure/brand";
 import { isNativePlatform } from "@infrastructure/native";
 import { resolveLandingBase } from "./landing";
 
@@ -88,11 +89,9 @@ export const APP_PATHS = {
  * landing runs on :4321, so anchor links need that origin; production serves
  * the static page from the same origin. Set VITE_LANDING_URL to override.
  */
-const publicSite =
-  import.meta.env.VITE_PUBLIC_SITE_URL ?? "https://budgetgeniusia.web.app";
 const landingBase = () =>
   isNativePlatform()
-    ? publicSite
+    ? PUBLIC_SITE_URL
     : resolveLandingBase(import.meta.env.VITE_LANDING_URL, import.meta.env.DEV);
 
 export const landingHref = (path: string) => `${landingBase()}${path}`;

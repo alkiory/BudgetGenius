@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { BRAND_ORIGIN } from "../brand";
 
 /**
  * Crawl rules for the public landing. The signed-in app and its auth screens
@@ -35,7 +36,7 @@ const BLOCKED_AGENTS = [
 ];
 
 export const GET: APIRoute = ({ site }) => {
-  const base = site ?? new URL("https://budgetgenius.com");
+  const base = site ?? BRAND_ORIGIN;
   const sitemap = new URL("/sitemap.xml", base).href;
 
   const allowed = ALLOWED_AGENTS.map(
