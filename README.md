@@ -1032,7 +1032,7 @@ JWT_SECRET=<generate-with-openssl-rand-hex-32>
 # Password recovery email (Resend)
 # Required for the API to boot; the sandbox sender only reaches the account owner.
 RESEND_API_KEY=re_xxxxxxxxx
-MAIL_FROM="BudgetGenius <no-reply@your-verified-domain>"
+MAIL_FROM="My Kinyuu <no-reply@alkiory.com>"
 
 # Redis (localhost for local dev; Docker overrides to 'redis' via compose)
 REDIS_HOST=localhost
@@ -1296,7 +1296,8 @@ Delivery goes through `ResendMailerService` ([Resend Node SDK docs](https://rese
 2. **Create an API key** at <https://resend.com/api-keys> with *Sending access*
    and set `RESEND_API_KEY` in `apps/api/.env.*`.
 3. **Set `MAIL_FROM`** to a sender on the verified domain, e.g.
-   `MAIL_FROM="BudgetGenius <no-reply@budgetgenius.com>"`.
+   `MAIL_FROM="My Kinyuu <no-reply@alkiory.com>"`. The DNS record status and
+   the transactional template API are documented in [docs/emails.md](docs/emails.md).
 4. Keep `FRONTEND_URL` pointing at the origin users open (comma-separated
    origins are accepted; the first one builds the link).
 

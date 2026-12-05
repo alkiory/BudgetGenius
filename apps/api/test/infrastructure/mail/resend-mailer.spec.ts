@@ -100,6 +100,26 @@ describe('ResendMailerService — sent-counter contract', () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 
+  it('sendTransactional renders the requested template through the same transport', async () => {
+    sendMock.mockResolvedValueOnce({ data: { id: 'tx-1' }, error: null });
+
+    const id = await service.sendTransactional(
+      'test@example.com',
+      'password-reset',
+      { resetUrl: 'https://example.com/reset?token=1' },
+    );
+
+    expect(id).toBe('tx-1');
+    expect(sendMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'test@example.com',
+        subject: expect.stringContaining('My Kinyuu'),
+        html: expect.stringContaining('https://example.com/reset?token=1'),
+      }),
+    );
+    expect((service as any).mailerSuccesses).toBe(1);
+  });
+
   it('increments attempts AND failures on a Resend API error (no double-count)', async () => {
     sendMock.mockResolvedValueOnce({
       data: null,
