@@ -131,6 +131,11 @@
     "resetLinkSent": "We've sent a password reset link to your email address",
     "checkSpamFolder": "If you don't see the email in your inbox, please check your spam folder. The link will expire in 24 hours.",
     "returnToLogin": "Return to login",
+    "verifyEmailTitle": "Confirming your email",
+    "verifyingEmail": "We are confirming your email…",
+    "emailVerified": "Email confirmed",
+    "emailVerifiedBody": "Your account is confirmed. You can start using My Kinyuu.",
+    "verificationFailed": "We could not confirm your email. The link may have expired; sign in and request the email again.",
     "emailInUse": "That email already belongs to an account. Sign in with your password, or use a different address.",
     "accountReauth": {
       "title": "Google sign-in needs the SHA-1 to be registered",

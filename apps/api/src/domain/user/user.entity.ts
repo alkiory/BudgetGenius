@@ -63,6 +63,15 @@ export class User {
   @Column({ nullable: true })
   refreshToken: string;
 
+  /**
+   * When the owner opened the confirmation link from the welcome email.
+   * Null for accounts that never confirmed and for Google sign-ins (the
+   * provider already proved the mailbox). Optional so test fixtures and
+   * older rows stay valid.
+   */
+  @Column({ type: 'timestamp', name: 'emailVerifiedAt', nullable: true })
+  emailVerifiedAt?: Date | null;
+
   @Column({ default: true })
   /** @deprecated — always true for MVP. Will be removed in post-MVP cleanup. */
   isPremium: boolean;

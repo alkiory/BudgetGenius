@@ -20,6 +20,22 @@ describe('email templates', () => {
     expect(email.html).toContain('expira en 1 hora');
   });
 
+  it('renders the welcome email with the confirmation link and escapes the name', () => {
+    const email = renderTransactionalEmail('welcome', {
+      name: 'Ana <b>Ruiz</b>',
+      verifyUrl: 'https://mykinyuu.alkiory.com/auth/verify-email?token=abc',
+    });
+
+    expect(email.label).toBe('Welcome email');
+    expect(email.subject).toContain('My Kinyuu');
+    expect(email.html).toContain('Ana &lt;b&gt;Ruiz&lt;/b&gt;');
+    expect(email.html).not.toContain('Ana <b>Ruiz</b>');
+    expect(email.html).toContain(
+      'https://mykinyuu.alkiory.com/auth/verify-email?token=abc',
+    );
+    expect(email.html).toContain('24 horas');
+  });
+
   it('escapes campaign copy so an operator cannot inject markup', () => {
     const email = renderCampaignEmail(
       'Hola <script>alert(1)</script>',

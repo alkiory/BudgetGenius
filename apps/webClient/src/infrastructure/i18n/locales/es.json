@@ -131,6 +131,11 @@
     "resetLinkSent": "Hemos enviado un enlace para restablecer tu contraseña a tu correo electrónico",
     "checkSpamFolder": "Si no ves el correo en tu bandeja de entrada, revisa la carpeta de spam. El enlace expirará en 24 horas.",
     "returnToLogin": "Volver al inicio de sesión",
+    "verifyEmailTitle": "Confirmando tu correo",
+    "verifyingEmail": "Estamos confirmando tu correo…",
+    "emailVerified": "Correo confirmado",
+    "emailVerifiedBody": "Tu cuenta ya está confirmada. Puedes empezar a usar My Kinyuu.",
+    "verificationFailed": "No pudimos confirmar tu correo. El enlace puede haber caducado; inicia sesión y vuelve a pedir el correo.",
     "emailInUse": "Ese correo ya tiene una cuenta. Inicia sesión con tu contraseña o usa otro correo.",
     "accountReauth": {
       "title": "El inicio de sesión con Google necesita la SHA-1 registrada",

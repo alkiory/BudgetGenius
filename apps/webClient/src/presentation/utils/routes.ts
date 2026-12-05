@@ -38,6 +38,7 @@ export enum RoutePaths {
   ForgotPassword = "forgot-password",
   ForgotPasswordConfirmation = "forgot-password/confirmation",
   ResetPassword = "reset-password",
+  VerifyEmail = "verify-email",
   // Dashboard
   App = "/app",
   Dashboard = "dashboard",

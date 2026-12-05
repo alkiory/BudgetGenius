@@ -7,6 +7,7 @@ export interface AuthRepository {
   signup: (user: Omit<User, "id">) => Promise<User>;
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (newPassword: string, token: string) => Promise<void>;
+  verifyEmail: (token: string) => Promise<{ message: string; email: string }>;
   refreshToken: (refreshToken: string) => Promise<Auth>;
   googleLogin: () => Promise<void>;
   googleAuthRedirect: (code: string) => Promise<Auth>;

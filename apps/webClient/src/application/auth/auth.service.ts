@@ -66,6 +66,10 @@ export const resetPassword = async ({
   return authRepository.resetPassword(newPassword, token);
 };
 
+export const verifyEmail = async (token: string) => {
+  return authRepository.verifyEmail(token);
+};
+
 export const refreshToken = async (refreshToken: string) => {
   return authRepository.refreshToken(refreshToken);
 };

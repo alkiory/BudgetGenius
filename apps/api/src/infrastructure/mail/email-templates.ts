@@ -11,6 +11,8 @@
 /** Data each transactional template needs, keyed by template name. */
 export interface TransactionalEmails {
   'password-reset': { resetUrl: string };
+  /** Sent right after an email/password signup; `name` is user input. */
+  welcome: { name: string; verifyUrl: string };
 }
 
 export type TransactionalTemplate = keyof TransactionalEmails;
@@ -56,6 +58,34 @@ const renderers: Renderers = {
         <p style="word-break: break-all; color: #555;">${resetUrl}</p>
         <p style="color: #999; font-size: 12px; margin-top: 32px;">
           Este enlace expira en 1 hora. Por tu seguridad, después de usarlo ya no servirá.
+        </p>
+      </div>
+    `,
+  }),
+  welcome: ({ name, verifyUrl }) => ({
+    subject: '👋 Te damos la bienvenida a My Kinyuu',
+    label: 'Welcome email',
+    html: `
+      <div style="font-family: system-ui, sans-serif; max-width: 600px; width: 100%; margin: auto; padding: 0 16px; font-size: 16px; line-height: 1.5; color: #0f172a;">
+        <h2 style="color: #0f766e;">¡Hola, ${escapeHtml(name)}!</h2>
+        <p>Tu cuenta en My Kinyuu ya está creada.</p>
+        <p>Antes de empezar, confirma que este correo es tuyo. Así podemos
+           ayudarte a recuperar la cuenta y avisarte de lo importante.</p>
+        <p style="margin: 32px 0; text-align: center;">
+          <a href="${escapeHtml(verifyUrl)}"
+             style="background-color: #0f766e; color: white; padding: 14px 24px;
+                    text-decoration: none; border-radius: 6px; display: inline-block;
+                    font-size: 16px;">
+            Confirmar mi correo
+          </a>
+        </p>
+        <p>O copia y pega este enlace en tu navegador:</p>
+        <p style="word-break: break-all; color: #555; font-size: 14px;">${escapeHtml(
+          verifyUrl,
+        )}</p>
+        <p style="color: #64748b; font-size: 14px; margin-top: 32px;">
+          El enlace expira en 24 horas. Si no creaste esta cuenta, ignora este
+          mensaje y no se confirmará nada.
         </p>
       </div>
     `,

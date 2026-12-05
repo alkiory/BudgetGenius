@@ -112,6 +112,9 @@ const ForgotPasswordConfirmationPage = lazy(
 const ResetPasswordPage = lazy(
   () => import("@presentation/pages/auth/reset-password"),
 );
+const VerifyEmailPage = lazy(
+  () => import("@presentation/pages/auth/verify-email"),
+);
 
 // Public chrome pages
 // How-it-works lives as a section on the landing page (no standalone route
@@ -168,6 +171,7 @@ const RouteConfig = () => {
             path={RoutePaths.ResetPassword}
             element={<ResetPasswordPage />}
           />
+          <Route path={RoutePaths.VerifyEmail} element={<VerifyEmailPage />} />
         </Route>
         {/* Rutas protegidas. Android APK audit, 2026-06: TWO-GUARD
             split. The /app parent only checks authentication
