@@ -24,6 +24,7 @@ así que se pueden testear de forma unitaria.
 
 ```ts
 await mailer.sendTransactional(to, 'password-reset', { resetUrl });
+await mailer.sendTransactional(to, 'welcome', { name, verifyUrl });
 ```
 
 El nombre de la plantilla y sus datos están tipados por `TransactionalEmails`:
@@ -31,6 +32,20 @@ añadir una plantilla es añadir una entrada ahí y su renderer; una llamada con
 datos incompletos falla en compilación. `sendPasswordReset` y `sendCampaign`
 siguen existiendo como atajos y comparten contadores, logging y el mismo
 camino de fallo.
+
+## Bienvenida y confirmación de cuenta (11.2)
+
+Un registro con correo y contraseña recibe un email de bienvenida al
+crearse la cuenta. El enlace lleva a `/auth/verify-email?token=…` y está
+firmado con `JWT_SECRET` como token de propósito `email-verify`, con 24 h de
+vida. Al abrirlo, `POST /auth/verify-email` sella `users.emailVerifiedAt`
+(migración `1800000000040`); no hay tabla de tokens porque el único efecto es
+ese sello y repetir la visita dentro de la ventana es inofensivo.
+
+El envío es best-effort: la cuenta y la sesión ya están creadas, así que un
+fallo de Resend o un `FRONTEND_URL` ausente se registra en el log y el
+registro continúa. Las cuentas creadas con Google no reciben el correo: el
+proveedor ya demostró que el buzón es suyo.
 
 ## Estado de los registros DNS
 

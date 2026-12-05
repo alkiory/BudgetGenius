@@ -70,6 +70,18 @@ const EMAIL_ALREADY_IN_USE = '⚠️ Email already in use';
  */
 const ACCESS_TOKEN_TYPE = 'access';
 const REFRESH_TOKEN_TYPE = 'refresh';
+
+/**
+ * Confirmation links are signed JWTs rather than stored rows: the only effect
+ * of opening one is stamping `users.emailVerifiedAt`, so a replay inside the
+ * window is harmless and the flow needs no extra table. The `typ` claim keeps
+ * an access/refresh token from being replayed as a confirmation link.
+ */
+const EMAIL_VERIFY_TOKEN_TYPE = 'email-verify';
+const EMAIL_VERIFY_TOKEN_TTL = '24h';
+
+/** Same 400 for a tampered, expired or wrongly-typed link. */
+const INVALID_VERIFICATION_LINK = '🛑 Verification link is invalid or expired';
 type SessionUser = { id: number; email: string; role: string };
 
 /**
@@ -220,6 +232,12 @@ export class AuthService {
     );
 
     await this.eagerCreateUserSettingsRow(newUser.id, newUser.email, 'email');
+
+    // Email/password accounts never proved the mailbox; Google sign-ins
+    // already did, so a confirmation link would be noise for them.
+    if (newUser.authProvider === 'email') {
+      await this.sendWelcomeEmail(newUser);
+    }
 
     this.logger.log(`🪪 New user registered: ${newUser.email}`);
     return {
@@ -727,6 +745,89 @@ export class AuthService {
       'blacklisted',
       ttl,
     );
+  }
+
+  /**
+   * Best-effort welcome email for a fresh email/password account.
+   *
+   * The user row and the session are already committed, so a mail failure
+   * must never surface to the caller: it is logged and the account stays
+   * usable. A missing or malformed `FRONTEND_URL` skips the mail for the same
+   * reason — no link can be built, but signup must not fail.
+   */
+  private async sendWelcomeEmail(user: User): Promise<void> {
+    const origin = this.primaryFrontendOrigin();
+    if (!origin) {
+      this.logger.error(
+        `🚨 Welcome email skipped for ${user.email}: FRONTEND_URL is missing or malformed`,
+      );
+      return;
+    }
+
+    try {
+      const token = this.jwtService.sign(
+        { sub: user.id, email: user.email, typ: EMAIL_VERIFY_TOKEN_TYPE },
+        { expiresIn: EMAIL_VERIFY_TOKEN_TTL },
+      );
+      const verifyUrl = `${origin}/auth/verify-email?token=${encodeURIComponent(
+        token,
+      )}`;
+
+      await this.mailer.sendTransactional(user.email, 'welcome', {
+        name: user.name,
+        verifyUrl,
+      });
+      this.logger.log(`📨 Welcome email sent to ${user.email}`);
+    } catch (error) {
+      this.logger.error(
+        `🚨 Welcome email failed for ${user.email}: ${
+          (error as Error).message
+        }. Signup continues.`,
+      );
+    }
+  }
+
+  /** First usable origin from `FRONTEND_URL`, or null when unusable. */
+  private primaryFrontendOrigin(): string | null {
+    const raw = this.configService.get<string>('FRONTEND_URL');
+    if (!raw) return null;
+    const origin = raw.split(',')[0].trim().replace(/\/+$/, '');
+    return /^https?:\/\//.test(origin) ? origin : null;
+  }
+
+  /**
+   * Confirms the mailbox from the welcome email link.
+   *
+   * Idempotent: a second click inside the 24 h window re-confirms an account
+   * that is already confirmed. Expired, tampered and wrong-purpose tokens all
+   * answer the same 400 so the endpoint is not an account oracle.
+   */
+  async verifyEmail(token: string) {
+    let payload: { sub?: number; email?: string; typ?: string };
+    try {
+      payload = this.jwtService.verify(token);
+    } catch {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
+    }
+
+    if (
+      payload.typ !== EMAIL_VERIFY_TOKEN_TYPE ||
+      typeof payload.sub !== 'number'
+    ) {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
+    }
+
+    const user = await this.userRepository.findById(payload.sub);
+    if (!user) {
+      throw new NotFoundException('⚠️ User not found');
+    }
+
+    if (!user.emailVerifiedAt) {
+      await this.userRepository.markEmailVerified(user.id);
+      this.logger.log(`✅ Email verified for ${user.email}`);
+    }
+
+    return { message: '✅ Email verified', email: user.email };
   }
 
   async requestPasswordReset(dto: ForgotPasswordDto) {

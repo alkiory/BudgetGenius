@@ -23,6 +23,7 @@ import { SkipThrottle, Throttle, hours } from '@nestjs/throttler';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { ForgotPasswordDto } from '../../../application/auth/dto/forgot-password.dto';
 import { ResetPasswordDto } from '../../../application/auth/dto/reset-password.dto';
+import { VerifyEmailDto } from '../../../application/auth/dto/verify-email.dto';
 import { ConfigService } from '@nestjs/config';
 import * as admin from 'firebase-admin';
 import {
@@ -311,6 +312,22 @@ export class AuthController {
         ? '🪪 Successfully signed up and logged in'
         : '🔓 Login successful (existing account)',
     };
+  }
+
+  @Post('verify-email')
+  @ApiOperation({
+    summary: 'Confirmar el correo desde el enlace del email de bienvenida',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Correo confirmado (idempotente dentro de las 24 h)',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Enlace inválido o expirado',
+  })
+  async verifyEmail(@Body() verifyEmailDto: VerifyEmailDto) {
+    return this.authService.verifyEmail(verifyEmailDto.token);
   }
 
   /**

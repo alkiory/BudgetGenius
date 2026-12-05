@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.29",
+    date: "2026-12-05",
+    highlight: true,
+    title: {
+      en: "A welcome email that confirms your address",
+      es: "Un correo de bienvenida que confirma tu dirección",
+    },
+    description: {
+      en: "When you create an account with your email and password, we now send you a welcome message with a button to confirm that the address is yours. The link works for 24 hours, and opening it takes you back to the app with the confirmation already done. The message goes out once, when the account is created; if it does not arrive, your account keeps working as before.",
+      es: "Cuando creas una cuenta con tu correo y contraseña, ahora te enviamos un mensaje de bienvenida con un botón para confirmar que la dirección es tuya. El enlace funciona durante 24 horas y, al abrirlo, vuelves a la app con la confirmación ya hecha. El mensaje se envía una sola vez, al crear la cuenta; si no llega, tu cuenta sigue funcionando igual.",
+    },
+  },
+  {
     version: "1.28",
     date: "2026-12-03",
-    highlight: true,
     title: {
       en: "New features, easier to find",
       es: "Nuevas funciones, más fáciles de encontrar",

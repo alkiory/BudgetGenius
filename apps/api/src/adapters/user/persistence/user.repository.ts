@@ -149,6 +149,14 @@ export class UserRepositoryImpl implements UserRepositoryPort {
     return ((result.raw ?? []) as Array<{ id: number }>).map((row) => row.id);
   }
 
+  /**
+   * Stamps the mailbox confirmation. Targeted UPDATE, like `setRole`, so the
+   * `@BeforeUpdate` password hook cannot rewrite the hash.
+   */
+  async markEmailVerified(id: number): Promise<void> {
+    await this.repo.update(id, { emailVerifiedAt: new Date() });
+  }
+
   /** Reads only the role, for flows that must not trust a token claim. */
   async findRoleById(id: number): Promise<{ id: number; role: string } | null> {
     return this.repo.findOne({ where: { id }, select: ['id', 'role'] });
