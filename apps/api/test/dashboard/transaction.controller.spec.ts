@@ -14,6 +14,7 @@ import request = require('supertest');
 import { TransactionController } from '@adapters/dashboard/http/transaction.controller';
 import { TransactionService } from '@application/dashboard/services/transaction.service';
 import { TransactionExportService } from '@application/dashboard/services/transaction-export.service';
+import { ExportDeliveryService } from '@application/dashboard/services/export-delivery.service';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 import { Transaction } from '@domain/dashboard/transaction.entity';
@@ -41,6 +42,10 @@ describe('TransactionController', () => {
       providers: [
         { provide: TransactionService, useValue: svc },
         { provide: TransactionExportService, useValue: {} },
+        {
+          provide: ExportDeliveryService,
+          useValue: { notifyReady: jest.fn() },
+        },
         { provide: LoggingService, useValue: loggerMock() },
       ],
     }).compile();
@@ -95,6 +100,10 @@ describe('TransactionController (HTTP)', () => {
       providers: [
         { provide: TransactionService, useValue: svc },
         { provide: TransactionExportService, useValue: {} },
+        {
+          provide: ExportDeliveryService,
+          useValue: { notifyReady: jest.fn() },
+        },
         { provide: LoggingService, useValue: loggerMock() },
       ],
     })

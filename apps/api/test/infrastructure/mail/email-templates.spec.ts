@@ -36,6 +36,22 @@ describe('email templates', () => {
     expect(email.html).toContain('24 horas');
   });
 
+  it('renders the export-ready email with the file name, the link and its expiry', () => {
+    const email = renderTransactionalEmail('export-ready', {
+      filename: 'transactions-2026-12-05.pdf',
+      downloadUrl: 'https://api.test/api/exports/download?token=abc',
+    });
+
+    expect(email.label).toBe('Export ready email');
+    expect(email.subject).toContain('My Kinyuu');
+    expect(email.html).toContain('transactions-2026-12-05.pdf');
+    expect(email.html).toContain(
+      'https://api.test/api/exports/download?token=abc',
+    );
+    expect(email.html).toContain('7 días');
+    expect(email.html).toContain('Preferencias de Notificaciones');
+  });
+
   it('escapes campaign copy so an operator cannot inject markup', () => {
     const email = renderCampaignEmail(
       'Hola <script>alert(1)</script>',

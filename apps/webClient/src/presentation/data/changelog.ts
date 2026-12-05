@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.29",
+    version: "1.30",
     date: "2026-12-05",
     highlight: true,
+    title: {
+      en: "Your exports can also arrive by email",
+      es: "Tus exportaciones también pueden llegarte por correo",
+    },
+    description: {
+      en: "When you export your transactions or the yearly report, the file downloads as before and we also send you an email with a link to it, so you can open it later from another device. The link works for 7 days. If you turn off email notifications in your profile, we stop sending these messages and only the download remains.",
+      es: "Cuando exportas tus movimientos o el informe anual, el archivo se descarga como siempre y además te enviamos un correo con un enlace al mismo archivo, para que puedas abrirlo más tarde desde otro dispositivo. El enlace funciona durante 7 días. Si desactivas las notificaciones por correo en tu perfil, dejamos de enviar estos mensajes y solo queda la descarga.",
+    },
+  },
+  {
+    version: "1.29",
+    date: "2026-12-05",
     title: {
       en: "A welcome email that confirms your address",
       es: "Un correo de bienvenida que confirma tu dirección",

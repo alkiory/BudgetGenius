@@ -13,6 +13,8 @@ export interface TransactionalEmails {
   'password-reset': { resetUrl: string };
   /** Sent right after an email/password signup; `name` is user input. */
   welcome: { name: string; verifyUrl: string };
+  /** Sent when an export is ready; both values are generated server-side. */
+  'export-ready': { filename: string; downloadUrl: string };
 }
 
 export type TransactionalTemplate = keyof TransactionalEmails;
@@ -58,6 +60,35 @@ const renderers: Renderers = {
         <p style="word-break: break-all; color: #555;">${resetUrl}</p>
         <p style="color: #999; font-size: 12px; margin-top: 32px;">
           Este enlace expira en 1 hora. Por tu seguridad, después de usarlo ya no servirá.
+        </p>
+      </div>
+    `,
+  }),
+  'export-ready': ({ filename, downloadUrl }) => ({
+    subject: '📎 Tu exportación de My Kinyuu está lista',
+    label: 'Export ready email',
+    html: `
+      <div style="font-family: system-ui, sans-serif; max-width: 600px; width: 100%; margin: auto; padding: 0 16px; font-size: 16px; line-height: 1.5; color: #0f172a;">
+        <h2 style="color: #0f766e;">Tu exportación está lista</h2>
+        <p>Hola,</p>
+        <p>El archivo <strong>${escapeHtml(
+          filename,
+        )}</strong> que pediste en My Kinyuu ya está generado.</p>
+        <p style="margin: 32px 0; text-align: center;">
+          <a href="${escapeHtml(downloadUrl)}"
+             style="background-color: #0f766e; color: white; padding: 14px 24px;
+                    text-decoration: none; border-radius: 6px; display: inline-block;
+                    font-size: 16px;">
+            Descargar archivo
+          </a>
+        </p>
+        <p>O copia y pega este enlace en tu navegador:</p>
+        <p style="word-break: break-all; color: #555; font-size: 14px;">${escapeHtml(
+          downloadUrl,
+        )}</p>
+        <p style="color: #64748b; font-size: 14px; margin-top: 32px;">
+          El enlace caduca en 7 días. Puedes desactivar estos avisos en tu
+          perfil, en Preferencias de Notificaciones.
         </p>
       </div>
     `,

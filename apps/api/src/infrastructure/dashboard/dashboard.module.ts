@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { TransactionController } from '@adapters/dashboard/http/transaction.controller';
@@ -27,6 +29,9 @@ import { OverviewRepository } from '@adapters/dashboard/persistence/overview.rep
 import { ExpenseCategoryController } from '@adapters/dashboard/http/expense-category.controller';
 import { UserSettingsModule } from '@infrastructure/user/user-settings.module';
 import { GroupModule } from '@infrastructure/group/group.module';
+import { MailModule } from '@infrastructure/mail/mail.module';
+import { ExportDeliveryService } from '@application/dashboard/services/export-delivery.service';
+import { ExportDownloadController } from '@adapters/dashboard/http/export-download.controller';
 
 @Module({
   imports: [
@@ -34,8 +39,22 @@ import { GroupModule } from '@infrastructure/group/group.module';
     // user's saved profile currency (EUR fallback) — see
     // `UserSettingsService.getCurrencyForUser`.
     UserSettingsModule,
+    // Una sola instancia del mailer en todo el proceso: sus contadores son
+    // del proceso, no de cada módulo que envía correo.
+    MailModule,
     // The dashboard and the lists ask the family model who they may read.
     GroupModule,
+    // Los avisos de exportación firman su enlace de descarga con el mismo
+    // secreto JWT que el resto de la API (propósito propio: export-download).
+    ConfigModule,
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.get<string>('JWT_SECRET'),
+        signOptions: { expiresIn: '7d' },
+      }),
+    }),
     TypeOrmModule.forFeature([
       ExpenseCategory,
       Budget,
@@ -51,6 +70,7 @@ import { GroupModule } from '@infrastructure/group/group.module';
     OverviewController,
     ReportsController,
     ExpenseCategoryController,
+    ExportDownloadController,
   ],
   providers: [
     LoggingService,
@@ -67,7 +87,8 @@ import { GroupModule } from '@infrastructure/group/group.module';
     ReportExportService,
     ReportRepository,
     OverviewRepository,
+    ExportDeliveryService,
   ],
   exports: [TransactionService, BudgetService],
 })
-export class DashboardModule { }
+export class DashboardModule {}

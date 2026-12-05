@@ -341,6 +341,50 @@ describe('AuthService', () => {
     expect(pwdResetRepo.saveToken).not.toHaveBeenCalled();
   });
 
+  it('logs the reset URL in development so the link can be copied locally', async () => {
+    (authService['configService'] as any).get.mockImplementation(
+      (key: string) => {
+        if (key === 'JWT_SECRET') return 'test-secret';
+        if (key === 'FRONTEND_URL') return 'https://app.test';
+        if (key === 'NODE_ENV') return 'development';
+        return undefined;
+      },
+    );
+
+    await authService.requestPasswordReset({
+      email: user.email,
+    } as ForgotPasswordDto);
+
+    expect((authService['logger'] as any).log).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/reset-password?token='),
+    );
+  });
+
+  it('does not log the reset token outside development', async () => {
+    // El enlace es una credencial válida durante una hora: en producción no
+    // debe quedar escrita en los logs.
+    (authService['configService'] as any).get.mockImplementation(
+      (key: string) => {
+        if (key === 'JWT_SECRET') return 'test-secret';
+        if (key === 'FRONTEND_URL') return 'https://app.test';
+        if (key === 'NODE_ENV') return 'production';
+        return undefined;
+      },
+    );
+
+    await authService.requestPasswordReset({
+      email: user.email,
+    } as ForgotPasswordDto);
+
+    const logger = authService['logger'] as any;
+    const logged = logger.log.mock.calls.flat().join(' ');
+    expect(logged).not.toContain('reset-password?token=');
+    // El envío sigue ocurriendo: solo se deja de escribir el enlace.
+    expect((authService as any).mailer.sendPasswordReset).toHaveBeenCalledTimes(
+      1,
+    );
+  });
+
   it('should reject forgot-password with HTTP 500 if FRONTEND_URL is missing', async () => {
     // Force the config double to return undefined for FRONTEND_URL.
     // (Bracket-notation access on the test-built service instance is how
