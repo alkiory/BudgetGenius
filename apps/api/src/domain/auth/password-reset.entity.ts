@@ -13,6 +13,11 @@ export class PasswordResetToken {
   @Column()
   email: string;
 
+  /**
+   * SHA-256 en hex del token que viaja en el enlace, nunca el valor en claro.
+   * El enlace del correo es lo único que lleva el token real; ver
+   * `hashResetToken` en `PasswordResetRepository`.
+   */
   @Column()
   token: string;
 
