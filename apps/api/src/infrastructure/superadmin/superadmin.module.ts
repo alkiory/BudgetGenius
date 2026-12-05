@@ -23,7 +23,7 @@ import { AppNotificationController } from '@adapters/superadmin/http/app-notific
 import { AppProviderKeyController } from '@adapters/superadmin/http/app-provider-key.controller';
 import { EmailCampaignController } from '@adapters/superadmin/http/email-campaign.controller';
 import { EmailCampaignRecipientsRepository } from '@adapters/superadmin/persistence/email-campaign-recipients.repository';
-import { ResendMailerService } from '@infrastructure/mail/resend-mailer.service';
+import { MailModule } from '@infrastructure/mail/mail.module';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { AiModule } from '@infrastructure/ai/module/ai.module';
 import { MediaModule } from '@infrastructure/media/media.module';
@@ -37,6 +37,7 @@ import { MediaModule } from '@infrastructure/media/media.module';
   imports: [
     AiModule,
     MediaModule,
+    MailModule,
     TypeOrmModule.forFeature([
       AppModuleEntity,
       AppApiKey,
@@ -65,7 +66,6 @@ import { MediaModule } from '@infrastructure/media/media.module';
     AppProviderKeyService,
     EmailCampaignService,
     EmailCampaignRecipientsRepository,
-    ResendMailerService,
     SuperAdminOverviewService,
     LoggingService,
   ],
