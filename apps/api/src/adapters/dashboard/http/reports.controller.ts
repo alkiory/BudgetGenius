@@ -122,18 +122,31 @@ export class ReportsController {
   @Get('savings')
   @ApiOperation({ summary: 'Savings growth per month' })
   @ApiQuery({ name: 'year', required: true })
-  getSavings(@Query('year') year: number, @Req() req) {
-    return this.svc.getSavings({ year, userId: req.user.userId });
+  getSavings(@Query('year') year: string, @Req() req) {
+    return this.svc.getSavings({
+      year: this.parseYear(year),
+      userId: req.user.userId,
+    });
   }
 
   @Get('insights')
   @ApiOperation({ summary: 'Financial metrics calculated from transactions' })
   @ApiQuery({ name: 'year', required: true })
   @ApiResponse({ status: 200, description: 'Text insights' })
-  getInsights(@Query('year') year: number, @Req() req) {
+  getInsights(@Query('year') year: string, @Req() req) {
+    const yearNumber = this.parseYear(year);
     return this.svc
-      .getFinancialMetrics({ year: Number(year), userId: req.user.userId })
-      .then((data) => ({ data, year: Number(year) }));
+      .getFinancialMetrics({ year: yearNumber, userId: req.user.userId })
+      .then((data) => ({ data, year: yearNumber }));
+  }
+
+  /** Query parameters arrive as strings; never pass one into date math. */
+  private parseYear(year: string): number {
+    const value = Number(year);
+    if (!year?.trim() || !Number.isInteger(value) || value < 1900) {
+      throw new BadRequestException('Invalid report year.');
+    }
+    return value;
   }
 
   /**

@@ -199,7 +199,11 @@
     "openUserMenu": "Open user menu",
     "summaryIncome": "Income",
     "summaryExpenses": "Expenses",
-    "summaryNet": "Net"
+    "summaryNet": "Net",
+    "viewHistorical": "View history",
+    "emptyMonthTitle": "No movements this month yet",
+    "emptyMonthBody": "Add your first income or expense to see how the month is going.",
+    "addMovement": "Record a movement"
   },
   "transactions": {
     "title": "Transactions",
@@ -383,6 +387,7 @@
     "categoriesTab": "Categories",
     "trendsTab": "Trends",
     "savings": "Savings",
+    "balance": "Balance",
     "topSpending": "Top Spending",
     "spent": "spent",
     "ofIncomeSaved": "of income saved",
@@ -421,7 +426,10 @@
     "monthlySavingsGrowthRate": "Monthly savings growth rate",
     "typical": "Typical",
     "spendingLabel": "Spending",
-    "nA": "N/A"
+    "nA": "N/A",
+    "emptyTitle": "No movements in this period",
+    "emptyBody": "When you record an income or an expense, its totals and charts will appear here for the selected period.",
+    "addMovement": "Record a movement"
   },
   "categories": {
     "all": "All",

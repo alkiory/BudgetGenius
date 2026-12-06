@@ -6,6 +6,7 @@ import {
   ArrowDownUp,
   PieChartIcon,
   BarChart3,
+  Wallet,
 } from "@presentation/components/ui/animated-icons";
 import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { CategoryViewToggle } from "@presentation/components/ui/category-view-toggle";
@@ -24,6 +25,8 @@ import { translateCategory } from "@presentation/utils/display-translations";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
+import { Link } from "react-router";
+import { APP_PATHS } from "@presentation/utils/routes";
 import {
   ResponsiveContainer,
   CartesianGrid,
@@ -49,8 +52,9 @@ interface OverviewTabProps {
   overview: any;
   totalIncome: number;
   totalExpenses: number;
-  savingsAmount: number;
+  balanceAmount: number;
   savingsRate: number;
+  hasData: boolean;
   topCategory: any;
   categories: any;
   insights: any;
@@ -65,8 +69,9 @@ export default function OverviewTab({
   overview,
   totalIncome,
   totalExpenses,
-  savingsAmount,
+  balanceAmount,
   savingsRate,
+  hasData,
   topCategory,
   categories,
   insights,
@@ -98,10 +103,29 @@ export default function OverviewTab({
     [grouped, slices, t],
   );
 
+  if (!hasData) {
+    return (
+      <div className="glass-panel hover-glow rounded-xl p-8 text-center">
+        <h3 className="text-lg font-semibold">
+          {t("reports.emptyTitle")}
+        </h3>
+        <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500 dark:text-slate-400">
+          {t("reports.emptyBody")}
+        </p>
+        <Link
+          to={APP_PATHS.transactions}
+          className="mt-4 inline-flex items-center justify-center rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-500"
+        >
+          {t("reports.addMovement")}
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {isLoadingOverview && <Loader />}
-      <div className="grid gap-6 md:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-5">
         <SummaryCard
           title={t("reports.totalIncome")}
           value={<AnimatedNumber value={totalIncome} format={formatCurrency} />}
@@ -121,13 +145,21 @@ export default function OverviewTab({
         />
 
         <SummaryCard
-          title={t("reports.savings")}
+          title={t("reports.balance")}
           value={
-            <AnimatedNumber value={savingsAmount} format={formatCurrency} />
+            <AnimatedNumber value={balanceAmount} format={formatCurrency} />
           }
+          icon={Wallet}
+          color="teal"
+          subtitle={timeframeText[timeframe]}
+        />
+
+        <SummaryCard
+          title={t("reports.savingsRate")}
+          value={`${savingsRate}%`}
           icon={PieChartIcon}
           color="blue"
-          subtitle={`${savingsRate}% ${t("reports.ofIncomeSaved")}`}
+          subtitle={timeframeText[timeframe]}
         />
 
         <SummaryCard

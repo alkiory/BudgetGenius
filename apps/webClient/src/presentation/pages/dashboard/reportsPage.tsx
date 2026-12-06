@@ -19,6 +19,7 @@ import { Calendar } from "@presentation/components/ui/animated-icons";
 import { lazy, Suspense, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 
 // Each tab carries its own charts, so only the selected tab's chunk is fetched.
 const OverviewTab = lazy(
@@ -67,7 +68,12 @@ export default function ReportsPage() {
   const { t, i18n } = useTranslation();
   const downloadFile = useFileDownload();
   const [activeTab, setActiveTab] = useState("overview");
-  const [timeframe, setTimeframe] = useState("year");
+  // Dashboard's "View historical" link lands here with ?rango=all. Coming
+  // from the menu keeps the existing default (current year).
+  const [searchParams] = useSearchParams();
+  const [timeframe, setTimeframe] = useState(
+    searchParams.get("rango") === "all" ? "all" : "year",
+  );
   const [isExporting, setIsExporting] = useState<ExportFormat | null>(null);
   const currentYear = new Date().getFullYear();
   const dateRange = getDateRange(timeframe);
@@ -120,7 +126,7 @@ export default function ReportsPage() {
     (acc, row) => acc + row.expenses,
     0,
   );
-  const savingsAmount = totalIncome - totalExpenses;
+  const netAmount = totalIncome - totalExpenses;
   let monthsElapsed = countMonthsInclusive(dateRange.start, dateRange.end);
   if (timeframe === "all" && safeMonthly.length) {
     const keys = safeMonthly.map((row) => row.monthKey).filter((key): key is string => Boolean(key)).sort();
@@ -136,8 +142,9 @@ export default function ReportsPage() {
   const isLoadingInsights = false;
   const savingsRate =
     totalIncome > 0
-      ? Math.round((savingsAmount / totalIncome) * 100)
+      ? Math.round((netAmount / totalIncome) * 100)
       : 0;
+  const hasData = safeMonthly.length > 0 || categories.length > 0;
 
   const topCategory =
     categories.length > 0
@@ -246,11 +253,12 @@ export default function ReportsPage() {
             highestSpendingMonth={highestSpendingMonth}
             totalIncome={totalIncome}
             totalExpenses={totalExpenses}
+            balanceAmount={netAmount}
             savingsRate={savingsRate}
+            hasData={hasData}
             categories={categories}
             insights={insights}
             isLoadingInsights={isLoadingInsights}
-            savingsAmount={savingsAmount}
             timeframeText={timeframeText}
           />
         )}

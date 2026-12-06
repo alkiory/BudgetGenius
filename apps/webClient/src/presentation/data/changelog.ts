@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.32",
+    version: "1.33",
     date: "2026-12-06",
     highlight: true,
+    title: {
+      en: "Your dashboard now follows the month",
+      es: "Tu panel ahora sigue el mes",
+    },
+    description: {
+      en: "The dashboard now shows only the current month, so the cards and the category breakdown answer the question you ask every day: how is this month going? Your complete history is still one click away in Reports, where you can choose This month, This quarter, This year or All time and see the accumulated balance. If you share a family, both screens use the same shared movements and the same currency, so their totals agree.",
+      es: "El panel ahora muestra solo el mes en curso, para que las tarjetas y el desglose por categoría respondan a la pregunta de cada día: cómo va este mes. Tu histórico completo sigue a un clic en Informes, donde puedes elegir Este mes, Este trimestre, Este año o Todo el tiempo y ver el balance acumulado. Si compartes familia, ambas pantallas usan los mismos movimientos compartidos y la misma moneda, así que sus totales coinciden.",
+    },
+  },
+  {
+    version: "1.32",
+    date: "2026-12-06",
     title: {
       en: "Family money in your currency",
       es: "El dinero de tu familia, en tu moneda",

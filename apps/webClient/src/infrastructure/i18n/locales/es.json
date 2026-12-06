@@ -199,7 +199,11 @@
     "openUserMenu": "Abrir menú de usuario",
     "summaryIncome": "Ingresos",
     "summaryExpenses": "Gastos",
-    "summaryNet": "Neto"
+    "summaryNet": "Neto",
+    "viewHistorical": "Ver histórico",
+    "emptyMonthTitle": "Aún no hay movimientos este mes",
+    "emptyMonthBody": "Añade tu primer ingreso o gasto para ver cómo va el mes.",
+    "addMovement": "Registrar un movimiento"
   },
   "transactions": {
     "title": "Transacciones",
@@ -374,6 +378,7 @@
     "categoriesTab": "Categorías",
     "trendsTab": "Tendencias",
     "savings": "Ahorros",
+    "balance": "Balance",
     "topSpending": "Mayor Gasto",
     "spent": "gastados",
     "ofIncomeSaved": "del ingreso ahorrado",
@@ -412,7 +417,10 @@
     "monthlySavingsGrowthRate": "Tasa de crecimiento mensual de ahorro",
     "typical": "Típico",
     "spendingLabel": "Gasto",
-    "nA": "N/D"
+    "nA": "N/D",
+    "emptyTitle": "No hay movimientos en este periodo",
+    "emptyBody": "Cuando registres un ingreso o un gasto, sus totales y gráficas aparecerán aquí para el periodo elegido.",
+    "addMovement": "Registrar un movimiento"
   },
   "categories": {
     "all": "Todas",
