@@ -44,7 +44,10 @@ describe('OverviewService - recent summary', () => {
         },
         {
           provide: FamilyScopeService,
-          useValue: { visibleUserIds: jest.fn(async (id: number) => [id]) },
+          useValue: {
+            visibleUserIds: jest.fn(async (id: number) => [id]),
+            ratesFor: jest.fn(),
+          },
         },
         {
           provide: TransactionRepository,
@@ -101,6 +104,42 @@ describe('OverviewService - recent summary', () => {
       userId: 1,
       userIds: [1],
     });
+  });
+
+  it('converts foreign buckets and rows into the reader currency', async () => {
+    const family = (
+      service as unknown as {
+        family: {
+          visibleUserIds: jest.Mock;
+          ratesFor: jest.Mock;
+        };
+      }
+    ).family;
+    family.visibleUserIds.mockResolvedValue([7, 8]);
+    family.ratesFor.mockResolvedValue(
+      new Map([
+        [7, 1],
+        [8, 2],
+      ]),
+    );
+    repo.getAllTimeAggregateByUser = jest.fn().mockResolvedValue([
+      { userId: 7, income: 100, expense: 20, net: 80 },
+      { userId: 8, income: 50, expense: 10, net: 40 },
+    ]);
+    txRepo.findAndCount.mockResolvedValue({
+      transactions: [{ ...txSliceMock[0], owner: { userId: 8 } } as any],
+      meta: {} as any,
+    });
+
+    const result = await service.getRecentSummary(7, 50);
+
+    // 100 + 50*2 and 20 + 10*2, in the caller's currency.
+    expect(result.aggregate).toEqual({
+      income: 200,
+      expense: 40,
+      net: 160,
+    });
+    expect(result.transactions[0].amount).toBe(-84.6);
   });
 
   it('should kick off both lookups before either resolves', async () => {

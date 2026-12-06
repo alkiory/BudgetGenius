@@ -1,0 +1,15 @@
+---
+import Base from "../layouts/Base.astro";
+import TermsOfService from "../components/TermsOfService.astro";
+import { getLegalCopy } from "../i18n";
+
+const legal = getLegalCopy("en");
+---
+
+<Base
+  lang="en"
+  title={`${legal.termsOfService} — My Kinyuu`}
+  description={legal.tosLead}
+>
+  <TermsOfService lang="en" />
+</Base>

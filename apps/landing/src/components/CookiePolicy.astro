@@ -1,5 +1,6 @@
 ---
 import { getLegalCopy, type Lang } from "../i18n";
+import LegalPage from "./LegalPage.astro";
 
 interface Props {
   lang: Lang;
@@ -10,68 +11,66 @@ const legal = getLegalCopy(lang);
 const rows = legal.cookiePolicyRows as string[][];
 ---
 
-<section class="section">
-  <div class="container legal">
-    <h1>{legal.cookiePolicy}</h1>
-    <p class="legal-updated">{legal.cookiePolicyLastUpdated}</p>
-    <p class="legal-lead">{legal.cookiePolicyLead}</p>
+<LegalPage
+  title={legal.cookiePolicy}
+  updated={legal.cookiePolicyLastUpdated}
+  lead={legal.cookiePolicyLead}
+>
+  <h2>{legal.cookiePolicyWhatTitle}</h2>
+  <p>{legal.cookiePolicyWhatBody}</p>
 
-    <h2>{legal.cookiePolicyWhatTitle}</h2>
-    <p>{legal.cookiePolicyWhatBody}</p>
-
-    <h2>{legal.cookiePolicyUseTitle}</h2>
-    <p>{legal.cookiePolicyUseIntro}</p>
-    <div class="legal-table">
-      <table>
-        <thead>
-          <tr>
-            {legal.cookiePolicyTableHead.map((cell) => <th scope="col">{cell}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {
-            rows.map((row) => (
-              <tr>
-                <th scope="row">
-                  <code>{row[0]}</code>
-                </th>
-                <td data-label={legal.cookiePolicyTableHead[1]}>{row[1]}</td>
-                <td data-label={legal.cookiePolicyTableHead[2]}>{row[2]}</td>
-              </tr>
-            ))
-          }
-        </tbody>
-      </table>
-    </div>
-
-    <h2>{legal.cookiePolicyStorageTitle}</h2>
-    <p>{legal.cookiePolicyStorageBody}</p>
-
-    <h2>{legal.cookiePolicyNoAdsTitle}</h2>
-    <p>{legal.cookiePolicyNoAdsBody}</p>
-
-    <h2>{legal.cookiePolicyManageTitle}</h2>
-    <p>{legal.cookiePolicyManageBody}</p>
-    <button
-      type="button"
-      class="btn btn-ghost legal-consent-button"
-      data-cookie-consent-open
-    >
-      {legal.cookiePolicyManageChange}
-    </button>
-
-    <h2>{legal.cookiePolicyChangesTitle}</h2>
-    <p>{legal.cookiePolicyChangesBody}</p>
-
-    <h2>{legal.cookiePolicyContactTitle}</h2>
-    <p>
-      {legal.cookiePolicyContactBody}{" "}
-      <a href={`mailto:${legal.privacyContactEmail}`}>
-        {legal.privacyContactEmail}
-      </a>
-    </p>
+  <h2>{legal.cookiePolicyUseTitle}</h2>
+  <p>{legal.cookiePolicyUseIntro}</p>
+  <div class="legal-table">
+    <table>
+      <thead>
+        <tr>
+          {legal.cookiePolicyTableHead.map((cell) => <th scope="col">{cell}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          rows.map((row) => (
+            <tr>
+              <th scope="row">
+                <code>{row[0]}</code>
+              </th>
+              <td data-label={legal.cookiePolicyTableHead[1]}>{row[1]}</td>
+              <td data-label={legal.cookiePolicyTableHead[2]}>{row[2]}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
   </div>
-</section>
+
+  <h2>{legal.cookiePolicyStorageTitle}</h2>
+  <p>{legal.cookiePolicyStorageBody}</p>
+
+  <h2>{legal.cookiePolicyNoAdsTitle}</h2>
+  <p>{legal.cookiePolicyNoAdsBody}</p>
+
+  <h2>{legal.cookiePolicyManageTitle}</h2>
+  <p>{legal.cookiePolicyManageBody}</p>
+  <button
+    type="button"
+    class="btn btn-ghost legal-consent-button"
+    data-cookie-consent-open
+  >
+    {legal.cookiePolicyManageChange}
+  </button>
+
+  <h2>{legal.cookiePolicyChangesTitle}</h2>
+  <p>{legal.cookiePolicyChangesBody}</p>
+
+  <h2>{legal.cookiePolicyContactTitle}</h2>
+  <p>
+    {legal.cookiePolicyContactBody}{" "}
+    <a href={`mailto:${legal.privacyContactEmail}`}>
+      {legal.privacyContactEmail}
+    </a>
+  </p>
+</LegalPage>
 
 <script is:inline>
   document.querySelectorAll("[data-cookie-consent-open]").forEach((button) => {
@@ -81,49 +80,9 @@ const rows = legal.cookiePolicyRows as string[][];
   });
 </script>
 
-<style>
-  .legal {
-    max-width: 68ch;
-  }
-
-  /* The legal page reads as a document, so the display headline size of the
-     marketing sections would be out of place here. Manrope stays the face. */
-  .legal h1 {
-    font-size: clamp(2rem, 4vw, 2.9rem);
-  }
-
-  .legal h2 {
-    margin-top: 2.4rem;
-    font-size: clamp(1.15rem, 2vw, 1.4rem);
-  }
-
-  .legal p {
-    margin-top: 0.75rem;
-  }
-
-  .legal-updated {
-    margin-top: 0.6rem;
-    font-size: 0.85rem;
-    letter-spacing: 0.01em;
-  }
-
-  .legal-lead {
-    margin-top: 1.4rem;
-    font-size: 1.05rem;
-  }
-
-  .legal a {
-    color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-
-  /* #0d9488 on the light background sits at 3.5:1, under AA for body text;
-     mixing the accent toward the body ink keeps the teal and clears 4.5:1. */
-  :global(html[data-theme="light"]) .legal a {
-    color: color-mix(in oklab, var(--accent) 74%, var(--text));
-  }
-
+<style is:global>
+  /* The .legal wrapper lives in LegalPage, so a scoped selector would never
+     match it; these selectors already start at .legal and stay page-specific. */
   .legal-table {
     margin-top: 1.2rem;
     overflow-x: auto;

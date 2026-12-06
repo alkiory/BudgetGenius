@@ -44,6 +44,11 @@ export const HttpFamilyRepository: FamilyRepository = {
     return response.data;
   },
 
+  async removeMember(userId: number) {
+    const response = await api.delete<Family>(`/groups/members/${userId}`);
+    return response.data;
+  },
+
   async leave() {
     await api.delete("/groups/membership");
   },

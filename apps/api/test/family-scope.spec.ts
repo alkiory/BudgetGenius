@@ -2,8 +2,14 @@ import { FamilyScopeService } from '@application/group/family-scope.service';
 
 function makeScope() {
   const members = { findOne: jest.fn(), find: jest.fn() };
-  const service = new FamilyScopeService(members as never);
-  return { service, members };
+  const settings = { getCurrencyForUser: jest.fn() };
+  const currency = { rate: jest.fn() };
+  const service = new FamilyScopeService(
+    members as never,
+    settings as never,
+    currency as never,
+  );
+  return { service, members, settings, currency };
 }
 
 describe('FamilyScopeService', () => {
@@ -11,7 +17,9 @@ describe('FamilyScopeService', () => {
     const { service, members } = makeScope();
     members.findOne.mockResolvedValue(null);
 
-    await expect(service.visibleUserIds(7, 'transactions')).resolves.toEqual([7]);
+    await expect(service.visibleUserIds(7, 'transactions')).resolves.toEqual([
+      7,
+    ]);
     expect(members.find).not.toHaveBeenCalled();
   });
 
@@ -20,7 +28,9 @@ describe('FamilyScopeService', () => {
     members.findOne.mockResolvedValue({ groupId: 42 });
     members.find.mockResolvedValue([{ userId: 7 }, { userId: 8 }]);
 
-    await expect(service.visibleUserIds(7, 'transactions')).resolves.toEqual([7, 8]);
+    await expect(service.visibleUserIds(7, 'transactions')).resolves.toEqual([
+      7, 8,
+    ]);
     expect(members.find).toHaveBeenCalledWith({
       where: { groupId: 42, sharesTransactions: true },
       select: { userId: true },
@@ -57,6 +67,30 @@ describe('FamilyScopeService', () => {
     members.findOne.mockResolvedValue({ groupId: 42 });
     members.find.mockResolvedValue([{ userId: 7 }, { userId: 8 }]);
 
-    await expect(service.visibleUserIds(7, 'transactions')).resolves.toEqual([7, 8]);
+    await expect(service.visibleUserIds(7, 'transactions')).resolves.toEqual([
+      7, 8,
+    ]);
+  });
+
+  it('does not ask for rates when the scope is only the caller', async () => {
+    const { service, settings, currency } = makeScope();
+
+    await expect(service.ratesFor(7, [7])).resolves.toEqual(new Map([[7, 1]]));
+    expect(settings.getCurrencyForUser).not.toHaveBeenCalled();
+    expect(currency.rate).not.toHaveBeenCalled();
+  });
+
+  it('returns a per-owner multiplier into the caller currency', async () => {
+    const { service, settings, currency } = makeScope();
+    settings.getCurrencyForUser.mockImplementation(async (id: number) =>
+      id === 7 ? 'EUR' : 'USD',
+    );
+    currency.rate.mockResolvedValue(0.9);
+
+    const rates = await service.ratesFor(7, [7, 8]);
+
+    expect(rates.get(7)).toBe(1);
+    expect(rates.get(8)).toBe(0.9);
+    expect(currency.rate).toHaveBeenCalledWith('USD', 'EUR');
   });
 });

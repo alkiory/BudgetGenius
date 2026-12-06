@@ -63,20 +63,29 @@ export class BudgetRepository {
    */
   async sumExpenseAmountsByBudget(
     userIds: number[],
-  ): Promise<Array<{ budgetId: number; category: string; total: number }>> {
+  ): Promise<
+    Array<{ budgetId: number; category: string; userId: number; total: number }>
+  > {
     const linked = await this.transactionRepo
       .createQueryBuilder('t')
       .innerJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
       .innerJoin(Budget, 'b', 'b.id = bc."budgetId"')
       .select('b.id', 'budgetId')
+      .addSelect('t."userId"', 'userId')
       .addSelect('LOWER(bc.name)', 'category')
       .addSelect('SUM(ABS(t.amount))', 'total')
       .where('t."userId" = ANY(:userIds)', { userIds })
       .andWhere('t.amount < 0')
       .andWhere("b.type = 'spending'")
       .groupBy('b.id')
+      .addGroupBy('t."userId"')
       .addGroupBy('LOWER(bc.name)')
-      .getRawMany<{ budgetId: string; category: string; total: string }>();
+      .getRawMany<{
+        budgetId: string;
+        userId: string;
+        category: string;
+        total: string;
+      }>();
 
     // Overlapping spending budgets are allowed since D2.2. An unlinked row
     // must still belong to exactly one of them, otherwise the legacy branch
@@ -88,6 +97,7 @@ export class BudgetRepository {
       `WITH attributed AS (
          SELECT DISTINCT ON (t."id", lower(t.category))
                 t."id" AS transaction_id,
+                t."userId" AS user_id,
                 b."id" AS budget_id,
                 lower(t.category) AS category,
                 t.amount
@@ -104,20 +114,29 @@ export class BudgetRepository {
                    b."startDate" DESC,
                    b."id" ASC
        )
-       SELECT budget_id AS "budgetId", category, SUM(ABS(amount)) AS total
+       SELECT budget_id AS "budgetId",
+              user_id AS "userId",
+              category,
+              SUM(ABS(amount)) AS total
          FROM attributed
-        GROUP BY budget_id, category`,
+        GROUP BY budget_id, user_id, category`,
       [userIds],
-    )) as Array<{ budgetId: string; category: string; total: string }>;
+    )) as Array<{
+      budgetId: string;
+      userId: string;
+      category: string;
+      total: string;
+    }>;
 
     const totals = new Map<
       string,
-      { budgetId: number; category: string; total: number }
+      { budgetId: number; category: string; userId: number; total: number }
     >();
     for (const row of [...linked, ...legacy]) {
       const budgetId = Number(row.budgetId);
+      const userId = Number(row.userId) || 0;
       const category = (row.category ?? '').toLowerCase();
-      const key = `${budgetId}|${category}`;
+      const key = `${budgetId}|${category}|${userId}`;
       const current = totals.get(key);
       if (current) {
         current.total += Number(row.total) || 0;
@@ -125,6 +144,7 @@ export class BudgetRepository {
         totals.set(key, {
           budgetId,
           category,
+          userId,
           total: Number(row.total) || 0,
         });
       }
@@ -143,21 +163,24 @@ export class BudgetRepository {
    */
   async sumLinkedSavingsByCategory(
     userIds: number[],
-  ): Promise<Array<{ categoryId: number; total: number }>> {
+  ): Promise<Array<{ categoryId: number; userId: number; total: number }>> {
     const rows = await this.transactionRepo
       .createQueryBuilder('t')
       .innerJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
       .innerJoin(Budget, 'b', 'b.id = bc."budgetId"')
       .select('bc.id', 'categoryId')
+      .addSelect('t."userId"', 'userId')
       .addSelect('SUM(ABS(t.amount))', 'total')
       .where('t."userId" = ANY(:userIds)', { userIds })
       .andWhere('t.amount < 0')
       .andWhere("b.type = 'savings'")
       .groupBy('bc.id')
-      .getRawMany<{ categoryId: string; total: string }>();
+      .addGroupBy('t."userId"')
+      .getRawMany<{ categoryId: string; userId: string; total: string }>();
 
     return rows.map((row) => ({
       categoryId: Number(row.categoryId),
+      userId: Number(row.userId) || 0,
       total: Number(row.total) || 0,
     }));
   }

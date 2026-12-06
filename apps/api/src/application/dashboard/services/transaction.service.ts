@@ -157,7 +157,9 @@ export class TransactionService {
       // rows alone, so a retry of an older import still matches while a reused
       // key with a changed category batch is a conflict instead of a silent
       // "already imported".
-      const payloadHash = createHash('sha256').update(rowsPayload).digest('hex');
+      const payloadHash = createHash('sha256')
+        .update(rowsPayload)
+        .digest('hex');
       const payloadFingerprint = createHash('sha256')
         .update(`${rowsPayload}\n${canonicalCategories(categories ?? [])}`)
         .digest('hex');
@@ -169,7 +171,9 @@ export class TransactionService {
         key,
       );
       if (existing) {
-        if (existing.payloadHash !== expectedHash(existing.fingerprintVersion)) {
+        if (
+          existing.payloadHash !== expectedHash(existing.fingerprintVersion)
+        ) {
           throw new ConflictException(
             'Idempotency-Key reused with a different payload',
           );
@@ -273,13 +277,31 @@ export class TransactionService {
     // which applies a sign-convention where-clause (MoreThan(0) / LessThan(0))
     // when present. Omitted type returns all transactions — preserves
     // existing callers (transactionPage) unchanged.
-    return this.transactionRepo.findAndCount({
+    const result = await this.transactionRepo.findAndCount({
       offset,
       limit,
       userId,
       userIds,
       type,
     });
+
+    // The list can mix rows saved in other members' currencies. The reader
+    // sees their own unit, so foreign rows are converted before they leave
+    // the API; the stored amount is untouched.
+    const rates = await this.family.ratesFor?.(userId, userIds);
+    if (!rates || ![...rates.values()].some((rate) => rate !== 1)) {
+      return result;
+    }
+
+    return {
+      ...result,
+      transactions: result.transactions.map((row) => {
+        const rate = rates.get(row.owner.userId) ?? 1;
+        return rate === 1
+          ? row
+          : { ...row, amount: roundToCents(row.amount * rate) };
+      }),
+    };
   }
 
   /**
@@ -298,16 +320,31 @@ export class TransactionService {
 
     const userIds = await this.family.visibleUserIds(userId, 'transactions');
 
-    return this.transactionRepo.findForExport({
+    const rows = await this.transactionRepo.findForExport({
       userIds: userIds.length ? userIds : [userId],
       filters,
+    });
+
+    // Keep the exported file in the same unit as the table. Otherwise a
+    // relative's amount would be labelled with the caller's currency while
+    // its number still belonged to the relative's.
+    const rates = await this.family.ratesFor?.(userId, userIds);
+    if (!rates || ![...rates.values()].some((rate) => rate !== 1)) {
+      return rows;
+    }
+    return rows.map((row) => {
+      const rate = rates.get(row.owner.userId) ?? 1;
+      return rate === 1
+        ? row
+        : { ...row, amount: roundToCents(row.amount * rate) };
     });
   }
 
   async updateTransaction(
     userId: number,
     dto: Omit<UpdateTransactionDto, 'createdAt'>,
-  ) {    // Verify user exists - `findByUser` throws NotFoundException if not
+  ) {
+    // Verify user exists - `findByUser` throws NotFoundException if not
     await this.transactionRepo.findByUser(userId);
 
     // Savings deposits are invisible to the spending resolver (savings

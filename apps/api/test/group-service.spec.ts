@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   GoneException,
@@ -13,6 +14,7 @@ import {
 } from '@application/group/group.service';
 import { GroupEventsService } from '@application/group/group-events.service';
 import { MediaService } from '@application/superadmin/media.service';
+import { UserSettingsService } from '@application/user/user-settings.service';
 import { Group } from '@domain/group/group.entity';
 import { GroupInvite } from '@domain/group/group-invite.entity';
 import { GroupMember } from '@domain/group/group-member.entity';
@@ -23,7 +25,10 @@ const USER_ID = 7;
 function buildManager() {
   return {
     create: (_entity: unknown, data: object) => ({ ...data }),
-    save: jest.fn(async (value: Record<string, unknown>) => ({ id: 42, ...value })),
+    save: jest.fn(async (value: Record<string, unknown>) => ({
+      id: 42,
+      ...value,
+    })),
     findOne: jest.fn(),
     find: jest.fn(),
     count: jest.fn(),
@@ -48,10 +53,16 @@ async function setup() {
   };
   const invites = {
     create: (value: unknown) => value,
-    save: jest.fn(async (value: Record<string, unknown>) => ({ id: 3, ...value })),
+    save: jest.fn(async (value: Record<string, unknown>) => ({
+      id: 3,
+      ...value,
+    })),
   };
   const events = { publish: jest.fn(), stream: jest.fn() };
   const media = { saveImage: jest.fn() };
+  const settings = {
+    getCurrencyForUser: jest.fn().mockResolvedValue('EUR'),
+  };
 
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -61,12 +72,15 @@ async function setup() {
       { provide: getRepositoryToken(GroupInvite), useValue: invites },
       {
         provide: DataSource,
-        useValue: { transaction: (run: (m: unknown) => unknown) => run(manager) },
+        useValue: {
+          transaction: (run: (m: unknown) => unknown) => run(manager),
+        },
       },
       { provide: GroupEventsService, useValue: events },
       // Image storage validates and writes the file; the photo tests only
       // assert that the saved path is what reaches the group row.
       { provide: MediaService, useValue: media },
+      { provide: UserSettingsService, useValue: settings },
     ],
   }).compile();
 
@@ -78,6 +92,7 @@ async function setup() {
     manager,
     events,
     media,
+    settings,
   };
 }
 
@@ -119,7 +134,11 @@ describe('GroupService', () => {
     members.findOne
       .mockResolvedValueOnce(null) // the "already in a family" check
       .mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'owner' }); // getMine
-    groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: USER_ID });
+    groups.findOne.mockResolvedValue({
+      id: 42,
+      name: 'Casa',
+      ownerId: USER_ID,
+    });
     members.find.mockResolvedValue([membershipRow('owner')]);
 
     const view = await service.create(USER_ID, '  Casa  ');
@@ -229,7 +248,10 @@ describe('GroupService', () => {
     });
     manager.count.mockResolvedValue(1);
     groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: 1 });
-    members.find.mockResolvedValue([membershipRow('owner', 1), membershipRow('member')]);
+    members.find.mockResolvedValue([
+      membershipRow('owner', 1),
+      membershipRow('member'),
+    ]);
 
     const view = await service.accept(USER_ID, 'abcde23456');
 
@@ -288,7 +310,11 @@ describe('GroupService', () => {
 
   it('lets the earliest member inherit when the owner account is gone', async () => {
     const { service, members, groups } = await setup();
-    members.findOne.mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'member' });
+    members.findOne.mockResolvedValue({
+      userId: USER_ID,
+      groupId: 42,
+      role: 'member',
+    });
     // `ownerId` is null because the owner's account was deleted; the foreign
     // key is ON DELETE SET NULL, so the family itself survives.
     groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: null });
@@ -305,9 +331,33 @@ describe('GroupService', () => {
     expect(view.seatsLeft).toBe(GROUP_MEMBER_LIMIT - 2);
   });
 
+  it('reports the owner currency for the join warning', async () => {
+    const { service, members, groups, settings } = await setup();
+    members.findOne.mockResolvedValue({
+      userId: USER_ID,
+      groupId: 42,
+      role: 'member',
+    });
+    groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: 5 });
+    members.find.mockResolvedValue([
+      { id: 1, ...membershipRow('owner', 5) },
+      { id: 2, ...membershipRow('member', USER_ID) },
+    ]);
+    settings.getCurrencyForUser.mockResolvedValue('COP');
+
+    const view = await service.getMine(USER_ID);
+
+    expect(view.ownerCurrency).toBe('COP');
+    expect(settings.getCurrencyForUser).toHaveBeenCalledWith(5);
+  });
+
   it('removes an empty family instead of leaving an ownerless row', async () => {
     const { service, members, groups } = await setup();
-    members.findOne.mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'owner' });
+    members.findOne.mockResolvedValue({
+      userId: USER_ID,
+      groupId: 42,
+      role: 'owner',
+    });
     groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: 99 });
     members.find.mockResolvedValue([]);
 
@@ -321,23 +371,36 @@ describe('GroupService', () => {
     await service.accept(USER_ID, 'ABCDE23456');
 
     expect(manager.save).toHaveBeenCalledWith(
-      expect.objectContaining({ sharesTransactions: false, sharesBudgets: false }),
+      expect.objectContaining({
+        sharesTransactions: false,
+        sharesBudgets: false,
+      }),
     );
   });
 
   it('stores the choices answered on the way in', async () => {
     const { service, manager } = await joinedByInvite();
 
-    await service.accept(USER_ID, 'abcde23456', { transactions: true, budgets: false });
+    await service.accept(USER_ID, 'abcde23456', {
+      transactions: true,
+      budgets: false,
+    });
 
     expect(manager.save).toHaveBeenCalledWith(
-      expect.objectContaining({ sharesTransactions: true, sharesBudgets: false }),
+      expect.objectContaining({
+        sharesTransactions: true,
+        sharesBudgets: false,
+      }),
     );
   });
 
   it('reports what each member shares', async () => {
     const { service, members, groups } = await setup();
-    members.findOne.mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'member' });
+    members.findOne.mockResolvedValue({
+      userId: USER_ID,
+      groupId: 42,
+      role: 'member',
+    });
     groups.findOne.mockResolvedValue({ id: 42, name: 'Casa', ownerId: 5 });
     members.find.mockResolvedValue([
       membershipRow('owner', 5, { transactions: true, budgets: true }),
@@ -363,7 +426,9 @@ describe('GroupService', () => {
       sharesBudgets: true,
     });
 
-    const sharing = await service.updateSharing(USER_ID, { transactions: true });
+    const sharing = await service.updateSharing(USER_ID, {
+      transactions: true,
+    });
 
     expect(members.update).toHaveBeenCalledWith(
       { id: 9 },
@@ -394,14 +459,18 @@ describe('GroupService', () => {
     const { service, members } = await setup();
     members.findOne.mockResolvedValue(null);
 
-    await expect(service.updateSharing(USER_ID, { budgets: true })).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.updateSharing(USER_ID, { budgets: true }),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('shows the family photo and each member\'s own photo', async () => {
+  it("shows the family photo and each member's own photo", async () => {
     const { service, members, groups } = await setup();
-    members.findOne.mockResolvedValue({ userId: USER_ID, groupId: 42, role: 'owner' });
+    members.findOne.mockResolvedValue({
+      userId: USER_ID,
+      groupId: 42,
+      role: 'owner',
+    });
     groups.findOne.mockResolvedValue({
       id: 42,
       name: 'Casa',
@@ -473,5 +542,88 @@ describe('GroupService', () => {
       service.setImage(USER_ID, 'data:image/png;base64,AAAA'),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(media.saveImage).not.toHaveBeenCalled();
+  });
+
+  it('lets the owner remove another member and notifies the family', async () => {
+    const { service, members, groups, events } = await setup();
+    members.findOne
+      .mockResolvedValueOnce({
+        id: 1,
+        userId: USER_ID,
+        groupId: 42,
+        role: 'owner',
+      })
+      .mockResolvedValueOnce({ id: 2, userId: 5, groupId: 42, role: 'member' })
+      .mockResolvedValueOnce({
+        id: 1,
+        userId: USER_ID,
+        groupId: 42,
+        role: 'owner',
+      });
+    groups.findOne.mockResolvedValue({
+      id: 42,
+      name: 'Casa',
+      ownerId: USER_ID,
+    });
+    members.find.mockResolvedValue([membershipRow('owner')]);
+
+    const view = await service.removeMember(USER_ID, 5);
+
+    expect(members.delete).toHaveBeenCalledWith({ id: 2 });
+    expect(events.publish).toHaveBeenCalledWith(42);
+    expect(view.role).toBe('owner');
+    expect(view.members).toHaveLength(1);
+  });
+
+  it('refuses removal by a member who is not the owner', async () => {
+    const { service, members } = await setup();
+    members.findOne.mockResolvedValue({
+      userId: USER_ID,
+      groupId: 42,
+      role: 'member',
+    });
+
+    await expect(service.removeMember(USER_ID, 5)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(members.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses to remove the owner through the member route', async () => {
+    const { service, members } = await setup();
+    members.findOne.mockResolvedValue({
+      userId: USER_ID,
+      groupId: 42,
+      role: 'owner',
+    });
+
+    await expect(service.removeMember(USER_ID, USER_ID)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(members.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses to remove somebody from another family', async () => {
+    const { service, members } = await setup();
+    members.findOne
+      .mockResolvedValueOnce({ userId: USER_ID, groupId: 42, role: 'owner' })
+      .mockResolvedValueOnce(null);
+
+    await expect(service.removeMember(USER_ID, 5)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(members.delete).not.toHaveBeenCalled();
+  });
+
+  it('never removes the owner membership of the family', async () => {
+    const { service, members } = await setup();
+    members.findOne
+      .mockResolvedValueOnce({ userId: USER_ID, groupId: 42, role: 'owner' })
+      .mockResolvedValueOnce({ userId: 5, groupId: 42, role: 'owner' });
+
+    await expect(service.removeMember(USER_ID, 5)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(members.delete).not.toHaveBeenCalled();
   });
 });

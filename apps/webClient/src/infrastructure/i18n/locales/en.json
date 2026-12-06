@@ -630,6 +630,13 @@
       "placeholder": "Finny is asleep and cannot reply yet",
       "wake": "Check again"
     },
+    "consent": {
+      "badge": "Permission needed",
+      "title": "Finny needs your permission",
+      "body": "Finny sends your question and the totals and budgets shown on this dashboard to an external AI provider. Nothing is sent until you allow it in your privacy settings.",
+      "cta": "Review privacy settings",
+      "placeholder": "Allow Finny in your privacy settings to chat"
+    },
     "insightsTitle": "Insights",
     "budgetRisk": "{{count}} budget(s) at risk",
     "onTrack": "Budgets on track",
@@ -751,6 +758,7 @@
     "personalInfo": "Personal Info",
     "security": "Security",
     "notifications": "Notifications",
+    "privacy": "Privacy & consent",
     "account": "Account",
     "accountSettings": "Account Settings",
     "personalInfoDesc": "Update your personal details and how we can reach you.",
@@ -801,6 +809,40 @@
     "failedToUpdateSettings": "Failed to update settings",
     "deleteConfirmationWarning": "This action cannot be undone. This will permanently delete your account and remove all your data from our servers.",
     "settingsSavedSuccessfully": "Settings updated successfully"
+  },
+  "privacy": {
+    "aiTitle": "Finny and your data",
+    "aiDescription": "Finny is off until you allow it. You can withdraw permission at any time.",
+    "aiToggle": "Allow Finny to use my data",
+    "aiOn": "Allowed since {{date}}.",
+    "aiOff": "Turned off on {{date}}.",
+    "aiNever": "Finny has never received your data.",
+    "aiDataTitle": "What is sent when you ask",
+    "aiDataList": [
+      "Your question.",
+      "The totals and budgets shown on the dashboard: balance, income, expenses, top category and budget names with their amounts.",
+      "The last 10 messages of the conversation, kept for one hour so Finny remembers the thread."
+    ],
+    "aiWithdrawNote": "Your name, email, password and card data are not sent. Turning Finny off deletes the stored conversation and stops all requests.",
+    "aiSaved": "Finny's permission was updated.",
+    "aiError": "We could not update Finny's permission. Try again.",
+    "exportTitle": "Download your data",
+    "exportDescription": "Get a copy of your transactions, budgets and savings goals for any period up to three years.",
+    "exportFrom": "From",
+    "exportTo": "To",
+    "exportFormat": "Format",
+    "exportCsv": "CSV (one table)",
+    "exportPdf": "PDF (readable report)",
+    "exportExcel": "Excel (one sheet per type)",
+    "exportButton": "Download copy",
+    "exporting": "Preparing your file...",
+    "exportHint": "The file downloads to this device. Export links sent by email expire in 7 days.",
+    "exportOrderError": "The start date must be before the end date.",
+    "exportRangeError": "Choose a period of three years or less.",
+    "exportError": "We could not build the file. Try a shorter period.",
+    "exportStarted": "Your file is downloading.",
+    "legalTitle": "Legal documents",
+    "legalDescription": "The privacy policy explains the data, the legal basis and your rights. The cookie policy lists every cookie and local value."
   },
   "family": {
     "title": "Family",
@@ -855,11 +897,29 @@
     "copied": "Copied",
     "copyError": "We could not copy the code. Copy it by hand.",
     "noSeats": "The family is full.",
+    "removeMember": "Remove {{name}} from the family",
+    "removeMemberAction": "Remove",
+    "removeConfirm": "Remove {{name}} from the family? Their records stay in their account.",
+    "memberRemoved": "{{name}} is no longer in the family.",
+    "removeError": "The member could not be removed.",
     "leaveTitle": "Leave the family",
     "leaveDescription": "You will stop seeing what the others share and they will stop seeing yours. If you own it and others stay, the family passes to the next person.",
     "leave": "Leave the family",
     "leaveConfirm": "Leave the family? You can come back with a new invitation.",
-    "left": "You left the family."
+    "left": "You left the family.",
+    "currencyTitle": "Different currencies in this family",
+    "currencyBody": "The owner of {{family}} uses {{ownerCurrency}}, while your account uses {{callerCurrency}}. To keep the shared totals meaningful, My Kinyuu converts the amounts into your currency.",
+    "currencyConversion": "The conversion uses public exchange rates and may differ slightly from the rate your bank or card applies.",
+    "currencySource": "Exchange-rate data:",
+    "currencyUnderstood": "Got it"
+  },
+  "currency": {
+    "staleTitle": "Exchange rates are not up to date",
+    "staleBody": "The exchange-rate provider is not responding. We are using the last available rate from {{date}}, so converted amounts may not match today's rate.",
+    "fallbackTitle": "Converted amounts are an estimate",
+    "fallbackBody": "We could not get exchange rates. Converted family amounts are an estimate and may differ from the real rate.",
+    "unknownDate": "an earlier date",
+    "source": "Public exchange-rate data from"
   },
   "landing": {
     "heroBadge": "100% Free · All features included",
@@ -1063,29 +1123,34 @@
       "cta": "Put your payments on schedule"
     },
     "sectionSecurity": {
-      "badge": "Trust & Security",
-      "title": "Your money, your data, your control",
-      "subtitle": "Real protections, not marketing claims. Here's exactly how My Kinyuu keeps your information safe.",
+      "badge": "Privacy",
+      "title": "Privacy you can check",
+      "subtitle": "What we collect, why, and how to change your mind. Each card names the legal basis behind it.",
       "items": {
         "auth": {
-          "title": "Multi-provider authentication",
-          "description": "Sign in with email, Google, or Firebase — whichever you prefer. Sessions rotate automatically so your account stays safe."
+          "title": "Only what you enter",
+          "description": "Your account, the movements and budgets you create, and the cards you add. We never ask for bank credentials or full card numbers.",
+          "basis": "Contract · Art. 6(1)(b) GDPR"
         },
         "encryption": {
-          "title": "Encrypted in transit and at rest",
-          "description": "Your data is encrypted both in transit and at rest — like an envelope around every message and a lock on every drawer where your data is stored."
+          "title": "Protected connections",
+          "description": "Sessions travel over TLS, passwords are stored hashed, and card data stops at the last four digits.",
+          "basis": "Security · Art. 32 GDPR"
         },
         "ownership": {
-          "title": "You own your data",
-          "description": "Export your full transaction history at any time from your profile. We never sell or share your financial data."
+          "title": "Export or delete, whenever",
+          "description": "Download up to three years of transactions, budgets and goals as CSV, PDF or Excel. Deleting your account removes your profile and financial records.",
+          "basis": "Rights · Arts. 15–17 GDPR"
         },
         "bilingual": {
-          "title": "Bilingual AI guidance",
-          "description": "Finny reads and responds in English or Spanish. No switcher needed — it follows the app language automatically."
+          "title": "Finny only with your permission",
+          "description": "Finny receives nothing until you enable it in Privacy. Then it sends only your question, the totals on the dashboard and the budgets you see. Turn it off and it stops.",
+          "basis": "Consent · Art. 6(1)(a) GDPR"
         },
         "transparency": {
-          "title": "Transparent per-transaction view",
-          "description": "Every amount, category, and date is editable. Since My Kinyuu is 100% free, there's never a paywall in your way."
+          "title": "Email you can control",
+          "description": "Welcome, password and export emails are part of the service. Budget alerts and product news are optional and can be switched off in your profile.",
+          "basis": "Contract · Consent · Art. 6(1)(a)–(b)"
         }
       }
     },
@@ -1100,7 +1165,7 @@
         },
         "dataStorage": {
           "question": "How is my data stored?",
-          "answer": "Your data is encrypted and protected around the clock — both when it's saved and when it moves between your device and our servers. Keeping your financial information safe is one of our top priorities."
+          "answer": "Your records live in our database and are only reachable through your authenticated session. Connections use TLS, passwords are stored hashed, and card data stops at the last four digits. We do not store full card numbers, CVV codes or bank credentials."
         },
         "mobileApp": {
           "question": "Is there a mobile app?",
@@ -1286,7 +1351,7 @@
     "sendAnotherInquiry": "Send another inquiry",
     "legalAgreement": "By submitting this form, you agree to our",
     "invalidPhone": "Invalid phone number",
-    "lastUpdated": "Last updated: May 15, 2023",
+    "lastUpdated": "Last updated: December 6, 2026",
     "email": "Email:",
     "address": "Address:",
     "cookiePolicy": "Cookie Policy",
@@ -1301,11 +1366,7 @@
     "cookiePolicyWhatBody": "A cookie is a small file a site stores in your browser. It lets the site remember something between pages or visits, such as whether you are signed in. Similar technologies — local storage, for instance — do the same job without one file per value.",
     "cookiePolicyUseTitle": "Cookies My Kinyuu uses",
     "cookiePolicyUseIntro": "The list is short on purpose. These are the cookies you can find today:",
-    "cookiePolicyTableHead": [
-      "Name",
-      "Purpose",
-      "Duration"
-    ],
+    "cookiePolicyTableHead": ["Name", "Purpose", "Duration"],
     "cookiePolicyRows": [
       [
         "accessToken",
@@ -1333,56 +1394,87 @@
     "cookiePolicyChangesBody": "If we start using a new cookie or change how long one lasts, we will update this page and its date before the change takes effect.",
     "cookiePolicyContactTitle": "Questions",
     "cookiePolicyContactBody": "If anything here is unclear, write to us at",
-    "privacyPolicyLead": "At My Kinyuu, we take your privacy seriously. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our service.",
-    "privacyInfoCollect": "Information We Collect",
-    "privacyInfoCollectIntro": "We collect information that you provide directly to us when you:",
+    "privacyPolicyLead": "This policy explains what My Kinyuu does with your data in the website, the web app and the Android app. It describes the product as it works today, in the same words the app uses.",
+    "privacyController": "Who is responsible",
+    "privacyControllerBody": "My Kinyuu is the controller for the data described in this policy. Privacy questions and requests go to privacy@budgetgenius.com.",
+    "privacyInfoCollect": "What we collect",
+    "privacyInfoCollectIntro": "Only what the app needs to work:",
     "privacyInfoCollectList": [
-      "Create an account and use our services",
-      "Connect your financial accounts",
-      "Enter transaction data manually",
-      "Create budgets and financial goals",
-      "Interact with our AI-powered features",
-      "Contact our support team"
+      "Account: name, surname, email, password hash or Google sign-in identifier, avatar if you upload one, language, timezone, currency and onboarding state.",
+      "The records you enter: transactions, budgets, savings goals, scheduled payments, and cards with their issuer, last four digits and expiry. We never store the full card number or the CVV.",
+      "Family groups: the group name and photo, your role, and what each member chooses to share.",
+      "Finny: your question, the totals and budgets shown on the dashboard when you ask, and the last exchanges of the conversation (kept for one hour).",
+      "Preferences and consent: email switches, the date you allowed or withdrew Finny, your cookie choice and the version of the text you accepted.",
+      "Technical data: sign-in events, error logs and the device identifier that keeps your session consistent.",
+      "We do not ask for bank credentials and we do not connect to your bank."
     ],
-    "privacyHowWeUse": "How We Use Your Information",
-    "privacyHowWeUseIntro": "We use the information we collect to:",
+    "privacyHowWeUse": "Why we use it and on what legal basis",
+    "privacyHowWeUseIntro": "Each purpose has one basis under the GDPR:",
     "privacyHowWeUseList": [
-      "Provide, maintain, and improve our services",
-      "Process and complete transactions",
-      "Send you technical notices and support messages",
-      "Respond to your comments and questions",
-      "Develop new products and services",
-      "Generate personalized financial insights and recommendations",
-      "Detect and prevent fraudulent or unauthorized activity"
+      "Create and run your account, store your records and show the dashboard — contract, Art. 6(1)(b).",
+      "Keep the service secure: authenticate sessions, stop abuse and diagnose failures — legitimate interest, Art. 6(1)(f).",
+      "Answer with Finny, only if you turn it on — consent, Art. 6(1)(a).",
+      "Send optional notifications and product news, only with the switches in your profile — consent, Art. 6(1)(a).",
+      "Measure visits with Google Analytics, only if you accept all cookies — consent, Art. 6(1)(a).",
+      "Meet legal obligations and answer authorities — legal obligation, Art. 6(1)(c).",
+      "We do not sell your data, use it for advertising, or train AI models with it."
     ],
-    "privacyAI": "AI and Machine Learning",
-    "privacyAIIntro": "My Kinyuu uses artificial intelligence and machine learning to analyze your financial data and provide personalized insights. Our AI systems:",
+    "privacyAI": "Finny and external AI",
+    "privacyAIIntro": "Finny is off until you allow it in Profile → Privacy and consent.",
     "privacyAIList": [
-      "Analyze spending patterns to categorize transactions",
-      "Identify potential savings opportunities",
-      "Predict future expenses based on historical data",
-      "Recommend budget adjustments"
+      "When enabled, each question sends your message, the totals and budgets shown on the dashboard, and the last 10 messages of the conversation.",
+      "We do not send your name, email, password, card data or family members' data.",
+      "The reply comes from an OpenAI-compatible provider configured by the operator of this installation.",
+      "The conversation is kept in Redis for one hour and a cached answer for 30 minutes. Turning Finny off deletes both."
     ],
-    "privacyAIClosing": "We train our AI models on anonymized, aggregated data. Your individual financial data is never shared with other users or third parties without your explicit consent.",
-    "privacyDataSecurity": "Data Security",
-    "privacyDataSecurityBody": "We implement appropriate technical and organizational measures to protect your personal information against unauthorized or unlawful processing, accidental loss, destruction, or damage. We use industry-standard encryption for data in transit and at rest.",
-    "privacyDataRetention": "Data Retention",
-    "privacyDataRetentionBody": "We retain your personal information for as long as necessary to fulfill the purposes outlined in this Privacy Policy, unless a longer retention period is required or permitted by law.",
-    "privacyYourRights": "Your Rights",
-    "privacyYourRightsIntro": "Depending on your location, you may have certain rights regarding your personal information, including:",
+    "privacyAIClosing": "Finny's answers are suggestions, not financial advice.",
+    "privacyEmails": "Email",
+    "privacyEmailsIntro": "There are three kinds of email:",
+    "privacyEmailsList": [
+      "Service email: welcome, address confirmation, password reset, export links and security notices. It is part of the contract and is always sent.",
+      "Optional notifications: budget alerts and transaction alerts. They follow the switches in Profile → Notifications.",
+      "Product news: only with your explicit opt-in. We do not send marketing campaigns today."
+    ],
+    "privacyEmailsClosing": "Every optional email can be switched off in your profile. Export links expire after 7 days.",
+    "privacyRecipients": "Who receives it",
+    "privacyRecipientsIntro": "We share data only with the providers that run the service:",
+    "privacyRecipientsList": [
+      "Our hosting and database provider, which stores the service.",
+      "Resend, which delivers email.",
+      "Google and Firebase, for sign-in with Google; Analytics only after you accept all cookies.",
+      "The AI provider, only when Finny is enabled and only with the data listed above.",
+      "Authorities, when the law requires it.",
+      "We do not sell or rent your data. Providers may process data in the country where they operate; the current list and location of each provider is available by writing to privacy@budgetgenius.com."
+    ],
+    "privacyDataSecurity": "Data security",
+    "privacyDataSecurityBody": "Sessions travel over TLS. Passwords are stored hashed with bcrypt. Card data stops at the last four digits: we never store the full number or the CVV. Access to production data is limited to the service and the operator. No system is perfect; if a breach affects you, we will notify you and the supervisory authority as the law requires.",
+    "privacyDataRetention": "How long we keep it",
+    "privacyDataRetentionIntro": "These are the periods the service applies today:",
+    "privacyDataRetentionList": [
+      "Account and financial records: while your account exists. Deleting it from Profile → Account removes your profile and financial records.",
+      "Email confirmation links: 24 hours. Password reset links: 1 hour. Group invitations: 7 days.",
+      "Export links: 7 days. The file you download stays on your device.",
+      "Finny conversation: 1 hour. Cached answer: 30 minutes.",
+      "Server logs: only as long as needed to keep the service secure and diagnose failures."
+    ],
+    "privacyYourRights": "Your rights",
+    "privacyYourRightsIntro": "Under the GDPR you can:",
     "privacyYourRightsList": [
-      "The right to access and receive a copy of your personal information",
-      "The right to rectify or update your personal information",
-      "The right to delete your personal information",
-      "The right to restrict or object to our processing of your personal information",
-      "The right to data portability"
+      "Access a copy of your data and take it with you: download it from Profile → Privacy and consent as CSV, PDF or Excel, for any period up to three years.",
+      "Correct your profile and any record you entered.",
+      "Delete your account and its financial records from Profile → Account.",
+      "Restrict or object to processing by writing to privacy@budgetgenius.com.",
+      "Withdraw consent at any time: turn Finny off or change the email switches. Withdrawal does not affect processing that already happened.",
+      "Complain to a supervisory authority: in Spain, the AEPD (aepd.es), or the authority in your country."
     ],
-    "privacyChanges": "Changes to This Privacy Policy",
-    "privacyChangesBody": "We may update this Privacy Policy from time to time. We will notify you of any changes by posting the new Privacy Policy on this page and updating the \"Last updated\" date.",
-    "privacyContact": "Contact Us",
-    "privacyContactBody": "If you have any questions about this Privacy Policy, please contact us at:",
+    "privacyYourRightsClosing": "We answer every request at privacy@budgetgenius.com.",
+    "privacyCookies": "Cookies and analytics",
+    "privacyCookiesBody": "The Cookie Policy lists every cookie and local value. Analytics is off unless you choose Accept all, and you can change that answer from the cookie policy at any time.",
+    "privacyChanges": "Changes to this policy",
+    "privacyChangesBody": "We will update this page and its date when the policy changes. If a change affects a consent you gave, we will ask again before applying it.",
+    "privacyContact": "Contact",
+    "privacyContactBody": "For any question about this policy or your data, write to us:",
     "privacyContactEmail": "privacy@budgetgenius.com",
-    "privacyContactAddress": "My Kinyuu Inc., 123 Financial Street, Suite 100, San Francisco, CA 94107",
     "tosLead": "These Terms of Service (\"Terms\") govern your access to and use of My Kinyuu, including our website, mobile applications, and services (collectively, the \"Service\"). Please read these Terms carefully before using our Service.",
     "tosAcceptance": "Acceptance of Terms",
     "tosAcceptanceBody": "By accessing or using our Service, you agree to be bound by these Terms. If you do not agree to these Terms, you may not access or use the Service.",
@@ -1390,12 +1482,12 @@
     "tosChangesBody": "We may modify these Terms at any time. If we make changes, we will provide notice of such changes, such as by sending an email notification, providing notice through the Service, or updating the \"Last Updated\" date at the beginning of these Terms. Your continued use of the Service following notification of changes will constitute your acceptance of such changes.",
     "tosAccountRegistration": "Account Registration",
     "tosAccountRegistrationBody": "To use certain features of the Service, you must register for an account. When you register, you agree to provide accurate, current, and complete information about yourself and to update such information as necessary. You are responsible for safeguarding your account credentials and for all activities that occur under your account.",
-    "tosFinancialData": "Financial Data and Third-Party Services",
-    "tosFinancialDataBody": "My Kinyuu may allow you to connect your financial accounts from third-party financial institutions. By connecting these accounts, you authorize My Kinyuu to access and store your account information. You acknowledge that:",
+    "tosFinancialData": "Financial Data",
+    "tosFinancialDataBody": "My Kinyuu stores only the transactions, budgets and goals you enter or import. The app does not connect to your bank, does not ask for bank credentials and does not move money. You acknowledge that:",
     "tosFinancialDataList": [
-      "My Kinyuu does not review your financial data for accuracy",
-      "My Kinyuu is not responsible for the products and services offered by third-party financial institutions",
-      "You are responsible for complying with the terms and conditions of your agreements with third-party financial institutions"
+      "My Kinyuu does not review your records for accuracy",
+      "The app does not connect to financial institutions or execute payments",
+      "You are responsible for the accuracy of the records you enter or import"
     ],
     "tosAI": "AI-Powered Features",
     "tosAIBody": "My Kinyuu uses artificial intelligence to analyze your financial data and provide insights and recommendations. You acknowledge that:",
@@ -1419,15 +1511,15 @@
     "tosTermination": "Termination",
     "tosTerminationBody": "We may terminate or suspend your access to the Service immediately, without prior notice or liability, for any reason, including if you breach these Terms. Upon termination, your right to use the Service will immediately cease.",
     "tosDisclaimer": "Disclaimer of Warranties",
-    "tosDisclaimerBody": "THE SERVICE IS PROVIDED \"AS IS\" AND \"AS AVAILABLE\" WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED. TO THE FULLEST EXTENT PERMISSIBLE UNDER APPLICABLE LAW, BUDGET GENIUS DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.",
+    "tosDisclaimerBody": "THE SERVICE IS PROVIDED \"AS IS\" AND \"AS AVAILABLE\" WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED. TO THE FULLEST EXTENT PERMISSIBLE UNDER APPLICABLE LAW, MY KINYUU DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.",
     "tosLimitation": "Limitation of Liability",
-    "tosLimitationBody": "TO THE MAXIMUM EXTENT PERMITTED BY LAW, BUDGET GENIUS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS OR REVENUES, WHETHER INCURRED DIRECTLY OR INDIRECTLY, OR ANY LOSS OF DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES, RESULTING FROM YOUR ACCESS TO OR USE OF OR INABILITY TO ACCESS OR USE THE SERVICE.",
+    "tosLimitationBody": "TO THE MAXIMUM EXTENT PERMITTED BY LAW, MY KINYUU SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS OR REVENUES, WHETHER INCURRED DIRECTLY OR INDIRECTLY, OR ANY LOSS OF DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES, RESULTING FROM YOUR ACCESS TO OR USE OF OR INABILITY TO ACCESS OR USE THE SERVICE.",
     "tosGoverningLaw": "Governing Law",
-    "tosGoverningLawBody": "These Terms shall be governed by the laws of the State of California, without respect to its conflict of laws principles. Any dispute arising from or relating to these Terms or your use of the Service shall be brought exclusively in the state or federal courts located in San Francisco County, California.",
+    "tosGoverningLawBody": "These Terms are governed by the laws of Spain. Any dispute arising from or relating to these Terms or your use of the Service shall be brought before the courts of Spain.",
     "tosContact": "Contact Us",
     "tosContactBody": "If you have any questions about these Terms, please contact us at:",
-    "tosContactEmail": "legal@budgetgenius.com",
-    "tosContactAddress": "My Kinyuu Inc., 123 Financial Street, Suite 100, San Francisco, CA 94107"
+    "tosContactEmail": "privacy@budgetgenius.com",
+    "tosContactAddress": ""
   },
   "errors": {
     "notFound": "Page not found",

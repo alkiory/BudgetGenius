@@ -1,6 +1,20 @@
 import { User } from "./user.entity";
 import { UserSettings } from "./userSettings";
 
+export type AccountExportFormat = "csv" | "pdf" | "excel";
+
+export interface AccountExportParams {
+  from: string;
+  to: string;
+  format: AccountExportFormat;
+  locale?: string;
+}
+
+export interface AccountExportFile {
+  blob: Blob;
+  filename: string;
+}
+
 export interface UserRepository {
   getById: (id: number) => Promise<User> | null;
   getByEmail: (email: string) => Promise<User> | null;
@@ -13,4 +27,10 @@ export interface UserRepository {
   deleteUser: (id: number) => Promise<void>;
   getUserSettings: () => Promise<UserSettings>;
   updateUserSettings: (settings: UserSettings) => Promise<UserSettings> | null;
+  /** Grants or withdraws Finny's permission; the server stamps the date. */
+  setAiConsent: (granted: boolean) => Promise<UserSettings>;
+  /** Personal data export (transactions, budgets, goals) for a period. */
+  exportAccountData: (
+    params: AccountExportParams,
+  ) => Promise<AccountExportFile>;
 }

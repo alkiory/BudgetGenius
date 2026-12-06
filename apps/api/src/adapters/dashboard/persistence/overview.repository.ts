@@ -17,7 +17,7 @@ export interface TransactionAggregate {
  * Entity joins keep the query inside the configured schema (`bg_public`).
  */
 const DEPOSIT_FILTER =
-  "(tx.\"isSavingsDeposit\" = false AND (b.type IS NULL OR b.type <> 'savings'))";
+  '(tx."isSavingsDeposit" = false AND (b.type IS NULL OR b.type <> \'savings\'))';
 
 @Injectable()
 export class OverviewRepository {
@@ -44,6 +44,49 @@ export class OverviewRepository {
           rows.map((r) => ({ name: r.name, value: Math.abs(Number(r.value)) })),
         )
     );
+  }
+
+  /**
+   * Same totals as `getAllTimeAggregate`, split by owner. A family dashboard
+   * needs the split because each owner may have saved amounts in a different
+   * currency; the service converts each bucket before adding them.
+   */
+  async getAllTimeAggregateByUser(
+    userIds: number[],
+  ): Promise<Array<TransactionAggregate & { userId: number }>> {
+    const rows = await this.ds
+      .getRepository(Transaction)
+      .createQueryBuilder('tx')
+      .select('tx.userId', 'userId')
+      .addSelect(
+        'SUM(CASE WHEN tx.amount >= 0 THEN tx.amount ELSE 0 END)',
+        'income',
+      )
+      .addSelect(
+        'SUM(CASE WHEN tx.amount < 0 THEN ABS(tx.amount) ELSE 0 END)',
+        'expense',
+      )
+      .leftJoin(BudgetCategory, 'bc', 'bc.id = tx."budgetCategoryId"')
+      .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
+      .where('tx.userId = ANY(:userIds)', { userIds })
+      .andWhere(DEPOSIT_FILTER)
+      .groupBy('tx.userId')
+      .getRawMany<{
+        userId: string;
+        income: string | null;
+        expense: string | null;
+      }>();
+
+    return rows.map((row) => {
+      const income = Number(row.income) || 0;
+      const expense = Number(row.expense) || 0;
+      return {
+        userId: Number(row.userId),
+        income,
+        expense,
+        net: income - expense,
+      };
+    });
   }
 
   /**

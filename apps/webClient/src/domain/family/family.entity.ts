@@ -23,6 +23,9 @@ export interface Family {
   /** The family photo, only the owner can change it. */
   imageUrl: string | null;
   ownerId: number | null;
+  /** The owner's currency; a member whose own currency differs sees a notice
+   *  before the converted family totals. */
+  ownerCurrency: "USD" | "EUR" | "COP";
   /** The caller's role, so the panel knows whether they manage the family. */
   role: FamilyRole;
   seatsLeft: number;

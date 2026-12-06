@@ -16,7 +16,7 @@ const { lang, title, description } = Astro.props;
 const t = ui[lang];
 const canonical = new URL(Astro.url.pathname, Astro.site);
 // Language alternates, so search engines and agents landing on one language
-// find the other. The app-served legal pages have no /es twin.
+// find the other. Every public page, legal documents included, has a twin.
 const withoutLocale =
   Astro.url.pathname.replace(/^\/es(?=\/|$)/, "") || "/";
 const englishHref = new URL(withoutLocale, Astro.site);
@@ -126,6 +126,8 @@ const spanishHref = new URL(
       import { Check } from "@animateicons/vanilla/lucide/check";
       import { Calendar } from "@animateicons/vanilla/lucide/calendar";
       import { RefreshCw } from "@animateicons/vanilla/lucide/refresh-cw";
+      import { FileDown } from "@animateicons/vanilla/lucide/file-down";
+      import { MailCheck } from "@animateicons/vanilla/lucide/mail-check";
 
       defineIcons({
         Sun,
@@ -150,6 +152,8 @@ const spanishHref = new URL(
         Check,
         Calendar,
         RefreshCw,
+        FileDown,
+        MailCheck,
       });
     </script>
 

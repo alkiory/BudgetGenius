@@ -10,5 +10,7 @@ export interface FamilyRepository {
   join: (code: string, sharing?: Partial<MemberSharing>) => Promise<Family>;
   /** Only ever changes the caller's own row. */
   updateSharing: (sharing: Partial<MemberSharing>) => Promise<MemberSharing>;
+  /** Owner only; the API answers 403 for anyone else. */
+  removeMember: (userId: number) => Promise<Family>;
   leave: () => Promise<void>;
 }

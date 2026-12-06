@@ -10,9 +10,9 @@ const items = t.sectionSecurity.items;
 const icons: Record<string, string> = {
   auth: "shield-check",
   encryption: "lock-keyhole",
-  ownership: "database",
-  bilingual: "languages",
-  transparency: "receipt-text",
+  ownership: "file-down",
+  bilingual: "bot",
+  transparency: "mail-check",
 };
 ---
 
@@ -44,6 +44,7 @@ const icons: Record<string, string> = {
               <h3>{item.title}</h3>
             </div>
             <p>{item.description}</p>
+            <p class="card-basis">{item.basis}</p>
           </article>
         ))
       }

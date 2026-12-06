@@ -1,0 +1,77 @@
+---
+/**
+ * Shared shell for the three public legal documents (privacy, cookies,
+ * terms). They all read as one set, so they share the same measure, heading
+ * scale and link treatment instead of each page inventing its own.
+ */
+interface Props {
+  title: string;
+  updated: string;
+  lead?: string;
+}
+
+const { title, updated, lead } = Astro.props;
+---
+
+<section class="section">
+  <div class="container legal">
+    <h1>{title}</h1>
+    <p class="legal-updated">{updated}</p>
+    {lead && <p class="legal-lead">{lead}</p>}
+    <slot />
+  </div>
+</section>
+
+<style is:global>
+  .legal {
+    max-width: 68ch;
+  }
+
+  /* The legal page reads as a document, so the display headline size of the
+     marketing sections would be out of place here. Manrope stays the face. */
+  .legal h1 {
+    font-size: clamp(2rem, 4vw, 2.9rem);
+  }
+
+  .legal h2 {
+    margin-top: 2.4rem;
+    font-size: clamp(1.15rem, 2vw, 1.4rem);
+  }
+
+  .legal p {
+    margin-top: 0.75rem;
+  }
+
+  .legal ul {
+    margin-top: 0.75rem;
+    padding-left: 1.35rem;
+    list-style: disc;
+  }
+
+  .legal li {
+    margin-top: 0.35rem;
+  }
+
+  .legal-updated {
+    margin-top: 0.6rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.01em;
+  }
+
+  .legal-lead {
+    margin-top: 1.4rem;
+    font-size: 1.05rem;
+  }
+
+  .legal a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* #0d9488 on the light background sits at 3.5:1, under AA for body text;
+     mixing the accent toward the body ink keeps the teal and clears 4.5:1. */
+  html[data-theme="light"] .legal a {
+    color: color-mix(in oklab, var(--accent) 74%, var(--text));
+  }
+</style>

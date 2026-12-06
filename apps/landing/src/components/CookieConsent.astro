@@ -1,5 +1,4 @@
 ---
-import { appHref } from "../app-links";
 import { getLegalCopy, ui, type Lang } from "../i18n";
 
 interface Props {
@@ -10,8 +9,9 @@ const { lang } = Astro.props;
 const labels = ui[lang];
 const legal = getLegalCopy(lang);
 const policyHref = lang === "en" ? "/cookie-policy/" : "/es/cookie-policy/";
-const privacyHref = appHref("/privacy-policy");
-const termsHref = appHref("/terms-and-conditions");
+const privacyHref = lang === "en" ? "/privacy-policy" : "/es/privacy-policy";
+const termsHref =
+  lang === "en" ? "/terms-and-conditions" : "/es/terms-and-conditions";
 ---
 
 <aside

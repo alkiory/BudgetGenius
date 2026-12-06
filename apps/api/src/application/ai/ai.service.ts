@@ -10,7 +10,7 @@ import {
   resolveBaseUrl,
 } from '@domain/superadmin/provider-endpoint';
 import { openSecret } from '@infrastructure/crypto/secret-box';
-import { Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
 import OpenAI from 'openai';
@@ -27,11 +27,19 @@ export type FinnyStatusReason = FinnyConfigErrorCode | 'FINNY_PROVIDER_ERROR';
 export interface FinnyStatusView {
   available: boolean;
   reason: FinnyStatusReason | null;
+  /** False until the user enables Finny in Profile → Privacy and consent. */
+  consent: boolean;
+  /** When the current consent state was recorded, if ever. */
+  consentAt: string | null;
   checkedAt: string;
 }
 
-/** Operator-only snapshot: includes credential inventory. */
-export interface FinnyAdminStatusView extends FinnyStatusView {
+/** Operator-only snapshot: includes credential inventory, never consent
+ * (the backoffice manages keys, not a user's permission). */
+export interface FinnyAdminStatusView {
+  available: boolean;
+  reason: FinnyStatusReason | null;
+  checkedAt: string;
   /** Active credentials, in the order Finny would try them. */
   activeKeys: number;
   /** Label of the credential the next prompt would use, if any is healthy. */
@@ -54,6 +62,18 @@ export class FinnyConfigError extends Error {
   ) {
     super(message);
     this.name = 'FinnyConfigError';
+  }
+}
+
+/**
+ * Raised when a prompt arrives without the user's explicit permission. The
+ * controller maps it to a 403 with a machine-readable code, and the rail shows
+ * the consent prompt instead of a generic failure.
+ */
+export class AiConsentRequiredError extends Error {
+  constructor() {
+    super('Finny needs your permission before it can receive your data.');
+    this.name = 'AiConsentRequiredError';
   }
 }
 
@@ -94,29 +114,28 @@ export class AiService {
     userQuery: string,
     contextData?: any,
   ): Promise<string> {
+    // The account is checked before anything else: a token that outlives the
+    // account it was issued for must not reach Finny, not even through a reply
+    // cached before the deletion. `existsById` raises on a failed query, so a
+    // database hiccup cannot read as a deleted account.
+    if (!(await this.userService.existsById(userId))) {
+      throw new UnauthorizedException('Account no longer exists.');
+    }
+
+    // Consent is checked before the provider keys, the thread or the answer
+    // cache: without it, nothing about this user is read for the model, and a
+    // reply cached before a withdrawal can never be served afterwards.
+    const consent = await this.userService.getAiConsent(userId);
+    if (!consent.granted) {
+      throw new AiConsentRequiredError();
+    }
+
     const candidates = await this.resolveKeys();
     if (candidates.length === 0) {
       throw new FinnyConfigError(
         'FINNY_NOT_CONFIGURED',
         'Finny is not configured. Add a provider key in the backoffice.',
       );
-    }
-
-    // The account is read before anything else: a token that outlives the
-    // account it was issued for must not reach Finny, not even through a
-    // reply cached before the deletion.
-    const user = await this.userService.getById(userId);
-    if (!user) {
-      // `getById` answers `null` both for a deleted row and for a query it could
-      // not run, and the client ends the session on a 401: confirm with a lookup
-      // that raises, so only a truly deleted account is refused and a failed
-      // read reaches the client as a retryable error instead of a logout.
-      if (await this.userService.existsById(userId)) {
-        throw new InternalServerErrorException(
-          'Could not read the account.',
-        );
-      }
-      throw new UnauthorizedException('Account no longer exists.');
     }
 
     // 1. Recuperar historial de Redis
@@ -128,19 +147,18 @@ export class AiService {
     // in between, the transcript no longer matches the reply, so the same words
     // would come back with the figures of the old subject and the next
     // follow-up would be read against the wrong turn.
-    const answerCacheKey = this.answerCacheKey(
-      userId,
-      userQuery,
-      contextData,
-    );
+    const answerCacheKey = this.answerCacheKey(userId, userQuery, contextData);
     const cachedAnswer = await this.readCachedAnswer(answerCacheKey);
-    if (cachedAnswer && this.isLatestExchange(history, userQuery, cachedAnswer)) {
+    if (
+      cachedAnswer &&
+      this.isLatestExchange(history, userQuery, cachedAnswer)
+    ) {
       // The thread is left untouched: this exchange is already at its end.
       return cachedAnswer;
     }
 
     // 2. Construir el System Prompt dinámico
-    const systemPrompt = this.buildSystemPrompt(user, contextData);
+    const systemPrompt = this.buildSystemPrompt(contextData);
 
     // 3. Preparar el array de mensajes (Formato estándar para GPT/Gemini/Claude)
     const messages = [
@@ -226,11 +244,61 @@ export class AiService {
    * from an API key, so a key only counts as failed once the provider
    * rejected it; the failover below keeps the next key in line.
    */
-  async getStatus(): Promise<FinnyStatusView> {
-    const { available, reason, checkedAt } = await this.getAdminStatus();
+  async getStatus(userId: number): Promise<FinnyStatusView> {
+    const [{ available, reason, checkedAt }, consent] = await Promise.all([
+      this.getAdminStatus(),
+      // A settings row that cannot be read must not block the rail from
+      // telling the user Finny is available: consent simply stays off.
+      this.userService
+        .getAiConsent(userId)
+        .catch(() => ({ granted: false, at: null as Date | null })),
+    ]);
     // Regular users only learn whether Finny can answer, never which
     // credential it would use: labels and key suffixes are operator data.
-    return { available, reason, checkedAt };
+    return {
+      available,
+      reason,
+      consent: consent.granted,
+      consentAt:
+        consent.at instanceof Date
+          ? consent.at.toISOString()
+          : consent.at ?? null,
+      checkedAt,
+    };
+  }
+
+  /**
+   * Grant or withdraw Finny's permission. A withdrawal also deletes the
+   * conversation and every cached answer for the account, so turning Finny
+   * off does not leave the data behind for the rest of its TTL.
+   */
+  async setConsent(userId: number, granted: boolean) {
+    const settings = await this.userService.setAiConsent(userId, granted);
+    if (!granted) {
+      await this.clearUserHistory(userId);
+    }
+    return settings;
+  }
+
+  /** Best effort: the permission is already stored and the gate above blocks
+   * new reads, so a Redis outage must not turn a withdrawal into an error. */
+  private async clearUserHistory(userId: number): Promise<void> {
+    try {
+      const answerKeys = await this.redis.keys(
+        `${this.ANSWER_PREFIX}${userId}:*`,
+      );
+      await Promise.all(
+        [...answerKeys, `${this.HISTORY_PREFIX}${userId}`].map((key) =>
+          this.redis.delete(key),
+        ),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not clear Finny's data for user ${userId}: ${
+          (error as Error).message
+        }`,
+      );
+    }
   }
 
   async getAdminStatus(): Promise<FinnyAdminStatusView> {
@@ -313,7 +381,7 @@ export class AiService {
     return candidates;
   }
 
-  private buildSystemPrompt(user: any, financialData: any): string {
+  private buildSystemPrompt(financialData: any): string {
     return `
     You are "Finny," a smart and empathetic financial assistant. 
     
@@ -332,9 +400,8 @@ export class AiService {
        - Finish with at most one short question or a single next step. Stay under ~150 words unless the user asks for detail.
     5. **Privacy:** Do not mention specific sensitive ID numbers, just trends and summaries.
 
-    **Context of ${user.name}:**
-    - Current Totals: ${JSON.stringify(user.overviews)}
-    - Specific Data analyzed: ${JSON.stringify(financialData)}
+    **Context shared by the app:**
+    - Totals and budgets the user can see: ${JSON.stringify(financialData)}
 
     **Forbidden:** No specific stock advice. No predictions. Always add a small disclaimer if suggesting the investment module.
 

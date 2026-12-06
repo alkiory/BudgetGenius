@@ -67,9 +67,33 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.32",
+    date: "2026-12-06",
+    highlight: true,
+    title: {
+      en: "Family money in your currency",
+      es: "El dinero de tu familia, en tu moneda",
+    },
+    description: {
+      en: "When a relative saves amounts in another currency, the dashboard, lists and budgets now show them converted into yours, with a short note explaining the conversion and where the public exchange rates come from. If the rate service is late, the app tells you whether it used the last available rate or an estimate, so a converted number never appears as if it were today's. The family owner can also remove someone from the family, and the privacy, cookie and terms pages now share the same website design.",
+      es: "Cuando alguien de tu familia guarda importes en otra moneda, el panel, las listas y los presupuestos los muestran convertidos a la tuya, con una nota breve que explica la conversión y de dónde salen los tipos de cambio públicos. Si el servicio de tipos tarda, la app te dice si usó la última tasa disponible o una estimación, para que un importe convertido nunca parezca el de hoy. Además, el propietario de la familia puede eliminar a un miembro, y las páginas de privacidad, cookies y términos comparten ahora el diseño de la web.",
+    },
+  },
+  {
+    version: "1.31",
+    date: "2026-12-06",
+    title: {
+      en: "Finny asks first, and your data is yours to take",
+      es: "Finny pregunta primero y tus datos son tuyos",
+    },
+    description: {
+      en: "Finny now stays off until you allow it in Profile → Privacy and consent. There you can see exactly what is sent, withdraw permission at any moment, and download up to three years of transactions, budgets and goals as CSV, PDF or Excel. We also rewrote the privacy policy and the landing cards so they describe what the app really does, with the legal basis for each use.",
+      es: "Finny ahora permanece apagada hasta que la permitas en Perfil → Privacidad y consentimiento. Allí puedes ver exactamente qué se envía, retirar el permiso en cualquier momento y descargar hasta tres años de movimientos, presupuestos y metas en CSV, PDF o Excel. También reescribimos la política de privacidad y las tarjetas de la landing para que describan lo que la app hace de verdad, con la base legal de cada uso.",
+    },
+  },
+  {
     version: "1.30",
     date: "2026-12-05",
-    highlight: true,
     title: {
       en: "Your exports can also arrive by email",
       es: "Tus exportaciones también pueden llegarte por correo",

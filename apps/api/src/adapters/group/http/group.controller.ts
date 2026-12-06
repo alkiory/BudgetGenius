@@ -4,6 +4,8 @@ import {
   Delete,
   Get,
   MessageEvent,
+  Param,
+  ParseIntPipe,
   Patch,
   Post,
   Req,
@@ -85,6 +87,16 @@ export class GroupController {
       transactions: dto.transactions,
       budgets: dto.budgets,
     });
+  }
+
+  /**
+   * Owner-only removal of another member. The member id lives in the path
+   * because the owner is acting on somebody else, unlike every other route
+   * here, which only ever changes the caller's own row.
+   */
+  @Delete('members/:userId')
+  removeMember(@Req() req, @Param('userId', ParseIntPipe) memberId: number) {
+    return this.groups.removeMember(req.user.userId, memberId);
   }
 
   @Delete('membership')

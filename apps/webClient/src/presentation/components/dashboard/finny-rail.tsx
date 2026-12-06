@@ -19,6 +19,7 @@ import {
   X,
 } from "@presentation/components/ui/animated-icons";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
+import { RoutePaths } from "@presentation/utils/routes";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   FormEvent,
@@ -31,6 +32,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { FinnyAvatar, FinnyMood } from "./finny-avatar";
 
 // The Markdown renderer (react-markdown + micromark, ~50 KB gzipped) is only
@@ -59,6 +61,9 @@ type FinnyStatus = {
     | "FINNY_INVALID_KEY"
     | "FINNY_PROVIDER_ERROR"
     | null;
+  /** Explicit permission to send the prompt and its context to the provider. */
+  consent: boolean;
+  consentAt: string | null;
   checkedAt: string;
 };
 
@@ -207,8 +212,10 @@ export function FinnyRail() {
   });
 
   const statusOffline = aiStatus ? !aiStatus.available : false;
+  const consentMissing = aiStatus ? aiStatus.consent === false : false;
   const isOffline = setupIssue !== null || serviceUnavailable || statusOffline;
-  const composerDisabled = setupIssue !== null || statusOffline;
+  const composerDisabled =
+    setupIssue !== null || statusOffline || consentMissing;
 
   const overBudget = useMemo(
     () =>
@@ -329,6 +336,12 @@ export function FinnyRail() {
     onError: (error: unknown) => {
       const code = (error as { response?: { data?: { code?: string } } })
         .response?.data?.code;
+      if (code === "AI_CONSENT_REQUIRED") {
+        // Consent was withdrawn in another tab or device: re-read the status
+        // so the rail turns into the permission prompt instead of retrying.
+        void refetchStatus();
+        return;
+      }
       if (code === "FINNY_NOT_CONFIGURED" || code === "FINNY_INVALID_KEY") {
         if (CAN_VIEW_FINNY_SETUP) {
           setSetupIssue(
@@ -654,6 +667,8 @@ export function FinnyRail() {
             >
               {setupIssue !== null
                 ? t("finny.setup.badge")
+                : consentMissing
+                ? t("finny.consent.badge")
                 : statusOffline
                 ? t("finny.sleep.badge")
                 : serviceUnavailable
@@ -714,6 +729,34 @@ export function FinnyRail() {
                   )}
                   {t("finny.setup.retry")}
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!setupIssue && consentMissing && (
+        <div className="mx-4 mt-4 rounded-xl border border-teal-500/30 bg-teal-500/10 p-3">
+          <div className="flex items-start gap-2.5">
+            <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-semibold text-teal-800 dark:text-teal-200">
+                {t("finny.consent.title")}
+              </p>
+              <p className="text-[11px] leading-relaxed text-teal-700 dark:text-teal-200/80">
+                {t("finny.consent.body")}
+              </p>
+              <div className="pt-1">
+                <Link
+                  to={`${RoutePaths.App}/${RoutePaths.Profile}?tab=privacy`}
+                  onClick={() => {
+                    if (isDesktop) setIsCollapsed(true);
+                    else setPanelOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-500/40 bg-teal-500/10 px-2 py-1 text-[11px] font-semibold text-teal-800 transition hover:bg-teal-500/20 dark:text-teal-200"
+                >
+                  {t("finny.consent.cta")}
+                </Link>
               </div>
             </div>
           </div>
@@ -856,6 +899,8 @@ export function FinnyRail() {
             placeholder={
               setupIssue
                 ? t("finny.setup.placeholder")
+                : consentMissing
+                ? t("finny.consent.placeholder")
                 : statusOffline
                 ? t("finny.sleep.placeholder")
                 : t("finny.ask")

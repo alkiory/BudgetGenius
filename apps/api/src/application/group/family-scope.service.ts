@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Repository } from 'typeorm';
 import { GroupMember } from '@domain/group/group-member.entity';
+import { CurrencyService } from '@infrastructure/currency/currency.service';
+import { UserSettingsService } from '@application/user/user-settings.service';
 
 /** The two things a member can publish, one per sharing flag. */
 export type SharedResource = 'transactions' | 'budgets';
@@ -20,6 +22,8 @@ export class FamilyScopeService {
   constructor(
     @InjectRepository(GroupMember)
     private readonly members: Repository<GroupMember>,
+    private readonly settings: UserSettingsService,
+    private readonly currency: CurrencyService,
   ) {}
 
   async visibleUserIds(
@@ -42,5 +46,40 @@ export class FamilyScopeService {
     const ids = new Set<number>([userId]);
     for (const member of shared) ids.add(member.userId);
     return [...ids];
+  }
+
+  /**
+   * Per-owner multiplier from that owner's currency into the caller's
+   * currency. A family dashboard mixes rows saved by people who chose
+   * different profile currencies; every aggregate has to be brought to the
+   * reader's unit before it is summed, otherwise € and $ are added as if they
+   * were the same number.
+   *
+   * A one-person scope never hits the rate provider: the caller's own rows are
+   * already in the caller's currency.
+   */
+  async ratesFor(
+    userId: number,
+    userIds: number[],
+  ): Promise<Map<number, number>> {
+    const ids = [...new Set(userIds)];
+    const rates = new Map<number, number>();
+    if (ids.length <= 1) {
+      rates.set(userId, 1);
+      return rates;
+    }
+
+    const target = await this.settings.getCurrencyForUser(userId);
+    await Promise.all(
+      ids.map(async (ownerId) => {
+        if (ownerId === userId) {
+          rates.set(ownerId, 1);
+          return;
+        }
+        const source = await this.settings.getCurrencyForUser(ownerId);
+        rates.set(ownerId, await this.currency.rate(source, target));
+      }),
+    );
+    return rates;
   }
 }

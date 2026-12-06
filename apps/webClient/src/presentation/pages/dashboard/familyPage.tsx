@@ -1,4 +1,6 @@
 import { useFamilyLiveUpdates, useFetchFamily } from "@adapters/query/family";
+import { useGetSettings } from "@adapters/query/userQuery";
+import { FamilyCurrencyNotice } from "@presentation/components/family/family-currency-notice";
 import { FamilyGate } from "@presentation/components/family/family-gate";
 import FamilyLoading from "@presentation/components/family/family-loading";
 import { PageHeader } from "@presentation/components/ui/page-header";
@@ -19,6 +21,7 @@ export default function FamilyPage() {
   const { t } = useTranslation();
   useMarkFeatureSeen("family");
   const { data: family, isLoading } = useFetchFamily();
+  const { data: settings } = useGetSettings();
   const [searchParams] = useSearchParams();
   // Carried here by `/join/<code>` and by the login form when the visitor
   // arrived from a QR or a shared link.
@@ -33,6 +36,19 @@ export default function FamilyPage() {
         description={t("family.description")}
         featureKey="family"
       />
+
+      {family &&
+      family.ownerCurrency &&
+      settings?.currency &&
+      family.ownerCurrency !== settings.currency ? (
+        <FamilyCurrencyNotice
+          key={`${family.id}:${family.ownerCurrency}:${settings.currency}`}
+          familyId={family.id}
+          familyName={family.name}
+          ownerCurrency={family.ownerCurrency}
+          callerCurrency={settings.currency}
+        />
+      ) : null}
 
       {isLoading ? (
         <FamilyLoading />

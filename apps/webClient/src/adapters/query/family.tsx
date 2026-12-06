@@ -4,6 +4,7 @@ import {
   getFamily,
   joinFamily,
   leaveFamily,
+  removeFamilyMember,
   updateMySharing,
   uploadFamilyImage,
 } from "@application/dashboard/family/family.service";
@@ -32,6 +33,7 @@ const invalidateFamilyData = (queryClient: QueryClient) => {
     "transactions",
     "budgets",
     "recent-summary",
+    "currency-status",
   ]) {
     queryClient.invalidateQueries({ queryKey: [queryKey] });
   }
@@ -119,6 +121,14 @@ export const useUpdateMySharing = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (sharing: Partial<MemberSharing>) => updateMySharing(sharing),
+    onSuccess: () => invalidateFamilyData(queryClient),
+  });
+};
+
+export const useRemoveFamilyMember = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) => removeFamilyMember(userId),
     onSuccess: () => invalidateFamilyData(queryClient),
   });
 };

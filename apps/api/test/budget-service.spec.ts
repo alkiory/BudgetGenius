@@ -126,6 +126,7 @@ describe('BudgetService', () => {
   let repo: jest.Mocked<BudgetRepository>;
   let userRepo: jest.Mocked<UserRepositoryImpl>;
   let logger: jest.Mocked<LoggingService>;
+  let family: { visibleUserIds: jest.Mock; ratesFor: jest.Mock };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -172,9 +173,13 @@ describe('BudgetService', () => {
         // read/update paths, so an inert DataSource is enough.
         { provide: DataSource, useValue: {} },
         // No family in these specs: the caller is the only visible account.
+        // Tests that need a relative override these mocks explicitly.
         {
           provide: FamilyScopeService,
-          useValue: { visibleUserIds: jest.fn(async (id: number) => [id]) },
+          useValue: {
+            visibleUserIds: jest.fn(async (id: number) => [id]),
+            ratesFor: jest.fn(),
+          },
         },
       ],
     }).compile();
@@ -183,11 +188,17 @@ describe('BudgetService', () => {
     repo = module.get(BudgetRepository);
     // The family read asks for a list of owners; these specs queue the answer
     // on `findByUser`, so route the list call through it.
-    (repo as unknown as { findByUsers: jest.Mock }).findByUsers.mockImplementation(
-      async () => (repo as unknown as { findByUser: jest.Mock }).findByUser(),
+    (
+      repo as unknown as { findByUsers: jest.Mock }
+    ).findByUsers.mockImplementation(async () =>
+      (repo as unknown as { findByUser: jest.Mock }).findByUser(),
     );
     userRepo = module.get(UserRepositoryImpl);
     logger = module.get(LoggingService);
+    family = module.get(FamilyScopeService) as unknown as {
+      visibleUserIds: jest.Mock;
+      ratesFor: jest.Mock;
+    };
   });
 
   describe('createBudget', () => {
@@ -305,7 +316,7 @@ describe('BudgetService', () => {
 
       repo.findByUser.mockResolvedValue([budget]);
       repo.sumExpenseAmountsByBudget.mockResolvedValue([
-        { budgetId: 1, category: 'medical', total: 50 },
+        { budgetId: 1, category: 'medical', userId: 1, total: 50 },
       ]);
       userRepo.findById.mockResolvedValue({
         ...mockUser,
@@ -336,7 +347,7 @@ describe('BudgetService', () => {
 
       repo.findByUser.mockResolvedValue([budget]);
       repo.sumExpenseAmountsByBudget.mockResolvedValue([
-        { budgetId: 1, category: 'transport', total: 75 },
+        { budgetId: 1, category: 'transport', userId: 1, total: 75 },
       ]);
       userRepo.findById.mockResolvedValue({
         ...mockUser,
@@ -348,6 +359,45 @@ describe('BudgetService', () => {
       expect(result[0].categories[0].transactionSpent).toBe(0);
       expect(result[0].categories[0].spent).toBe(400);
       expect(result[0].totalSpent).toBe(400);
+    });
+
+    it('converts a relative budget once, including a missing manual baseline', async () => {
+      const foreignCategory = buildCategory({
+        id: 11,
+        name: 'Food',
+        allocated: 100,
+        spent: 50,
+        manualSpent: null as any,
+      });
+      const foreignBudget = buildBudget({
+        id: 9,
+        user: { ...budgetUser, id: 2 },
+        categories: [foreignCategory],
+      });
+
+      family.visibleUserIds.mockResolvedValue([1, 2]);
+      family.ratesFor.mockResolvedValue(
+        new Map([
+          [1, 1],
+          [2, 2],
+        ]),
+      );
+      repo.findByUsers.mockResolvedValue([foreignBudget]);
+      repo.sumExpenseAmountsByBudget.mockResolvedValue([
+        { budgetId: 9, category: 'food', userId: 2, total: 100 },
+      ]);
+      userRepo.findById.mockResolvedValue(mockUser);
+
+      const result = await service.getBudgets(1);
+
+      // Manual baseline is converted from the raw 50, not from the already
+      // converted spent value; the ledger row is converted only once too.
+      expect(result[0].categories[0].allocated).toBe(200);
+      expect(result[0].categories[0].manualSpent).toBe(100);
+      expect(result[0].categories[0].transactionSpent).toBe(200);
+      expect(result[0].categories[0].spent).toBe(300);
+      expect(result[0].totalSpent).toBe(300);
+      expect(result[0].totalAllocated).toBe(200);
     });
 
     it('should return empty array when user has no budgets', async () => {
