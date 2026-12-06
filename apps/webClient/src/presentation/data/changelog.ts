@@ -75,8 +75,8 @@ export const changelog: ChangelogEntry[] = [
       es: "Tu panel ahora sigue el mes",
     },
     description: {
-      en: "The dashboard now shows only the current month, so the cards and the category breakdown answer the question you ask every day: how is this month going? Your complete history is still one click away in Reports, where you can choose This month, This quarter, This year or All time and see the accumulated balance. If you share a family, both screens use the same shared movements and the same currency, so their totals agree.",
-      es: "El panel ahora muestra solo el mes en curso, para que las tarjetas y el desglose por categoría respondan a la pregunta de cada día: cómo va este mes. Tu histórico completo sigue a un clic en Informes, donde puedes elegir Este mes, Este trimestre, Este año o Todo el tiempo y ver el balance acumulado. Si compartes familia, ambas pantallas usan los mismos movimientos compartidos y la misma moneda, así que sus totales coinciden.",
+      en: "The dashboard now shows only the current month, so the cards and the category breakdown answer the question you ask every day: how is this month going? Your complete history is still one click away in Reports, where you can choose This month, This quarter, This year or All time and see the accumulated balance. If you share a family, both screens use the same shared movements and the same currency, so their totals agree, and when another member adds or deletes a movement, the screens you have open update without reloading.",
+      es: "El panel ahora muestra solo el mes en curso, para que las tarjetas y el desglose por categoría respondan a la pregunta de cada día: cómo va este mes. Tu histórico completo sigue a un clic en Informes, donde puedes elegir Este mes, Este trimestre, Este año o Todo el tiempo y ver el balance acumulado. Si compartes familia, ambas pantallas usan los mismos movimientos compartidos y la misma moneda, así que sus totales coinciden, y cuando otra persona añade o borra un movimiento, las pantallas que tengas abiertas se actualizan sin recargar.",
     },
   },
   {

@@ -28,16 +28,16 @@ export function BudgetProgress() {
         hasOverBudget ? "border-rose-400/35 dark:border-rose-400/25" : ""
       }`}
     >
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex min-w-0 items-center gap-2">
           <OverBudgetIcon isOverBudget={hasOverBudget} size="md" />
-          <h2 className="text-lg font-semibold">
+          <h2 className="min-w-0 text-lg font-semibold leading-tight">
             {t("dashboard.budgetProgress")}
           </h2>
         </div>
         <Link
           to={RoutePaths.App + "/" + RoutePaths.Budgets}
-          className="text-xs font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
+          className="shrink-0 text-xs font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
         >
           {t("dashboard.manageBudgets")}
         </Link>
@@ -64,9 +64,9 @@ export function BudgetProgress() {
 
             return (
               <div key={budget.id}>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium">{budget.name}</span>
-                  <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                  <span className="min-w-0 text-sm font-medium">{budget.name}</span>
+                  <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-slate-500 dark:text-slate-400">
                     <AnimatedNumber
                       value={budget.totalSpent}
                       format={formatMoney}

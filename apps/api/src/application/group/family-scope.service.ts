@@ -26,6 +26,26 @@ export class FamilyScopeService {
     private readonly currency: CurrencyService,
   ) {}
 
+  /**
+   * The family channel this account may publish a change to, if any.
+   *
+   * A member who keeps the resource private still sees their own data, but
+   * nobody else does, so there is no family stream to wake. Kept next to
+   * `visibleUserIds` so publishing and reading use the same privacy rule.
+   */
+  async groupIdForSharing(
+    userId: number,
+    resource: SharedResource,
+  ): Promise<number | null> {
+    const membership = await this.members.findOne({ where: { userId } });
+    if (!membership) return null;
+    const shares =
+      resource === 'transactions'
+        ? membership.sharesTransactions
+        : membership.sharesBudgets;
+    return shares ? membership.groupId : null;
+  }
+
   async visibleUserIds(
     userId: number,
     resource: SharedResource,

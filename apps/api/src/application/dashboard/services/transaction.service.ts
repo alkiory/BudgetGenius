@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { CreateTransactionDto } from '../dto/create-transaction.dto';
@@ -12,6 +13,7 @@ import { User } from '@domain/user/user.entity';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { ImportTransactionItemDto } from '../dto/import-transactions.dto';
 import { FamilyScopeService } from '@application/group/family-scope.service';
+import { GroupEventsService } from '@application/group/group-events.service';
 import { TransactionExportFilters } from '@domain/dashboard/transaction-export-filters';
 
 /**
@@ -60,6 +62,10 @@ export class TransactionService {
     private readonly transactionRepo: TransactionRepository,
     private readonly userRepo: UserRepositoryImpl,
     private readonly family: FamilyScopeService,
+    // Optional only for the small unit tests that build this service by hand;
+    // the DashboardModule always provides it through the imported GroupModule.
+    @Optional()
+    private readonly familyEvents?: GroupEventsService,
   ) {}
 
   async createTransaction(
@@ -89,7 +95,9 @@ export class TransactionService {
       updatedAt: new Date(),
     };
 
-    return this.transactionRepo.create(transaction);
+    const created = await this.transactionRepo.create(transaction);
+    await this.notifyFamilyDataChanged(userId);
+    return created;
   }
 
   /**
@@ -190,6 +198,7 @@ export class TransactionService {
         });
         if (restored > 0) {
           await this.transactionRepo.linkBudgetCategories(userId);
+          await this.notifyFamilyDataChanged(userId);
         }
         return {
           created: restored,
@@ -238,6 +247,7 @@ export class TransactionService {
       // D2.2: one set-based UPDATE links every inserted row that has a
       // spending candidate (best window wins).
       await this.transactionRepo.linkBudgetCategories(userId);
+      if (deduped.length > 0) await this.notifyFamilyDataChanged(userId);
       return {
         created: deduped.length,
         skippedDuplicates,
@@ -248,6 +258,7 @@ export class TransactionService {
     await this.transactionRepo.createMany(deduped, userId);
     await this.transactionRepo.insertCategories(userId, categories ?? []);
     await this.transactionRepo.linkBudgetCategories(userId);
+    if (deduped.length > 0) await this.notifyFamilyDataChanged(userId);
     return { created: deduped.length, skippedDuplicates, replayed: false };
   }
 
@@ -404,7 +415,9 @@ export class TransactionService {
       user: { id: userId } as User,
       updatedAt: new Date(),
     };
-    return this.transactionRepo.update(transaction, userId);
+    const updated = await this.transactionRepo.update(transaction, userId);
+    await this.notifyFamilyDataChanged(userId);
+    return updated;
   }
   /**
    * D2.2: decides the `budgetCategoryId` frozen with the row.
@@ -458,7 +471,9 @@ export class TransactionService {
     // affected row count, so a foreign-id attempt is a no-op (returns
     // false). No need for an explicit `findOne + ownership` round-trip
     // here.
-    return this.transactionRepo.delete(transactionId, userId);
+    const deleted = await this.transactionRepo.delete(transactionId, userId);
+    if (deleted) await this.notifyFamilyDataChanged(userId);
+    return deleted;
   }
 
   /**
@@ -478,6 +493,7 @@ export class TransactionService {
 
     if (coversAllOwned) {
       await this.transactionRepo.deleteAllTransactions(userId);
+      await this.notifyFamilyDataChanged(userId);
       return {
         message: 'All transactions deleted successfully',
       };
@@ -502,9 +518,34 @@ export class TransactionService {
         this.transactionRepo.delete(transaction.id, userId),
       ),
     );
+    await this.notifyFamilyDataChanged(userId);
 
     return {
       message: 'Selected transactions deleted successfully',
     };
+  }
+
+  /**
+   * Wakes the other devices of a family after a ledger write.
+   *
+   * The stream is an accelerator, not the source of truth: the sync revision
+   * also includes shared rows, so a missed nudge (native WebView, a second API
+   * replica, a temporarily closed connection) is still picked up by the poll.
+   * A notification failure must never turn a committed transaction into an
+   * error for its author.
+   */
+  private async notifyFamilyDataChanged(userId: number): Promise<void> {
+    if (!this.familyEvents) return;
+    try {
+      const groupId = await this.family.groupIdForSharing?.(
+        userId,
+        'transactions',
+      );
+      if (groupId !== null && groupId !== undefined) {
+        this.familyEvents.publish(groupId, 'data');
+      }
+    } catch {
+      // Best effort: the revision poll is the safety net.
+    }
   }
 }

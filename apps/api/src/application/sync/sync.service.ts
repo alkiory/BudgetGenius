@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { DataSource } from 'typeorm';
 import { RedisService } from '@infrastructure/config/redis.service';
+import { FamilyScopeService } from '@application/group/family-scope.service';
 import { liveAnnouncementSql } from '@application/notifications/announcement-window';
 
 /**
@@ -15,6 +16,12 @@ import { liveAnnouncementSql } from '@application/notifications/announcement-win
  * refetch. A changed revision means "some query is stale", so the client
  * invalidates its React Query cache and the UI updates without a manual
  * refresh.
+ *
+ * The revision covers what *this caller can see*, not only rows they own: a
+ * family member's shared transaction or budget must move the revision of the
+ * other members too, otherwise their open dashboard waits for a page reload.
+ * The same family-scope service used by the read queries resolves those ids,
+ * so the revision cannot disagree with the screens it protects.
  *
  * The revision folds in row counts as well as `MAX(updatedAt)` because a
  * delete changes neither timestamp of the remaining rows nor the max.
@@ -33,6 +40,7 @@ export class SyncService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly redis: RedisService,
+    private readonly family: FamilyScopeService,
   ) {}
 
   async getRevision(
@@ -55,30 +63,37 @@ export class SyncService {
     // `schema` comes from the TypeORM connection options (bg_public), never
     // from user input — the identifier cannot be parameterised.
     const table = (name: string) => `"${schema}"."${name}"`;
+    // The same scope the dashboard, lists and budgets read. A relative who
+    // shares transactions changes the caller's revision even though the row's
+    // `userId` belongs to the relative.
+    const [transactionUserIds, budgetUserIds] = await Promise.all([
+      this.family.visibleUserIds(userId, 'transactions'),
+      this.family.visibleUserIds(userId, 'budgets'),
+    ]);
 
     const rows: Array<Record<string, string>> = await this.dataSource.query(
       `
       WITH ledger AS (
         SELECT COUNT(*)::text AS count, COALESCE(MAX("updatedAt")::text, '') AS updated
-        FROM ${table('transactions')} WHERE "userId" = $1
+        FROM ${table('transactions')} WHERE "userId" = ANY($1::int[])
       ),
       budgets AS (
         SELECT COUNT(*)::text AS count, COALESCE(MAX("updatedAt")::text, '') AS updated
-        FROM ${table('budgets')} WHERE "userId" = $1
+        FROM ${table('budgets')} WHERE "userId" = ANY($2::int[])
       ),
       budget_categories AS (
         SELECT COUNT(*)::text AS count, COALESCE(MAX(bc."updatedAt")::text, '') AS updated
         FROM ${table('budget_categories')} bc
         INNER JOIN ${table('budgets')} b ON b."id" = bc."budgetId"
-        WHERE b."userId" = $1
+        WHERE b."userId" = ANY($2::int[])
       ),
       categories AS (
         SELECT COUNT(*)::text AS count, COALESCE(MAX("updatedAt")::text, '') AS updated
-        FROM ${table('expense_categories')} WHERE "userId" = $1
+        FROM ${table('expense_categories')} WHERE "userId" = $3
       ),
       settings AS (
         SELECT COALESCE(MAX("updatedAt")::text, '') AS updated
-        FROM ${table('user_settings')} WHERE "userId" = $1
+        FROM ${table('user_settings')} WHERE "userId" = $3
       ),
       announcements AS (
         SELECT COUNT(*)::text AS count, COALESCE(MAX(n."updatedAt")::text, '') AS updated
@@ -99,7 +114,7 @@ export class SyncService {
         announcements.updated AS "notificationsUpdated"
       FROM ledger, budgets, budget_categories, categories, settings, announcements
       `,
-      [userId],
+      [transactionUserIds, budgetUserIds, userId],
     );
 
     const row = rows[0] ?? {};

@@ -21,6 +21,6 @@ import { UserSettingsModule } from '@infrastructure/user/user-settings.module';
   ],
   controllers: [GroupController, CurrencyStatusController],
   providers: [GroupService, FamilyScopeService, GroupEventsService],
-  exports: [GroupService, FamilyScopeService],
+  exports: [GroupService, FamilyScopeService, GroupEventsService],
 })
 export class GroupModule {}

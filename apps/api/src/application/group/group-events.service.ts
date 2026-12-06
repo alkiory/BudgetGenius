@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Observable, Subject } from 'rxjs';
 
 /** What a listening device is told. It is a nudge, not the payload: the
- *  client answers by refetching its own family query. */
+ *  client answers by refetching its own account and family queries. */
+export type GroupEventType = 'family' | 'data';
+
 export interface GroupEvent {
-  type: 'family';
+  type: GroupEventType;
   at: string;
 }
 
@@ -42,11 +44,17 @@ export class GroupEventsService {
     });
   }
 
-  /** Tells every device of one family that its membership or sharing moved. */
-  publish(groupId: number): void {
+  /**
+   * Tells every device of one family that something changed.
+   *
+   * `family` covers membership and sharing; `data` covers a shared ledger or
+   * budget write. Both are only nudges: the client decides which of its own
+   * queries to refetch, so no account data travels through this channel.
+   */
+  publish(groupId: number, type: GroupEventType = 'family'): void {
     const channel = this.channels.get(groupId);
     if (!channel) return;
-    const event: GroupEvent = { type: 'family', at: new Date().toISOString() };
+    const event: GroupEvent = { type, at: new Date().toISOString() };
     for (const subject of channel) {
       subject.next(event);
     }

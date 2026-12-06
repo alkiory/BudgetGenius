@@ -9,7 +9,6 @@ import {
   uploadFamilyImage,
 } from "@application/dashboard/family/family.service";
 import type { MemberSharing } from "@domain/family/family.entity";
-import { isNativePlatform } from "@infrastructure/native";
 import { shouldRetryQuery } from "@infrastructure/queryClient";
 import {
   QueryClient,
@@ -17,7 +16,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect } from "react";
 
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 1000 * 60 * 5;
@@ -46,41 +44,13 @@ export const useFetchFamily = () => {
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
-    // Safety net for the live stream: the native WebView has no cookie
-    // channel for SSE and a second API replica would not share the in-process
-    // channel, so a family change is never more than this far away.
+    // Safety net for the live stream in `useCrossDeviceSync`: the native
+    // WebView has no cookie channel for SSE and a second API replica would not
+    // share the in-process channel, so a family change is never more than this
+    // far away.
     refetchInterval: 15_000,
     refetchIntervalInBackground: false,
   });
-};
-
-/**
- * Subscribes the open family page to `/groups/events`.
- *
- * The event is only a nudge: every device answers by invalidating its own
- * family and dashboard caches, so the owner sees somebody join (and what they
- * share) without reloading, and the joiner sees the family's choices at once.
- * Browsers reconnect on their own; the query's timed refetch covers the cases
- * where the stream cannot be opened.
- */
-export const useFamilyLiveUpdates = () => {
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    if (isNativePlatform() || typeof EventSource === "undefined") return;
-
-    const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
-    const source = new EventSource(`${base}/groups/events`, {
-      withCredentials: true,
-    });
-    const onChange = () => invalidateFamilyData(queryClient);
-    source.addEventListener("family", onChange);
-
-    return () => {
-      source.removeEventListener("family", onChange);
-      source.close();
-    };
-  }, [queryClient]);
 };
 
 export const useCreateFamily = () => {

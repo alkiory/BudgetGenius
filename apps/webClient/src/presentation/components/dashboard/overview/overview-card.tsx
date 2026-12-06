@@ -69,7 +69,7 @@ export function OverviewCard({
           >
             {t("dashboard.viewHistorical")}
           </Link>
-          <span className="text-xs text-slate-400 dark:text-slate-500">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             {capitalizedPeriod}
           </span>
         </div>
@@ -150,7 +150,7 @@ function StatCard({
         >
           <Icon className="h-[1.1rem] w-[1.1rem]" />
         </span>
-        <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+        <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
           {label}
         </span>
       </div>

@@ -24,6 +24,19 @@ describe('GroupEventsService', () => {
     secondSub.unsubscribe();
   });
 
+  it('distinguishes a shared-data nudge from a family change', () => {
+    const events = new GroupEventsService();
+    const received: unknown[] = [];
+    const sub = events.stream(7).subscribe((event) => received.push(event));
+
+    events.publish(7, 'data');
+
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ type: 'data' });
+
+    sub.unsubscribe();
+  });
+
   it('leaves other families and closed streams alone', () => {
     const events = new GroupEventsService();
     const mine: unknown[] = [];
