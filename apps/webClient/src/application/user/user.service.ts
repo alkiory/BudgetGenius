@@ -2,6 +2,7 @@ import {
   changePassword as changePasswordRequest,
   userRepository,
 } from "@adapters/http/user.repository";
+import { AccountExportParams } from "@domain/user/UserRepository";
 import { User } from "@domain/index";
 import { ensureUserIsValid } from "@domain/user/user.entity";
 import { UserSettings } from "@domain/user/userSettings";
@@ -51,3 +52,9 @@ export const updateUserSettings = async (
     ...settings,
   } as UserSettings);
 };
+
+export const setAiConsent = async (granted: boolean): Promise<UserSettings> =>
+  userRepository.setAiConsent(granted);
+
+export const exportAccountData = (params: AccountExportParams) =>
+  userRepository.exportAccountData(params);

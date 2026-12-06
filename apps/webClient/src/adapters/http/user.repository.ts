@@ -1,4 +1,8 @@
 import { User, UserRepository } from "@domain/index";
+import {
+  AccountExportFile,
+  AccountExportParams,
+} from "@domain/user/UserRepository";
 import { UserSettings } from "@domain/user/userSettings";
 import api, { LONG_REQUEST_TIMEOUT_MS } from "@infrastructure/api.config";
 import type { AxiosRequestConfig } from "axios";
@@ -51,6 +55,35 @@ export const userRepository: UserRepository = {
   async updateUserSettings(settings: UserSettings) {
     const response = await api.patch(`/user-settings`, settings);
     return response.data;
+  },
+
+  async setAiConsent(granted: boolean) {
+    const response = await api.patch(`/ai/consent`, { granted });
+    return response.data;
+  },
+
+  async exportAccountData({
+    from,
+    to,
+    format,
+    locale,
+  }: AccountExportParams): Promise<AccountExportFile> {
+    const response = await api.get("/account/export", {
+      params: { from, to, format, locale },
+      responseType: "blob",
+      timeout: LONG_REQUEST_TIMEOUT_MS,
+    });
+
+    // The server names the file (dates and extension); keep it when the
+    // browser exposes the header, and fall back to the same shape otherwise.
+    const disposition = response.headers["content-disposition"] as
+      | string
+      | undefined;
+    const filename =
+      disposition?.match(/filename="([^"]+)"/)?.[1] ??
+      `my-kinyuu-data-${from}_${to}.${format === "excel" ? "xlsx" : format}`;
+
+    return { blob: response.data as Blob, filename };
   },
 };
 

@@ -38,8 +38,10 @@ const buildService = () => {
   };
   const logger = { warn: jest.fn(), error: jest.fn(), log: jest.fn() };
   const userService = {
-    getById: jest.fn().mockResolvedValue({ name: 'Test', overviews: {} }),
     existsById: jest.fn().mockResolvedValue(true),
+    getAiConsent: jest
+      .fn()
+      .mockResolvedValue({ granted: true, at: new Date() }),
   };
   const redis = {
     get: jest.fn(async (key: string) => store.get(key) ?? null),
@@ -219,7 +221,6 @@ describe('AiService — answer cache', () => {
     // The reply is in the cache, then the account is deleted while its token is
     // still valid.
     await service.analyzeFinancialData(7, 'hola', CONTEXT);
-    userService.getById.mockResolvedValue(null);
     userService.existsById.mockResolvedValue(false);
 
     await expect(
@@ -229,9 +230,8 @@ describe('AiService — answer cache', () => {
 
   it('does not refuse the session when the account could not be read', async () => {
     const { service, userService } = buildService();
-    // `getById` answers null for a query it could not run; the client logs out on
-    // a 401, so an unreadable database must surface as a retryable failure.
-    userService.getById.mockResolvedValue(null);
+    // The client logs out on a 401, so an unreadable database must surface as
+    // a retryable failure instead of being mistaken for a deleted account.
     userService.existsById.mockRejectedValue(new Error('ETIMEDOUT'));
 
     const error = await service

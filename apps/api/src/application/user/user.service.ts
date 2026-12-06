@@ -50,6 +50,27 @@ export class UserService {
     return this.userRepository.existsById(id);
   }
 
+  /**
+   * Explicit permission for Finny to share context with the AI provider.
+   * A missing settings row is created with the documented defaults (consent
+   * off), so an account that never opened the privacy tab is never treated
+   * as having agreed.
+   */
+  async getAiConsent(
+    userId: number,
+  ): Promise<{ granted: boolean; at: Date | null }> {
+    const settings = await this.userSettingsService.getOrCreateSettings(userId);
+    return {
+      granted: settings.aiConsent === true,
+      at: settings.aiConsentAt ?? null,
+    };
+  }
+
+  /** Stores a grant or withdrawal and returns the updated settings. */
+  async setAiConsent(userId: number, granted: boolean) {
+    return this.userSettingsService.setAiConsent(userId, granted);
+  }
+
   async register(
     name: string,
     surname: string,

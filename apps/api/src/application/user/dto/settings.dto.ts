@@ -44,6 +44,15 @@ export class UserSettingsDto {
   @IsBoolean()
   marketingEmails: boolean;
 
+  @IsBoolean()
+  aiConsent: boolean;
+
+  @IsOptional()
+  aiConsentAt?: Date | null;
+
+  @IsOptional()
+  aiConsentVersion?: string | null;
+
   @CreateDateColumn({ type: 'timestamp' })
   createdAt: Date;
 

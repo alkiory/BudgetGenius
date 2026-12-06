@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.31",
+    date: "2026-12-06",
+    highlight: true,
+    title: {
+      en: "Finny asks first, and your data is yours to take",
+      es: "Finny pregunta primero y tus datos son tuyos",
+    },
+    description: {
+      en: "Finny now stays off until you allow it in Profile → Privacy and consent. There you can see exactly what is sent, withdraw permission at any moment, and download up to three years of transactions, budgets and goals as CSV, PDF or Excel. We also rewrote the privacy policy and the landing cards so they describe what the app really does, with the legal basis for each use.",
+      es: "Finny ahora permanece apagada hasta que la permitas en Perfil → Privacidad y consentimiento. Allí puedes ver exactamente qué se envía, retirar el permiso en cualquier momento y descargar hasta tres años de movimientos, presupuestos y metas en CSV, PDF o Excel. También reescribimos la política de privacidad y las tarjetas de la landing para que describan lo que la app hace de verdad, con la base legal de cada uso.",
+    },
+  },
+  {
     version: "1.30",
     date: "2026-12-05",
-    highlight: true,
     title: {
       en: "Your exports can also arrive by email",
       es: "Tus exportaciones también pueden llegarte por correo",

@@ -46,7 +46,10 @@ const buildService = (rows: unknown[]) => {
   };
   const logger = { warn: jest.fn(), error: jest.fn(), log: jest.fn() };
   const userService = {
-    getById: jest.fn().mockResolvedValue({ name: 'Test', overviews: {} }),
+    existsById: jest.fn().mockResolvedValue(true),
+    getAiConsent: jest
+      .fn()
+      .mockResolvedValue({ granted: true, at: new Date() }),
   };
   const redis = {
     get: jest.fn().mockResolvedValue(null),

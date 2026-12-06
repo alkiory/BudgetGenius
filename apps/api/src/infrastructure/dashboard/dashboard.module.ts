@@ -32,6 +32,8 @@ import { GroupModule } from '@infrastructure/group/group.module';
 import { MailModule } from '@infrastructure/mail/mail.module';
 import { ExportDeliveryService } from '@application/dashboard/services/export-delivery.service';
 import { ExportDownloadController } from '@adapters/dashboard/http/export-download.controller';
+import { AccountExportController } from '@adapters/dashboard/http/account-export.controller';
+import { AccountExportService } from '@application/dashboard/services/account-export.service';
 
 @Module({
   imports: [
@@ -71,6 +73,7 @@ import { ExportDownloadController } from '@adapters/dashboard/http/export-downlo
     ReportsController,
     ExpenseCategoryController,
     ExportDownloadController,
+    AccountExportController,
   ],
   providers: [
     LoggingService,
@@ -88,6 +91,7 @@ import { ExportDownloadController } from '@adapters/dashboard/http/export-downlo
     ReportRepository,
     OverviewRepository,
     ExportDeliveryService,
+    AccountExportService,
   ],
   exports: [TransactionService, BudgetService],
 })

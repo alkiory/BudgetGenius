@@ -474,6 +474,18 @@ h3 {
   font-size: 0.95rem;
 }
 
+/* Legal basis line on the privacy cards. */
+.card .card-basis {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

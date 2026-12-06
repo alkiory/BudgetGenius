@@ -4,6 +4,77 @@ import { ArrowLeft } from "@presentation/components/ui/animated-icons";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+/**
+ * One entry per policy section. Keeping the shape in a list (instead of a
+ * hand-written `<h2><p><ul>` per section) makes the document and both
+ * catalogues easy to compare: every titled key has its body, intro, list or
+ * closing counterpart.
+ */
+type LegalSection = {
+  title: string;
+  body?: string;
+  intro?: string;
+  list?: string;
+  closing?: string;
+};
+
+const SECTIONS: LegalSection[] = [
+  {
+    title: "contact.privacyController",
+    body: "contact.privacyControllerBody",
+  },
+  {
+    title: "contact.privacyInfoCollect",
+    intro: "contact.privacyInfoCollectIntro",
+    list: "contact.privacyInfoCollectList",
+  },
+  {
+    title: "contact.privacyHowWeUse",
+    intro: "contact.privacyHowWeUseIntro",
+    list: "contact.privacyHowWeUseList",
+  },
+  {
+    title: "contact.privacyAI",
+    intro: "contact.privacyAIIntro",
+    list: "contact.privacyAIList",
+    closing: "contact.privacyAIClosing",
+  },
+  {
+    title: "contact.privacyEmails",
+    intro: "contact.privacyEmailsIntro",
+    list: "contact.privacyEmailsList",
+    closing: "contact.privacyEmailsClosing",
+  },
+  {
+    title: "contact.privacyRecipients",
+    intro: "contact.privacyRecipientsIntro",
+    list: "contact.privacyRecipientsList",
+  },
+  {
+    title: "contact.privacyDataSecurity",
+    body: "contact.privacyDataSecurityBody",
+  },
+  {
+    title: "contact.privacyDataRetention",
+    intro: "contact.privacyDataRetentionIntro",
+    list: "contact.privacyDataRetentionList",
+  },
+  {
+    title: "contact.privacyYourRights",
+    intro: "contact.privacyYourRightsIntro",
+    list: "contact.privacyYourRightsList",
+    closing: "contact.privacyYourRightsClosing",
+  },
+  {
+    title: "contact.privacyCookies",
+    body: "contact.privacyCookiesBody",
+  },
+  {
+    title: "contact.privacyChanges",
+    body: "contact.privacyChangesBody",
+  },
+];
+
 export default function PrivacyPolicyPage() {
   const { t } = useTranslation();
 
@@ -12,6 +83,7 @@ export default function PrivacyPolicyPage() {
   // every `<ul>` in the page.
   const tList = (key: string): string[] =>
     t(key, { returnObjects: true }) as unknown as string[];
+
   return (
     <div className="container mx-auto px-4 py-12 text-primary dark:text-neutral">
       <div className="mb-8 flex items-center justify-between">
@@ -38,88 +110,39 @@ export default function PrivacyPolicyPage() {
         <div className="prose gap-5 dark:prose-invert prose-headings:font-semibold prose-headings:tracking-tight prose-lead:text-slate-500 dark:prose-lead:text-slate-400 prose-a:text-teal-600 dark:prose-a:text-teal-400">
           <p className="lead">{t("contact.privacyPolicyLead")}</p>
 
-          <h2 className="mt-8 text-xl font-semibold">
-            {t("contact.privacyInfoCollect")}
-          </h2>
-          <p>{t("contact.privacyInfoCollectIntro")}</p>
-          <ul className="list-disc pl-6">
-            {tList("contact.privacyInfoCollectList").map(
-              (item: string, i: number) => (
-                <li key={i} className="mb-2">
-                  {item}
-                </li>
-              ),
-            )}
-          </ul>
+          {SECTIONS.map((section) => (
+            <section key={section.title} className="space-y-3">
+              <h2 className="mt-8 text-xl font-semibold">{t(section.title)}</h2>
+              {section.body && <p>{t(section.body)}</p>}
+              {section.intro && <p>{t(section.intro)}</p>}
+              {section.list && (
+                <ul className="list-disc pl-6">
+                  {tList(section.list).map((item: string, i: number) => (
+                    <li key={i} className="mb-2">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {section.closing && <p>{t(section.closing)}</p>}
+            </section>
+          ))}
 
-          <h2 className="mt-8 text-xl font-semibold">
-            {t("contact.privacyHowWeUse")}
-          </h2>
-          <p>{t("contact.privacyHowWeUseIntro")}</p>
-          <ul className="list-disc pl-6">
-            {tList("contact.privacyHowWeUseList").map(
-              (item: string, i: number) => (
-                <li key={i} className="mb-2">
-                  {item}
-                </li>
-              ),
-            )}
-          </ul>
-
-          <h2 className="mt-8 text-xl font-semibold">
-            {t("contact.privacyAI")}
-          </h2>
-          <p>{t("contact.privacyAIIntro")}</p>
-          <ul className="list-disc pl-6">
-            {tList("contact.privacyAIList").map(
-              (item: string, i: number) => (
-                <li key={i} className="mb-2">
-                  {item}
-                </li>
-              ),
-            )}
-          </ul>
-          <p>{t("contact.privacyAIClosing")}</p>
-
-          <h2>{t("contact.privacyDataSecurity")}</h2>
-          <p>{t("contact.privacyDataSecurityBody")}</p>
-
-          <h2>{t("contact.privacyDataRetention")}</h2>
-          <p>{t("contact.privacyDataRetentionBody")}</p>
-
-          <h2 className="mt-8 text-xl font-semibold">
-            {t("contact.privacyYourRights")}
-          </h2>
-          <p>{t("contact.privacyYourRightsIntro")}</p>
-          <ul className="list-disc pl-6">
-            {tList("contact.privacyYourRightsList").map(
-              (item: string, i: number) => (
-                <li key={i} className="mb-2">
-                  {item}
-                </li>
-              ),
-            )}
-          </ul>
-
-          <h2 className="mt-8 text-xl font-semibold">
-            {t("contact.privacyChanges")}
-          </h2>
-          <p>{t("contact.privacyChangesBody")}</p>
-
-          <h2>{t("contact.privacyContact")}</h2>
-          <p>{t("contact.privacyContactBody")}</p>
-          <p>
-            <strong>{t("contact.email")}</strong>{" "}
-            <a
-              href="mailto:privacy@budgetgenius.com"
-              className="text-secondary dark:text-secondary-foreground"
-            >
-              {t("contact.privacyContactEmail")}
-            </a>
-            <br />
-            <strong>{t("contact.address")}</strong>{" "}
-            {t("contact.privacyContactAddress")}
-          </p>
+          <section className="space-y-3">
+            <h2 className="mt-8 text-xl font-semibold">
+              {t("contact.privacyContact")}
+            </h2>
+            <p>{t("contact.privacyContactBody")}</p>
+            <p>
+              <strong>{t("contact.email")}</strong>{" "}
+              <a
+                href={`mailto:${t("contact.privacyContactEmail")}`}
+                className="text-secondary dark:text-secondary-foreground"
+              >
+                {t("contact.privacyContactEmail")}
+              </a>
+            </p>
+          </section>
         </div>
       </div>
     </div>
