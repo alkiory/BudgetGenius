@@ -1,6 +1,5 @@
 ---
 import logo from "../assets/logo.webp";
-import { appHref } from "../app-links";
 import { getCopy, ui, type Lang } from "../i18n";
 
 interface Props {
@@ -13,8 +12,9 @@ const labels = ui[lang];
 const home = lang === "en" ? "/" : "/es/";
 const changelogHref = lang === "en" ? "/changelog/" : "/es/changelog/";
 const cookiesHref = lang === "en" ? "/cookie-policy/" : "/es/cookie-policy/";
-const privacyHref = appHref("/privacy-policy");
-const termsHref = appHref("/terms-and-conditions");
+const privacyHref = lang === "en" ? "/privacy-policy" : "/es/privacy-policy";
+const termsHref =
+  lang === "en" ? "/terms-and-conditions" : "/es/terms-and-conditions";
 const year = new Date().getFullYear();
 ---
 

@@ -12,10 +12,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { Group } from '@domain/group/group.entity';
-import { GroupMember, GroupMemberRole } from '@domain/group/group-member.entity';
+import {
+  GroupMember,
+  GroupMemberRole,
+} from '@domain/group/group-member.entity';
 import { GroupInvite } from '@domain/group/group-invite.entity';
 import { GroupEventsService } from '@application/group/group-events.service';
 import { MediaService } from '@application/superadmin/media.service';
+import { UserSettingsService } from '@application/user/user-settings.service';
+import { SupportedCurrency } from '@domain/user/user-settings.entity';
 
 /**
  * Three people per family in this stage. It is a hard limit: the fourth join
@@ -55,6 +60,9 @@ export interface GroupView {
   name: string;
   imageUrl: string | null;
   ownerId: number | null;
+  /** The owner's money unit. A member whose profile differs sees converted
+   *  totals, and the client explains that before showing them. */
+  ownerCurrency: SupportedCurrency;
   /** The caller's role, so the client knows whether it can manage the family. */
   role: GroupMemberRole;
   seatsLeft: number;
@@ -73,6 +81,7 @@ export class GroupService {
     private readonly dataSource: DataSource,
     private readonly events: GroupEventsService,
     private readonly media: MediaService,
+    private readonly settings: UserSettingsService,
   ) {}
 
   /** The caller's family, or null when they have not joined one. */
@@ -80,7 +89,9 @@ export class GroupService {
     const membership = await this.members.findOne({ where: { userId } });
     if (!membership) return null;
 
-    const group = await this.groups.findOne({ where: { id: membership.groupId } });
+    const group = await this.groups.findOne({
+      where: { id: membership.groupId },
+    });
     if (!group) return null;
 
     const members = await this.members.find({
@@ -105,11 +116,16 @@ export class GroupService {
       heir.role = 'owner';
     }
 
+    const ownerCurrency = await this.settings.getCurrencyForUser(
+      group.ownerId ?? userId,
+    );
+
     return {
       id: group.id,
       name: group.name,
       imageUrl: group.imageUrl ?? null,
       ownerId: group.ownerId,
+      ownerCurrency,
       role:
         members.find((member) => member.userId === userId)?.role ??
         membership.role,
@@ -211,20 +227,26 @@ export class GroupService {
    * refused up front when there is no room left, so an invitation is never
    * sent that cannot be used.
    */
-  async createInvite(userId: number): Promise<{ code: string; expiresAt: Date }> {
+  async createInvite(
+    userId: number,
+  ): Promise<{ code: string; expiresAt: Date }> {
     const membership = await this.members.findOne({ where: { userId } });
     if (!membership) {
       throw new NotFoundException('You do not belong to a family yet.');
     }
 
-    const size = await this.members.count({ where: { groupId: membership.groupId } });
+    const size = await this.members.count({
+      where: { groupId: membership.groupId },
+    });
     if (size >= GROUP_MEMBER_LIMIT) {
       throw new ConflictException(
         `A family holds ${GROUP_MEMBER_LIMIT} people. There is no room for another invitation.`,
       );
     }
 
-    const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(
+      Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000,
+    );
     const invite = await this.invites.save(
       this.invites.create({
         groupId: membership.groupId,
@@ -357,7 +379,10 @@ export class GroupService {
           groupId = next;
           if (groupId !== null) {
             inner = this.events.stream(groupId).subscribe((event) =>
-              subscriber.next({ type: event.type, data: event } as MessageEvent),
+              subscriber.next({
+                type: event.type,
+                data: event,
+              } as MessageEvent),
             );
           }
         } catch {
@@ -409,9 +434,13 @@ export class GroupService {
 
       if (membership.role === 'owner') {
         await manager.update(GroupMember, remaining[0].id, { role: 'owner' });
-        await manager.update(Group, { id: membership.groupId }, {
-          ownerId: remaining[0].userId,
-        });
+        await manager.update(
+          Group,
+          { id: membership.groupId },
+          {
+            ownerId: remaining[0].userId,
+          },
+        );
       }
 
       remainingGroupId = membership.groupId;
@@ -421,6 +450,48 @@ export class GroupService {
     if (remainingGroupId !== null) {
       this.events.publish(remainingGroupId);
     }
+  }
+
+  /**
+   * Removes somebody else from the family. Only the owner may do it, and the
+   * owner cannot remove themselves: leaving is a separate action that also
+   * hands the family to an heir when needed. The member's records stay in
+   * their own account; this only ends the membership.
+   */
+  async removeMember(ownerId: number, memberId: number): Promise<GroupView> {
+    const owner = await this.members.findOne({ where: { userId: ownerId } });
+    if (!owner) {
+      throw new NotFoundException('You do not belong to a family yet.');
+    }
+    if (owner.role !== 'owner') {
+      throw new ForbiddenException('Only the family owner can remove members.');
+    }
+    if (owner.userId === memberId) {
+      throw new BadRequestException(
+        'The owner cannot remove themselves. Leave the family instead.',
+      );
+    }
+
+    const target = await this.members.findOne({
+      where: { groupId: owner.groupId, userId: memberId },
+    });
+    if (!target) {
+      throw new NotFoundException('That person is not in this family.');
+    }
+    if (target.role === 'owner') {
+      throw new ForbiddenException('The family owner cannot be removed.');
+    }
+
+    await this.members.delete({ id: target.id });
+    // The removed member's open panel re-reads membership and leaves the
+    // family view; everybody else refetches the shorter member list.
+    this.events.publish(owner.groupId);
+
+    const view = await this.getMine(ownerId);
+    if (!view) {
+      throw new ConflictException('The family could not be read.');
+    }
+    return view;
   }
 
   /**
@@ -472,7 +543,9 @@ export class GroupService {
   private newInviteCode(): string {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const bytes = randomBytes(10);
-    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
+    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join(
+      '',
+    );
   }
 }
 

@@ -8,6 +8,12 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FamilyScopeService } from '@application/group/family-scope.service';
 
+const roundMoney = (value: number): number =>
+  Math.round((value + Number.EPSILON) * 100) / 100;
+
+const needsConversion = (rates: Map<number, number>): boolean =>
+  [...rates.values()].some((rate) => Math.abs(rate - 1) > 1e-9);
+
 export interface RecentSummary {
   transactions: Array<OwnedRow<Transaction>>;
   aggregate: {
@@ -36,43 +42,116 @@ export class OverviewService {
     // transactions; a member who kept them private is not in this list, so
     // their rows are never summed here.
     const userIds = await this.family.visibleUserIds(userId, 'transactions');
+    const rates = await this.family.ratesFor?.(userId, userIds);
 
-    // sum of income transactions
-    const { income } = await this.dataSource
-      .getRepository('transactions')
-      .createQueryBuilder('t')
-      .select('SUM(t.amount)', 'income')
-      .where('t.userId = ANY(:userIds) AND t.amount > 0', { userIds })
-      .getRawOne();
+    if (!rates || !needsConversion(rates)) {
+      // sum of income transactions
+      const { income } = await this.dataSource
+        .getRepository('transactions')
+        .createQueryBuilder('t')
+        .select('SUM(t.amount)', 'income')
+        .where('t.userId = ANY(:userIds) AND t.amount > 0', { userIds })
+        .getRawOne();
 
-    // sum of expenses (negative amounts)
-    const { expenses } = await this.dataSource
-      .getRepository(Transaction)
-      .createQueryBuilder('t')
-      .select('SUM(t.amount)', 'expenses')
-      // Savings deposits are transfers to the user's own goal, not spending.
-      // Match the link to a savings budget, not the category label: imported
-      // transactions labelled "Savings" are ordinary spending.
-      .leftJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
-      .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
-      .where('t.userId = ANY(:userIds) AND t.amount < 0', { userIds })
-      .andWhere("(b.type IS NULL OR b.type <> 'savings')")
-      .getRawOne();
+      // sum of expenses (negative amounts)
+      const { expenses } = await this.dataSource
+        .getRepository(Transaction)
+        .createQueryBuilder('t')
+        .select('SUM(t.amount)', 'expenses')
+        // Savings deposits are transfers to the user's own goal, not spending.
+        // Match the link to a savings budget, not the category label: imported
+        // transactions labelled "Savings" are ordinary spending.
+        .leftJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
+        .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
+        .where('t.userId = ANY(:userIds) AND t.amount < 0', { userIds })
+        .andWhere("(b.type IS NULL OR b.type <> 'savings')")
+        .getRawOne();
 
-    const inc = parseFloat(income) || 0;
-    const exp = Math.abs(parseFloat(expenses) || 0);
+      const inc = parseFloat(income) || 0;
+      const exp = Math.abs(parseFloat(expenses) || 0);
+      return {
+        income: inc,
+        expenses: exp,
+        balance: inc - exp,
+        period: new Date(),
+      };
+    }
+
+    const rateOf = (ownerId: number) => rates.get(ownerId) ?? 1;
+    const [incomeRows, expenseRows] = await Promise.all([
+      this.dataSource
+        .getRepository('transactions')
+        .createQueryBuilder('t')
+        .select('t.userId', 'userId')
+        .addSelect('SUM(t.amount)', 'income')
+        .where('t.userId = ANY(:userIds) AND t.amount > 0', { userIds })
+        .groupBy('t.userId')
+        .getRawMany<{ userId: string; income: string | null }>(),
+      this.dataSource
+        .getRepository(Transaction)
+        .createQueryBuilder('t')
+        .select('t.userId', 'userId')
+        .addSelect('SUM(t.amount)', 'expenses')
+        .leftJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
+        .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
+        .where('t.userId = ANY(:userIds) AND t.amount < 0', { userIds })
+        .andWhere("(b.type IS NULL OR b.type <> 'savings')")
+        .groupBy('t.userId')
+        .getRawMany<{ userId: string; expenses: string | null }>(),
+    ]);
+
+    const inc = incomeRows.reduce(
+      (sum, row) =>
+        sum + (Number(row.income) || 0) * rateOf(Number(row.userId)),
+      0,
+    );
+    const exp = Math.abs(
+      expenseRows.reduce(
+        (sum, row) =>
+          sum + (Number(row.expenses) || 0) * rateOf(Number(row.userId)),
+        0,
+      ),
+    );
     return {
-      income: inc,
-      expenses: exp,
-      balance: inc - exp,
+      income: roundMoney(inc),
+      expenses: roundMoney(exp),
+      balance: roundMoney(inc - exp),
       period: new Date(),
     };
   }
 
   async getExpenseBreakdown(userId: number) {
     const userIds = await this.family.visibleUserIds(userId, 'transactions');
-    const byCat = await this.repo.getExpensesByCategory(userIds);
-    const total = byCat.reduce((sum, c) => sum + c.value, 0);
+    const rates = await this.family.ratesFor?.(userId, userIds);
+    let byCat: Array<{ name: string; value: number }>;
+
+    if (!rates || !needsConversion(rates)) {
+      byCat = await this.repo.getExpensesByCategory(userIds);
+    } else {
+      // Group by owner first so each bucket is converted before the category
+      // totals are added; converting the merged total is not the same thing
+      // when the sign or rounding differs per currency.
+      const slices = await Promise.all(
+        userIds.map(async (ownerId) => ({
+          ownerId,
+          rows: await this.repo.getExpensesByCategory([ownerId]),
+        })),
+      );
+      const merged = new Map<string, number>();
+      for (const { ownerId, rows } of slices) {
+        const rate = rates.get(ownerId) ?? 1;
+        for (const row of rows) {
+          merged.set(row.name, (merged.get(row.name) ?? 0) + row.value * rate);
+        }
+      }
+      // Keep the converted category values exact; the response total is
+      // rounded once below and each row is formatted at the edge. Rounding
+      // every category first can make their sum differ by a cent from the
+      // all-time aggregate computed from the same rows.
+      byCat = [...merged.entries()].map(([name, value]) => ({ name, value }));
+    }
+
+    const total = roundMoney(byCat.reduce((sum, c) => sum + c.value, 0));
     // Find the largest category
     const largest = byCat.reduce(
       (prev, curr) => (curr.value > prev.value ? curr : prev),
@@ -118,11 +197,42 @@ export class OverviewService {
     limit: number,
   ): Promise<RecentSummary> {
     const userIds = await this.family.visibleUserIds(userId, 'transactions');
-    const [aggregate, { transactions }] = await Promise.all([
-      this.repo.getAllTimeAggregate(userIds),
+    const rates = await this.family.ratesFor?.(userId, userIds);
+
+    if (!rates || !needsConversion(rates)) {
+      const [aggregate, { transactions }] = await Promise.all([
+        this.repo.getAllTimeAggregate(userIds),
+        this.txRepo.findAndCount({ offset: 0, limit, userId, userIds }),
+      ]);
+      return { transactions, aggregate };
+    }
+
+    const rateOf = (ownerId: number) => rates.get(ownerId) ?? 1;
+    const [buckets, { transactions }] = await Promise.all([
+      this.repo.getAllTimeAggregateByUser(userIds),
       this.txRepo.findAndCount({ offset: 0, limit, userId, userIds }),
     ]);
+    const income = buckets.reduce(
+      (sum, bucket) => sum + bucket.income * rateOf(bucket.userId),
+      0,
+    );
+    const expense = buckets.reduce(
+      (sum, bucket) => sum + bucket.expense * rateOf(bucket.userId),
+      0,
+    );
 
-    return { transactions, aggregate };
+    return {
+      transactions: transactions.map((row) => {
+        const rate = rateOf(row.owner.userId);
+        return rate === 1
+          ? row
+          : { ...row, amount: roundMoney(row.amount * rate) };
+      }),
+      aggregate: {
+        income: roundMoney(income),
+        expense: roundMoney(expense),
+        net: roundMoney(income - expense),
+      },
+    };
   }
 }

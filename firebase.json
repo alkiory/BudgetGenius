@@ -20,11 +20,19 @@
       },
       {
         "source": "/privacy-policy",
-        "destination": "/app/index.html"
+        "destination": "/privacy-policy/index.html"
+      },
+      {
+        "source": "/es/privacy-policy",
+        "destination": "/es/privacy-policy/index.html"
       },
       {
         "source": "/terms-and-conditions",
-        "destination": "/app/index.html"
+        "destination": "/terms-and-conditions/index.html"
+      },
+      {
+        "source": "/es/terms-and-conditions",
+        "destination": "/es/terms-and-conditions/index.html"
       },
       {
         "source": "/contact-sales",

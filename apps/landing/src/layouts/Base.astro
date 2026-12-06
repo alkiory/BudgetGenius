@@ -16,7 +16,7 @@ const { lang, title, description } = Astro.props;
 const t = ui[lang];
 const canonical = new URL(Astro.url.pathname, Astro.site);
 // Language alternates, so search engines and agents landing on one language
-// find the other. The app-served legal pages have no /es twin.
+// find the other. Every public page, legal documents included, has a twin.
 const withoutLocale =
   Astro.url.pathname.replace(/^\/es(?=\/|$)/, "") || "/";
 const englishHref = new URL(withoutLocale, Astro.site);

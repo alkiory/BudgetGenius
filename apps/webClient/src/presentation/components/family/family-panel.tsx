@@ -2,6 +2,7 @@ import { useLocale } from "@adapters/hooks/useLocale";
 import {
   useCreateFamilyInvite,
   useLeaveFamily,
+  useRemoveFamilyMember,
   useUpdateMySharing,
   useUploadFamilyImage,
 } from "@adapters/query/family";
@@ -15,6 +16,7 @@ import {
   KeyRound,
   LogOut,
   Check,
+  Trash2,
 } from "@presentation/components/ui/animated-icons";
 import { Button } from "@presentation/components/ui/button";
 import {
@@ -47,10 +49,14 @@ function MemberRow({
   member,
   isOwner,
   isCaller,
+  onRemove,
+  removing,
 }: {
   member: FamilyMember;
   isOwner: boolean;
   isCaller: boolean;
+  onRemove?: () => void;
+  removing?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -88,20 +94,34 @@ function MemberRow({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1">
-        {shared.length > 0 ? (
-          shared.map((label) => (
-            <span
-              key={label}
-              className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 dark:border-white/[0.09] dark:text-slate-300"
-            >
-              {label}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1">
+          {shared.length > 0 ? (
+            shared.map((label) => (
+              <span
+                key={label}
+                className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 dark:border-white/[0.09] dark:text-slate-300"
+              >
+                {label}
+              </span>
+            ))
+          ) : (
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {t("family.notSharing")}
             </span>
-          ))
-        ) : (
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            {t("family.notSharing")}
-          </span>
+          )}
+        </div>
+        {onRemove && (
+          <button
+            type="button"
+            onClick={onRemove}
+            disabled={removing}
+            aria-label={t("family.removeMember", { name: member.name })}
+            title={t("family.removeMember", { name: member.name })}
+            className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-rose-500/10 hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-500 dark:hover:text-rose-400"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         )}
       </div>
     </div>
@@ -316,6 +336,7 @@ export function FamilyPanel({ family }: { family: Family }) {
   const { t } = useTranslation();
   const currentUser = useSelector((state: RootState) => state.auth.user);
   const leaveFamily = useLeaveFamily();
+  const removeMember = useRemoveFamilyMember();
   const uploadPhoto = useUploadFamilyImage();
 
   // Only the owner's panel shows the picker; the API refuses the rest.
@@ -334,6 +355,24 @@ export function FamilyPanel({ family }: { family: Family }) {
       // Rethrown so the photo resets its optimistic preview.
       throw error;
     }
+  };
+
+  const handleRemove = (member: FamilyMember) => {
+    confirmToast(t("family.removeConfirm", { name: member.name }), {
+      labelCancel: t("common.cancel"),
+      labelConfirm: t("family.removeMemberAction"),
+      onConfirm: () =>
+        removeMember.mutate(member.userId, {
+          onSuccess: () =>
+            successToast(
+              t("family.memberRemoved", { name: member.name }),
+              3000,
+              "family-remove",
+            ),
+          onError: () =>
+            errorToast(t("family.removeError"), 3000, "family-remove"),
+        }),
+    });
   };
 
   const handleLeave = () => {
@@ -383,6 +422,12 @@ export function FamilyPanel({ family }: { family: Family }) {
               member={member}
               isOwner={member.userId === family.ownerId}
               isCaller={member.userId === currentUser?.id}
+              onRemove={
+                family.role === "owner" && member.userId !== currentUser?.id
+                  ? () => handleRemove(member)
+                  : undefined
+              }
+              removing={removeMember.isPending}
             />
           ))}
         </CardContent>

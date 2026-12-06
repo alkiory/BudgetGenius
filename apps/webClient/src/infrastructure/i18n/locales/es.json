@@ -897,11 +897,29 @@
     "copied": "Copiado",
     "copyError": "No pudimos copiar el código. Cópialo a mano.",
     "noSeats": "La familia está completa.",
+    "removeMember": "Eliminar a {{name}} de la familia",
+    "removeMemberAction": "Eliminar",
+    "removeConfirm": "¿Eliminar a {{name}} de la familia? Sus registros permanecen en su cuenta.",
+    "memberRemoved": "{{name}} ya no forma parte de la familia.",
+    "removeError": "No se pudo eliminar al miembro.",
     "leaveTitle": "Salir de la familia",
     "leaveDescription": "Dejarás de ver lo que comparten los demás y ellos dejarán de ver lo tuyo. Si eres el propietario y quedan personas, la familia pasa a la siguiente.",
     "leave": "Salir de la familia",
     "leaveConfirm": "¿Salir de la familia? Podrás volver con una invitación nueva.",
-    "left": "Has salido de la familia."
+    "left": "Has salido de la familia.",
+    "currencyTitle": "Monedas distintas en esta familia",
+    "currencyBody": "El propietario de {{family}} usa {{ownerCurrency}}, mientras que tu cuenta usa {{callerCurrency}}. Para que los totales compartidos tengan sentido, My Kinyuu convierte los importes a tu moneda.",
+    "currencyConversion": "La conversión usa tipos de cambio públicos y puede diferir ligeramente del que aplique tu banco o tu tarjeta.",
+    "currencySource": "Datos de tipos de cambio:",
+    "currencyUnderstood": "Entendido"
+  },
+  "currency": {
+    "staleTitle": "Los tipos de cambio no están actualizados",
+    "staleBody": "El proveedor de tipos de cambio no responde. Estamos usando la última tasa disponible del {{date}}, así que los importes convertidos pueden no coincidir con el cambio de hoy.",
+    "fallbackTitle": "Los importes convertidos son una estimación",
+    "fallbackBody": "No pudimos obtener tipos de cambio. Los importes convertidos de la familia son una estimación y pueden no coincidir con el cambio real.",
+    "unknownDate": "una fecha anterior",
+    "source": "Datos públicos de tipos de cambio de"
   },
   "landing": {
     "heroBadge": "100% Gratis · Todas las funciones incluidas",
@@ -1464,12 +1482,12 @@
     "tosChangesBody": "Podemos modificar estos Términos en cualquier momento. Si realizamos cambios, te notificaremos dichos cambios mediante el envío de una notificación por correo electrónico, proporcionando un aviso a través del Servicio, o actualizando la fecha de \"Última actualización\" al inicio de estos Términos. El uso continuado del Servicio después de la notificación de cambios constituirá tu aceptación de dichos cambios.",
     "tosAccountRegistration": "Registro de Cuenta",
     "tosAccountRegistrationBody": "Para usar ciertas funciones del Servicio, debes registrarte para obtener una cuenta. Al registrarte, aceptas proporcionar información precisa, actualizada y completa sobre ti mismo y actualizar dicha información según sea necesario. Eres responsable de proteger las credenciales de tu cuenta y de todas las actividades que ocurran bajo tu cuenta.",
-    "tosFinancialData": "Datos Financieros y Servicios de Terceros",
-    "tosFinancialDataBody": "My Kinyuu puede permitirte conectar tus cuentas financieras de instituciones financieras de terceros. Al conectar estas cuentas, autorizas a My Kinyuu a acceder y almacenar la información de tu cuenta. Reconoces que:",
+    "tosFinancialData": "Datos Financieros",
+    "tosFinancialDataBody": "My Kinyuu solo guarda los movimientos, presupuestos y metas que introduces o importas. La app no se conecta a tu banco, no pide credenciales bancarias y no mueve dinero. Reconoces que:",
     "tosFinancialDataList": [
-      "My Kinyuu no revisa la precisión de tus datos financieros",
-      "My Kinyuu no es responsable de los productos y servicios ofrecidos por instituciones financieras de terceros",
-      "Eres responsable de cumplir con los términos y condiciones de tus acuerdos con instituciones financieras de terceros"
+      "My Kinyuu no revisa la exactitud de tus registros",
+      "La app no se conecta a entidades financieras ni ejecuta pagos",
+      "Eres responsable de la exactitud de los registros que introduces o importas"
     ],
     "tosAI": "Funciones Impulsadas por IA",
     "tosAIBody": "My Kinyuu utiliza inteligencia artificial para analizar tus datos financieros y proporcionar información y recomendaciones. Reconoces que:",
@@ -1493,15 +1511,15 @@
     "tosTermination": "Terminación",
     "tosTerminationBody": "Podemos terminar o suspender tu acceso al Servicio de inmediato, sin previo aviso ni responsabilidad, por cualquier motivo, incluyendo si incumples estos Términos. Tras la terminación, tu derecho a usar el Servicio cesará inmediatamente.",
     "tosDisclaimer": "Renuncia de Garantías",
-    "tosDisclaimerBody": "EL SERVICIO SE PROPORCIONA \"TAL CUAL\" Y \"SEGÚN DISPONIBILIDAD\" SIN GARANTÍAS DE NINGÚN TIPO, YA SEAN EXPRESAS O IMPLÍCITAS. EN LA MAYOR MEDIDA PERMITIDA POR LA LEY APLICABLE, BUDGET GENIUS RENUNCIA A TODAS LAS GARANTÍAS, EXPRESAS O IMPLÍCITAS, INCLUYENDO GARANTÍAS IMPLÍCITAS DE COMERCIABILIDAD, IDONEIDAD PARA UN PROPÓSITO PARTICULAR Y NO INFRACCIÓN.",
+    "tosDisclaimerBody": "EL SERVICIO SE PROPORCIONA \"TAL CUAL\" Y \"SEGÚN DISPONIBILIDAD\" SIN GARANTÍAS DE NINGÚN TIPO, YA SEAN EXPRESAS O IMPLÍCITAS. EN LA MAYOR MEDIDA PERMITIDA POR LA LEY APLICABLE, MY KINYUU RENUNCIA A TODAS LAS GARANTÍAS, EXPRESAS O IMPLÍCITAS, INCLUYENDO GARANTÍAS IMPLÍCITAS DE COMERCIABILIDAD, IDONEIDAD PARA UN PROPÓSITO PARTICULAR Y NO INFRACCIÓN.",
     "tosLimitation": "Limitación de Responsabilidad",
-    "tosLimitationBody": "EN LA MÁXIMA MEDIDA PERMITIDA POR LA LEY, BUDGET GENIUS NO SERÁ RESPONSABLE POR NINGÚN DAÑO INDIRECTO, INCIDENTAL, ESPECIAL, CONSECUENTE O PUNITIVO, NI POR NINGUNA PÉRDIDA DE GANANCIAS O INGRESOS, YA SEA INCURRIDA DIRECTA O INDIRECTAMENTE, NI POR NINGUNA PÉRDIDA DE DATOS, USO, BUENA VOLUNTAD U OTRAS PÉRDIDAS INTANGIBLES, RESULTANTES DE TU ACCESO O USO O INCAPACIDAD DE ACCEDER O USAR EL SERVICIO.",
+    "tosLimitationBody": "EN LA MÁXIMA MEDIDA PERMITIDA POR LA LEY, MY KINYUU NO SERÁ RESPONSABLE POR NINGÚN DAÑO INDIRECTO, INCIDENTAL, ESPECIAL, CONSECUENTE O PUNITIVO, NI POR NINGUNA PÉRDIDA DE GANANCIAS O INGRESOS, YA SEA INCURRIDA DIRECTA O INDIRECTAMENTE, NI POR NINGUNA PÉRDIDA DE DATOS, USO, BUENA VOLUNTAD U OTRAS PÉRDIDAS INTANGIBLES, RESULTANTES DE TU ACCESO O USO O INCAPACIDAD DE ACCEDER O USAR EL SERVICIO.",
     "tosGoverningLaw": "Ley Aplicable",
-    "tosGoverningLawBody": "Estos Términos se regirán por las leyes del Estado de California, sin tener en cuenta sus principios de conflicto de leyes. Cualquier disputa que surja de o en relación con estos Términos o tu uso del Servicio se presentará exclusivamente en los tribunales estatales o federales ubicados en el Condado de San Francisco, California.",
+    "tosGoverningLawBody": "Estos Términos se rigen por las leyes de España. Cualquier disputa que surja de o en relación con estos Términos o tu uso del Servicio se presentará ante los tribunales de España.",
     "tosContact": "Contáctanos",
     "tosContactBody": "Si tienes alguna pregunta sobre estos Términos, contáctanos en:",
-    "tosContactEmail": "legal@budgetgenius.com",
-    "tosContactAddress": "My Kinyuu Inc., 123 Financial Street, Suite 100, San Francisco, CA 94107"
+    "tosContactEmail": "privacy@budgetgenius.com",
+    "tosContactAddress": ""
   },
   "errors": {
     "notFound": "Página no encontrada",

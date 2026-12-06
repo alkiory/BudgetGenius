@@ -4,6 +4,7 @@ import { setSettingsAction } from "@adapters/slices/user-settings/settingsSlice"
 import { useCrossDeviceSync } from "@infrastructure/use-cross-device-sync";
 import { AmbientBackground } from "@presentation/components/dashboard/ambient-background";
 import { AnnouncementBanner } from "@presentation/components/dashboard/announcement-banner";
+import { CurrencyRateNotice } from "@presentation/components/dashboard/currency-rate-notice";
 import { DashboardHeader } from "@presentation/components/dashboard/header";
 import { FinnyRail } from "@presentation/components/dashboard/finny-rail";
 import { MainContent } from "@presentation/components/dashboard/main-content";
@@ -53,6 +54,7 @@ export default function MainLayout() {
               mobile stack (Finny + quick-add + menu) and, from md to xl,
               the Finny launcher on its own. */}
             <main className="min-w-0 flex-1 px-4 pt-4 pb-[calc(max(env(safe-area-inset-bottom),1rem)_+_12rem)] md:pb-24 md:pt-6 md:px-6 xl:p-6">
+              <CurrencyRateNotice />
               <Outlet />
             </main>
           </MainContent>

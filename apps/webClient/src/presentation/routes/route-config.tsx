@@ -8,6 +8,7 @@ import { RoutePaths } from "@presentation/utils/routes";
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router";
 
+import LegalRedirect from "@presentation/pages/legal-redirect";
 import AuthGuard from "./auth-guard";
 import OnboardingGuard from "./onboarding-guard";
 import SuperAdminGuard from "./superadmin-guard";
@@ -119,12 +120,8 @@ const VerifyEmailPage = lazy(
 // Public chrome pages
 // How-it-works lives as a section on the landing page (no standalone route
 // since the v1.4+ redesign). See presentation/components/landing/how-it-works.tsx.
-const PrivacyPolicyPage = lazy(
-  () => import("@presentation/pages/contact/privacy-policy-page"),
-);
-const TermsOfServicePage = lazy(
-  () => import("@presentation/pages/contact/terms-of-service-page"),
-);
+// Privacy and terms are static landing documents; these routes only forward
+// old in-app bookmarks to them.
 const ContactSalesPage = lazy(
   () => import("@presentation/pages/contact/contact-sales-page"),
 );
@@ -145,11 +142,11 @@ const RouteConfig = () => {
         <Route element={<LandingLayout />}>
           <Route
             path={RoutePaths.PrivacyPolicy}
-            element={<PrivacyPolicyPage />}
+            element={<LegalRedirect path="/privacy-policy" />}
           />
           <Route
             path={RoutePaths.TersmsAndConditions}
-            element={<TermsOfServicePage />}
+            element={<LegalRedirect path="/terms-and-conditions" />}
           />
           <Route
             path={RoutePaths.ContactSales}

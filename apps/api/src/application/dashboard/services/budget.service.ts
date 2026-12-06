@@ -7,10 +7,7 @@ import {
   BudgetRepository,
   ReconciliationRow,
 } from '@adapters/dashboard/persistence/budget.repository';
-import {
-  OwnedRow,
-  rowOwner,
-} from '@adapters/dashboard/persistence/row-owner';
+import { OwnedRow, rowOwner } from '@adapters/dashboard/persistence/row-owner';
 import { Budget } from '@domain/dashboard/budget.entity';
 import {
   CreateBudgetCategoryDto,
@@ -330,16 +327,33 @@ export class BudgetService {
       return [];
     }
 
+    // Every owner may have saved their amounts in a different currency. The
+    // caller reads one unit, so allocations and manual baselines are converted
+    // by owner, and ledger spending by the account that wrote each row.
+    const scopeIds = [...new Set([...budgetUserIds, ...transactionUserIds])];
+    const rates = await this.family.ratesFor?.(userId, scopeIds);
+
     // Effective spending = manual baseline + linked ledger rows. Spending
     // budgets match by category name inside the window; savings budgets
     // match by the frozen `budgetCategoryId`, so their deposits follow the
     // goal even after a rename.
     const [spendingByBudget, savingsByCategory] = await Promise.all([
-      this.loadTransactionSpending(transactionUserIds),
-      this.loadSavingsTransactionSpending(transactionUserIds),
+      this.loadTransactionSpending(transactionUserIds, rates),
+      this.loadSavingsTransactionSpending(transactionUserIds, rates),
     ]);
     for (const budget of budgets) {
+      const ownerRate = rates?.get(Number(budget.user?.id ?? userId)) ?? 1;
       for (const category of budget.categories ?? []) {
+        if (ownerRate !== 1) {
+          category.allocated = roundMoney(
+            Number(category.allocated ?? 0) * ownerRate,
+          );
+          // `applyEffectiveSpent` rebuilds `spent` from this manual baseline
+          // plus the already converted ledger rows.
+          category.manualSpent = roundMoney(
+            Number(category.manualSpent ?? category.spent ?? 0) * ownerRate,
+          );
+        }
         this.applyEffectiveSpent(
           category,
           budget,
@@ -581,16 +595,20 @@ export class BudgetService {
    */
   private async loadTransactionSpending(
     userIds: number[],
+    rates?: Map<number, number>,
   ): Promise<Map<number, Map<string, number>>> {
     const rows = (await this.repo.sumExpenseAmountsByBudget(userIds)) ?? [];
     const byBudget = new Map<number, Map<string, number>>();
     for (const row of rows) {
       const budgetId = Number(row.budgetId);
       const category = categoryKey(row.category);
+      const rate = rates?.get(Number(row.userId)) ?? 1;
+      const total = (Number(row.total) || 0) * rate;
       if (!byBudget.has(budgetId)) {
         byBudget.set(budgetId, new Map());
       }
-      byBudget.get(budgetId)!.set(category, Number(row.total) || 0);
+      const categories = byBudget.get(budgetId)!;
+      categories.set(category, (categories.get(category) ?? 0) + total);
     }
     return byBudget;
   }
@@ -598,11 +616,17 @@ export class BudgetService {
   /** Builds a `budgetCategoryId -> deposited total` lookup for savings. */
   private async loadSavingsTransactionSpending(
     userIds: number[],
+    rates?: Map<number, number>,
   ): Promise<Map<number, number>> {
     const rows = (await this.repo.sumLinkedSavingsByCategory(userIds)) ?? [];
-    return new Map(
-      rows.map((row) => [Number(row.categoryId), Number(row.total) || 0]),
-    );
+    const byCategory = new Map<number, number>();
+    for (const row of rows) {
+      const categoryId = Number(row.categoryId);
+      const rate = rates?.get(Number(row.userId)) ?? 1;
+      const total = (Number(row.total) || 0) * rate;
+      byCategory.set(categoryId, (byCategory.get(categoryId) ?? 0) + total);
+    }
+    return byCategory;
   }
 
   /**

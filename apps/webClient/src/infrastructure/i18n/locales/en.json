@@ -897,11 +897,29 @@
     "copied": "Copied",
     "copyError": "We could not copy the code. Copy it by hand.",
     "noSeats": "The family is full.",
+    "removeMember": "Remove {{name}} from the family",
+    "removeMemberAction": "Remove",
+    "removeConfirm": "Remove {{name}} from the family? Their records stay in their account.",
+    "memberRemoved": "{{name}} is no longer in the family.",
+    "removeError": "The member could not be removed.",
     "leaveTitle": "Leave the family",
     "leaveDescription": "You will stop seeing what the others share and they will stop seeing yours. If you own it and others stay, the family passes to the next person.",
     "leave": "Leave the family",
     "leaveConfirm": "Leave the family? You can come back with a new invitation.",
-    "left": "You left the family."
+    "left": "You left the family.",
+    "currencyTitle": "Different currencies in this family",
+    "currencyBody": "The owner of {{family}} uses {{ownerCurrency}}, while your account uses {{callerCurrency}}. To keep the shared totals meaningful, My Kinyuu converts the amounts into your currency.",
+    "currencyConversion": "The conversion uses public exchange rates and may differ slightly from the rate your bank or card applies.",
+    "currencySource": "Exchange-rate data:",
+    "currencyUnderstood": "Got it"
+  },
+  "currency": {
+    "staleTitle": "Exchange rates are not up to date",
+    "staleBody": "The exchange-rate provider is not responding. We are using the last available rate from {{date}}, so converted amounts may not match today's rate.",
+    "fallbackTitle": "Converted amounts are an estimate",
+    "fallbackBody": "We could not get exchange rates. Converted family amounts are an estimate and may differ from the real rate.",
+    "unknownDate": "an earlier date",
+    "source": "Public exchange-rate data from"
   },
   "landing": {
     "heroBadge": "100% Free · All features included",
@@ -1464,12 +1482,12 @@
     "tosChangesBody": "We may modify these Terms at any time. If we make changes, we will provide notice of such changes, such as by sending an email notification, providing notice through the Service, or updating the \"Last Updated\" date at the beginning of these Terms. Your continued use of the Service following notification of changes will constitute your acceptance of such changes.",
     "tosAccountRegistration": "Account Registration",
     "tosAccountRegistrationBody": "To use certain features of the Service, you must register for an account. When you register, you agree to provide accurate, current, and complete information about yourself and to update such information as necessary. You are responsible for safeguarding your account credentials and for all activities that occur under your account.",
-    "tosFinancialData": "Financial Data and Third-Party Services",
-    "tosFinancialDataBody": "My Kinyuu may allow you to connect your financial accounts from third-party financial institutions. By connecting these accounts, you authorize My Kinyuu to access and store your account information. You acknowledge that:",
+    "tosFinancialData": "Financial Data",
+    "tosFinancialDataBody": "My Kinyuu stores only the transactions, budgets and goals you enter or import. The app does not connect to your bank, does not ask for bank credentials and does not move money. You acknowledge that:",
     "tosFinancialDataList": [
-      "My Kinyuu does not review your financial data for accuracy",
-      "My Kinyuu is not responsible for the products and services offered by third-party financial institutions",
-      "You are responsible for complying with the terms and conditions of your agreements with third-party financial institutions"
+      "My Kinyuu does not review your records for accuracy",
+      "The app does not connect to financial institutions or execute payments",
+      "You are responsible for the accuracy of the records you enter or import"
     ],
     "tosAI": "AI-Powered Features",
     "tosAIBody": "My Kinyuu uses artificial intelligence to analyze your financial data and provide insights and recommendations. You acknowledge that:",
@@ -1493,15 +1511,15 @@
     "tosTermination": "Termination",
     "tosTerminationBody": "We may terminate or suspend your access to the Service immediately, without prior notice or liability, for any reason, including if you breach these Terms. Upon termination, your right to use the Service will immediately cease.",
     "tosDisclaimer": "Disclaimer of Warranties",
-    "tosDisclaimerBody": "THE SERVICE IS PROVIDED \"AS IS\" AND \"AS AVAILABLE\" WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED. TO THE FULLEST EXTENT PERMISSIBLE UNDER APPLICABLE LAW, BUDGET GENIUS DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.",
+    "tosDisclaimerBody": "THE SERVICE IS PROVIDED \"AS IS\" AND \"AS AVAILABLE\" WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED. TO THE FULLEST EXTENT PERMISSIBLE UNDER APPLICABLE LAW, MY KINYUU DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.",
     "tosLimitation": "Limitation of Liability",
-    "tosLimitationBody": "TO THE MAXIMUM EXTENT PERMITTED BY LAW, BUDGET GENIUS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS OR REVENUES, WHETHER INCURRED DIRECTLY OR INDIRECTLY, OR ANY LOSS OF DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES, RESULTING FROM YOUR ACCESS TO OR USE OF OR INABILITY TO ACCESS OR USE THE SERVICE.",
+    "tosLimitationBody": "TO THE MAXIMUM EXTENT PERMITTED BY LAW, MY KINYUU SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS OR REVENUES, WHETHER INCURRED DIRECTLY OR INDIRECTLY, OR ANY LOSS OF DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES, RESULTING FROM YOUR ACCESS TO OR USE OF OR INABILITY TO ACCESS OR USE THE SERVICE.",
     "tosGoverningLaw": "Governing Law",
-    "tosGoverningLawBody": "These Terms shall be governed by the laws of the State of California, without respect to its conflict of laws principles. Any dispute arising from or relating to these Terms or your use of the Service shall be brought exclusively in the state or federal courts located in San Francisco County, California.",
+    "tosGoverningLawBody": "These Terms are governed by the laws of Spain. Any dispute arising from or relating to these Terms or your use of the Service shall be brought before the courts of Spain.",
     "tosContact": "Contact Us",
     "tosContactBody": "If you have any questions about these Terms, please contact us at:",
-    "tosContactEmail": "legal@budgetgenius.com",
-    "tosContactAddress": "My Kinyuu Inc., 123 Financial Street, Suite 100, San Francisco, CA 94107"
+    "tosContactEmail": "privacy@budgetgenius.com",
+    "tosContactAddress": ""
   },
   "errors": {
     "notFound": "Page not found",

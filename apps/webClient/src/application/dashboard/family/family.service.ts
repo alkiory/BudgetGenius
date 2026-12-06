@@ -28,6 +28,10 @@ export const updateMySharing = async (sharing: Partial<MemberSharing>) => {
   return await HttpFamilyRepository.updateSharing(sharing);
 };
 
+export const removeFamilyMember = async (userId: number) => {
+  return await HttpFamilyRepository.removeMember(userId);
+};
+
 export const leaveFamily = async () => {
   return await HttpFamilyRepository.leave();
 };
