@@ -1,7 +1,7 @@
 import { useFetchDashboard } from "@adapters/query/dashboard";
 import { useFetchFamily } from "@adapters/query/family";
 import { useGetSettings } from "@adapters/query/userQuery";
-import { BudgetProgress } from "@presentation/components/dashboard/budget-progress";
+import { SharedBudgets } from "@presentation/components/dashboard/budgets/shared-budgets";
 import DashboardLoading from "@presentation/components/dashboard/dashboard-loading";
 import { OverviewCard } from "@presentation/components/dashboard/overview/overview-card";
 import { RecentTransactions } from "@presentation/components/dashboard/recent-transactions";
@@ -73,14 +73,9 @@ export default function GroupDashboardPage() {
         {t("groupDashboard.howToShare")}
       </p>
 
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        <div className="md:col-span-2">
-          <RecentTransactions scope="group" />
-        </div>
-
-        <div className="md:col-span-2 xl:col-span-1">
-          <BudgetProgress scope="group" />
-        </div>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <RecentTransactions scope="group" />
+        <SharedBudgets />
       </div>
     </div>
   );

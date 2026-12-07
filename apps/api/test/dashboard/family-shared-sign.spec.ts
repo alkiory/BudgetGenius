@@ -281,6 +281,65 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
     expect(expenseDescriptions).not.toContain('A-income-eur');
   });
 
+  it('a member can open a shared budget and add an expense to it', async () => {
+    // A publishes a budget with one category.
+    const created = await request(server())
+      .post('/budgets')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        name: `Shared family budget ${Date.now()}`,
+        period: 'Monthly',
+        startDate: '2027-03-01',
+        endDate: '2027-03-31',
+        totalAllocated: 100,
+        isShared: true,
+        categories: [{ budgetId: 0, name: 'Food', allocated: 100 }],
+      })
+      .expect(201);
+
+    // B never switched their own "share my budgets" on, so reaching the
+    // budget proves the per-item flag — not the old account switch — is what
+    // the contribution path resolves.
+    const list = await request(server())
+      .get('/budgets?scope=group')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(200);
+
+    const shared = (
+      list.body as Array<{
+        id: number;
+        categories?: Array<{ id: number; manualSpent?: number }>;
+      }>
+    ).find((budget) => Number(budget.id) === Number(created.body.id));
+
+    expect(shared?.categories?.length).toBeGreaterThan(0);
+    const categoryId = shared!.categories![0].id;
+
+    await request(server())
+      .put('/budgets/category')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ id: categoryId, manualSpent: 10 })
+      .expect(200);
+
+    // The owner reads the contribution in their own list.
+    const own = await request(server())
+      .get('/budgets')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .expect(200);
+
+    const ownBudget = (
+      own.body as Array<{
+        id: number;
+        categories?: Array<{ id: number; manualSpent?: number }>;
+      }>
+    ).find((budget) => Number(budget.id) === Number(created.body.id));
+
+    const contributed = ownBudget?.categories?.find(
+      (category) => Number(category.id) === Number(categoryId),
+    );
+    expect(Number(contributed?.manualSpent)).toBe(10);
+  });
+
   it('same currency — overview, recent summary and reports agree', async () => {
     const overview = await request(server())
       .get('/dashboard/overview?start=2026-12-01&end=2026-12-31&scope=group')

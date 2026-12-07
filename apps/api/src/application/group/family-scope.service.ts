@@ -46,6 +46,20 @@ export class FamilyScopeService {
     return shares ? membership.groupId : null;
   }
 
+  /**
+   * Whether the caller wants new items published to the family by default.
+   *
+   * The group panel reads the per-item flag, so this only seeds `isShared`
+   * when something is created: the item can still opt in or out, and nothing
+   * already saved changes when the switch is flipped.
+   */
+  async sharesNewItemsByDefault(
+    userId: number,
+    resource: SharedResource,
+  ): Promise<boolean> {
+    return (await this.groupIdForSharing(userId, resource)) !== null;
+  }
+
   async visibleUserIds(
     userId: number,
     resource: SharedResource,

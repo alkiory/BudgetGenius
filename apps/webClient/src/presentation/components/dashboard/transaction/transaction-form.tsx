@@ -47,6 +47,7 @@ export function TransactionForm({
 }: TransactionFormProps) {
   const { t } = useTranslation();
   const userSetting = useSelector((state: RootState) => state.userSettings);
+  const user = useSelector((state: RootState) => state.auth.user);
   const targetCurrency = (userSetting?.settings?.currency || "EUR") as Currency;
 
   const [transactionType, setTransactionType] = useState<"income" | "expense">(
@@ -59,12 +60,16 @@ export function TransactionForm({
     description: "",
     amount: undefined as unknown as number,
     recurrence: null,
-    isShared: false,
   });
 
   // A movement is only shared when there is a family to share it with, so the
   // switch stays hidden for everybody else.
   const { data: family } = useFetchFamily();
+  // "My transactions are shared" in the family panel is the default for a new
+  // row; the box starts there and can be changed for this one.
+  const defaultShared =
+    family?.members.find((member) => member.userId === user?.id)?.sharing
+      .transactions ?? false;
 
   const amountInput = useDecimalInput({
     initial: undefined,
@@ -148,7 +153,7 @@ export function TransactionForm({
       description: formData.description,
       amount: signedAmount,
       recurrence,
-      isShared: formData.isShared ?? false,
+      isShared: formData.isShared ?? defaultShared,
     });
   };
 
@@ -304,7 +309,7 @@ export function TransactionForm({
           <div className="flex items-center gap-2">
             <Checkbox
               id="isShared"
-              checked={formData.isShared ?? false}
+              checked={formData.isShared ?? defaultShared}
               onChange={(event) =>
                 setFormData((previous) => ({
                   ...previous,

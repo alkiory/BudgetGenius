@@ -107,8 +107,16 @@ export class BudgetService {
       updatedAt: new Date(),
     });
 
+    // Same rule as a movement: the family switch answers only when the form
+    // left the question open.
+    const isShared =
+      dto.isShared ??
+      (await this.family.sharesNewItemsByDefault?.(userId, 'budgets')) ??
+      false;
+
     const created = await this.repo.createBudget({
       ...dto,
+      isShared,
       type: budgetType,
       goalKey: dto.goalKey ?? null,
       totalSpent,
@@ -948,9 +956,23 @@ export class BudgetService {
     }
   }
 
+  /**
+   * Budgets the caller may reach on the contribution path: their own plus the
+   * ones the family published. The group panel and this check share the
+   * `isShared` rule, so what a member can open is exactly what they may add an
+   * expense to — there is no second, invisible list of "shared budgets".
+   */
   private async visibleBudgetsFor(userId: number): Promise<Budget[]> {
-    const visibleUserIds = await this.family.visibleUserIds(userId, 'budgets');
-    return (await this.repo.findByUsers(visibleUserIds)) ?? [];
+    const groupIds = (await this.family.groupMemberIds?.(userId)) ?? [];
+    const [own, shared] = await Promise.all([
+      this.repo.findByUsers([userId]),
+      groupIds.length ? this.repo.findByUsers(groupIds, true) : [],
+    ]);
+    const byId = new Map<number, Budget>();
+    for (const budget of [...(own ?? []), ...(shared ?? [])]) {
+      byId.set(Number(budget.id), budget);
+    }
+    return [...byId.values()];
   }
 
   /**
@@ -1010,7 +1032,13 @@ export class BudgetService {
       );
     }
 
-    const visibleUserIds = await this.family.visibleUserIds(userId, 'budgets');
+    // The category is written through a WHERE scoped to the owners the member
+    // may reach: their own, the budget's owner (the row being written), and
+    // every group member whose budget is published.
+    const groupIds = (await this.family.groupMemberIds?.(userId)) ?? [];
+    const visibleUserIds = [
+      ...new Set([userId, ownerId, ...groupIds]),
+    ];
     const updated = await this.repo.contributeToBudgetCategory(
       dto.id,
       visibleUserIds,

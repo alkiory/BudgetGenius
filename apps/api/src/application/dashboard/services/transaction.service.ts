@@ -83,11 +83,20 @@ export class TransactionService {
       explicitId: dto.budgetCategoryId,
     });
 
+    // The family panel is driven by this per-row flag. When the caller did not
+    // decide in the form, their "share my transactions" switch answers for
+    // them — the switch seeds new rows, it never rewrites old ones.
+    const isShared =
+      dto.isShared ??
+      (await this.family.sharesNewItemsByDefault?.(userId, 'transactions')) ??
+      false;
+
     // Normalize `recurrence` so the built object fully satisfies the entity's
     // nullable column contract — `Omit<Transaction, 'id'>` requires the field
     // (it can be `null`, but not `undefined`).
     const transaction = {
       ...dto,
+      isShared,
       budgetCategoryId,
       amount: roundToCents(dto.amount),
       recurrence: dto.recurrence ?? null,

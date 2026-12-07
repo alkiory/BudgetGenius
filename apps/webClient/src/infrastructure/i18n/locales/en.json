@@ -803,7 +803,10 @@
     "notInGroupTitle": "You are not in a group yet",
     "notInGroupBody": "Create a group or join one with a code to see what its members share here.",
     "notInGroupCta": "Go to Family",
-    "howToShare": "Tick “Share with group” when you create a movement or a budget to list it here. Your personal panel keeps showing only your own."
+    "howToShare": "Tick “Share with group” when you create a movement or a budget to list it here. Your personal panel keeps showing only your own.",
+    "sharedBudgets": "Shared budgets",
+    "sharedBudgetsHint": "Open one to see its categories and add an expense. Only its creator can change its structure.",
+    "noSharedBudgets": "The group has no shared budgets yet."
   },
   "sidebar": {
     "groupDashboard": "Group panel",
@@ -949,9 +952,9 @@
     "sharingTitle": "What you share",
     "sharingDescription": "Only what each person turns on is visible. You can change it at any time.",
     "shareTransactionsLabel": "My transactions",
-    "shareTransactionsHint": "Your income and expenses add to the shared dashboard.",
+    "shareTransactionsHint": "Sets the default for “Share with group” when you create a movement. Nothing already saved changes.",
     "shareBudgetsLabel": "My budgets",
-    "shareBudgetsHint": "Your budgets appear in the list, with or without their spending.",
+    "shareBudgetsHint": "Sets the default for “Share with group” when you create a budget. Nothing already saved changes.",
     "sharingSaved": "Visibility updated.",
     "inviteTitle": "Invite someone",
     "inviteDescription": "A one-use code, valid for seven days.",

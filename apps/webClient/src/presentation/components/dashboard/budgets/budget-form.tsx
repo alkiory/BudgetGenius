@@ -46,6 +46,13 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
   // Only a group asks the question: with no family there is nowhere to share
   // a budget, so the switch would be a dead control.
   const { data: family } = useFetchFamily();
+  const user = useSelector((state: RootState) => state.auth.user);
+
+  // "My budgets are shared" in the family panel is the default for a new
+  // budget; this box starts there and can be changed for this one.
+  const defaultShared =
+    family?.members.find((member) => member.userId === user?.id)?.sharing
+      .budgets ?? false;
 
   const isSavings = formData.type === "savings";
   const amountLabel = isSavings
@@ -165,6 +172,7 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
     }));
     onSubmit({
       ...formData,
+      isShared: formData.isShared ?? defaultShared,
       totalAllocated: normalizedCategories.reduce(
         (sum, category) => sum + category.allocated,
         0,
@@ -289,7 +297,7 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
             <div className="flex items-center gap-2">
               <Checkbox
                 id="isShared"
-                checked={formData.isShared ?? false}
+                checked={formData.isShared ?? defaultShared}
                 onChange={(event) =>
                   setFormData((previous) => ({
                     ...previous,

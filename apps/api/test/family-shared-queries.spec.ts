@@ -177,6 +177,56 @@ describe('the family panel reads the published rows', () => {
   });
 });
 
+describe('the family switches seed new items', () => {
+  const transactionService = (sharedByDefault: boolean) => {
+    const txRepo = {
+      findByUser: jest.fn().mockResolvedValue({ id: CALLER }),
+      findBestBudgetCategoryId: jest.fn().mockResolvedValue(null),
+      create: jest.fn(async (row: unknown) => row),
+    };
+    const service = new TransactionService(
+      txRepo as never,
+      {} as never,
+      {
+        ...familyOf(),
+        sharesNewItemsByDefault: jest.fn().mockResolvedValue(sharedByDefault),
+      } as never,
+    );
+    return { service, txRepo };
+  };
+
+  it('publishes a new movement when the switch is on and the form is silent', async () => {
+    const { service, txRepo } = transactionService(true);
+
+    await service.createTransaction(CALLER, {
+      date: '2026-12-10',
+      description: 'Rent',
+      category: 'Housing',
+      amount: -10,
+    } as never);
+
+    expect(txRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ isShared: true }),
+    );
+  });
+
+  it('an explicit answer from the form wins over the switch', async () => {
+    const { service, txRepo } = transactionService(true);
+
+    await service.createTransaction(CALLER, {
+      date: '2026-12-10',
+      description: 'Rent',
+      category: 'Housing',
+      amount: -10,
+      isShared: false,
+    } as never);
+
+    expect(txRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ isShared: false }),
+    );
+  });
+});
+
 describe('lists respect the personal scope by default', () => {
   it('the transaction list asks for the caller only', async () => {
     const txRepo = {

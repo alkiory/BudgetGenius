@@ -803,7 +803,10 @@
     "notInGroupTitle": "Todavía no estás en un grupo",
     "notInGroupBody": "Crea un grupo o únete con un código para ver aquí lo que compartan sus miembros.",
     "notInGroupCta": "Ir a Familia",
-    "howToShare": "Marca «Compartir con el grupo» al crear un movimiento o un presupuesto para que aparezca en este panel. Tu panel personal sigue mostrando solo lo tuyo."
+    "howToShare": "Marca «Compartir con el grupo» al crear un movimiento o un presupuesto para que aparezca en este panel. Tu panel personal sigue mostrando solo lo tuyo.",
+    "sharedBudgets": "Presupuestos compartidos",
+    "sharedBudgetsHint": "Ábrelo para ver sus categorías y añadir un gasto. Solo quien lo creó puede editar su estructura.",
+    "noSharedBudgets": "Todavía no hay presupuestos compartidos en el grupo."
   },
   "sidebar": {
     "groupDashboard": "Panel del grupo",
@@ -949,9 +952,9 @@
     "sharingTitle": "Qué compartes",
     "sharingDescription": "Solo se ve lo que cada persona activa. Puedes cambiarlo en cualquier momento.",
     "shareTransactionsLabel": "Mis transacciones",
-    "shareTransactionsHint": "Tus ingresos y gastos suman al panel común.",
+    "shareTransactionsHint": "Decide el valor inicial de «Compartir con el grupo» al crear un movimiento. Nada de lo ya guardado cambia.",
     "shareBudgetsLabel": "Mis presupuestos",
-    "shareBudgetsHint": "Tus presupuestos aparecen en la lista, con o sin sus gastos.",
+    "shareBudgetsHint": "Decide el valor inicial de «Compartir con el grupo» al crear un presupuesto. Nada de lo ya guardado cambia.",
     "sharingSaved": "Visibilidad actualizada.",
     "inviteTitle": "Invitar a alguien",
     "inviteDescription": "Un código de un solo uso, válido siete días.",

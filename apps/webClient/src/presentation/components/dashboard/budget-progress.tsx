@@ -16,14 +16,9 @@ import { useSelector } from "react-redux";
 import { Link } from "react-router";
 import Loader from "../loader";
 
-export function BudgetProgress({
-  scope,
-}: {
-  /** `group` reads the budgets the family published instead of the caller's. */
-  scope?: "personal" | "group";
-} = {}) {
+export function BudgetProgress() {
   const { t } = useTranslation();
-  const { data: budgets, isLoading, isSuccess } = useFetchBudgets(scope);
+  const { data: budgets, isLoading, isSuccess } = useFetchBudgets();
   const userSetting = useSelector((state: RootState) => state.userSettings);
 
   const { settings } = userSetting;
@@ -49,14 +44,12 @@ export function BudgetProgress({
             {t("dashboard.budgetProgress")}
           </h2>
         </div>
-        {scope !== "group" && (
-          <Link
-            to={RoutePaths.App + "/" + RoutePaths.Budgets}
-            className="shrink-0 text-xs font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
-          >
-            {t("dashboard.manageBudgets")}
-          </Link>
-        )}
+        <Link
+          to={RoutePaths.App + "/" + RoutePaths.Budgets}
+          className="shrink-0 text-xs font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
+        >
+          {t("dashboard.manageBudgets")}
+        </Link>
       </div>
       <div className="space-y-4">
         {isLoading && <Loader />}
