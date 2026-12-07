@@ -72,6 +72,31 @@ describe('FamilyScopeService', () => {
     ]);
   });
 
+  it('returns the family channel only when the member publishes that resource', async () => {
+    const { service, members } = makeScope();
+    members.findOne.mockResolvedValue({
+      groupId: 42,
+      sharesTransactions: true,
+      sharesBudgets: false,
+    });
+
+    await expect(
+      service.groupIdForSharing(7, 'transactions'),
+    ).resolves.toBe(42);
+    await expect(
+      service.groupIdForSharing(7, 'budgets'),
+    ).resolves.toBeNull();
+  });
+
+  it('has no family channel for an account without a family', async () => {
+    const { service, members } = makeScope();
+    members.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.groupIdForSharing(7, 'transactions'),
+    ).resolves.toBeNull();
+  });
+
   it('does not ask for rates when the scope is only the caller', async () => {
     const { service, settings, currency } = makeScope();
 

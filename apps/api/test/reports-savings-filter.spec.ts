@@ -68,6 +68,23 @@ describe('savings exclusion in aggregates', () => {
     );
   });
 
+  it('normalizes a string year before calculating the range', async () => {
+    const { builder } = queryBuilder();
+    const repo = new ReportRepository({
+      createQueryBuilder: jest.fn(() => builder),
+    } as any);
+
+    await repo.getMonthlyOverview('2026' as unknown as number, 1);
+
+    expect(builder.where).toHaveBeenCalledWith(
+      'tx.date >= :start AND tx.date < :end',
+      {
+        start: new Date(Date.UTC(2026, 0, 1)),
+        end: new Date(Date.UTC(2027, 0, 1)),
+      },
+    );
+  });
+
   it('overview filters ordinary Savings-labelled rows in, deposits out', async () => {
     const { builder, filters, joins } = queryBuilder();
     const dataSource = {
@@ -77,7 +94,7 @@ describe('savings exclusion in aggregates', () => {
     };
     const repo = new OverviewRepository(dataSource as any);
 
-    await repo.getExpensesByCategory([1]);
+    await repo.getExpensesByCategory([1], '2026-01-01', '2026-12-31');
 
     expect(joins).toContain('bc:bc.id = tx."budgetCategoryId"');
     expect(filters).toContain(

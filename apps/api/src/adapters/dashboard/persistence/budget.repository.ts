@@ -310,6 +310,63 @@ export class BudgetRepository {
   }
 
   /**
+   * Adds an expense/saving to a category of a budget shared by one of the
+   * visible accounts. Only the manual baseline is written: name and
+   * allocation stay untouched, which is what keeps a non-owner from
+   * restructuring someone else's budget through this path.
+   */
+  async contributeToBudgetCategory(
+    id: number,
+    visibleUserIds: number[],
+    manualSpent: number,
+  ): Promise<BudgetCategory> {
+    const category = await this.categoryRepo.findOne({
+      where: {
+        id,
+        budget: { user: { id: In(visibleUserIds) } },
+      },
+      relations: ['budget'],
+    });
+    if (!category) {
+      throw new NotFoundException(
+        `Budget category ${id} not found or not shared with user`,
+      );
+    }
+    category.manualSpent = manualSpent;
+    category.spent = manualSpent;
+    category.updatedAt = new Date();
+    return this.categoryRepo.save(category);
+  }
+
+  /**
+   * Recomputes a shared budget's cached totals after a member contributes.
+   * The category write already happened, so this is a best-effort sync for
+   * consumers that read the budget row directly (e.g. exports); read paths
+   * recompute the effective total from the categories anyway.
+   */
+  async recalculateBudgetTotals(
+    budgetId: number,
+    visibleUserIds: number[],
+  ): Promise<void> {
+    const budget = await this.repo.findOne({
+      where: { id: budgetId, user: { id: In(visibleUserIds) } },
+      relations: ['categories'],
+    });
+    if (!budget) return;
+    const totalSpent = (budget.categories ?? []).reduce(
+      (total, category) => total + Number(category.spent ?? 0),
+      0,
+    );
+    const totalAllocated = (budget.categories ?? []).reduce(
+      (total, category) => total + Number(category.allocated ?? 0),
+      0,
+    );
+    budget.totalSpent = Number(totalSpent.toFixed(2));
+    budget.totalAllocated = Number(totalAllocated.toFixed(2));
+    await this.repo.save(budget);
+  }
+
+  /**
    * Delete a budget category by id — ownership is validated by the
    * service layer via `categoryRepo.getBudgetCategory(id, userId)` BEFORE
    * this method is invoked, so the repo only needs to operate on the

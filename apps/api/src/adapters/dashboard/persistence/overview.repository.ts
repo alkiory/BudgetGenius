@@ -25,6 +25,8 @@ export class OverviewRepository {
 
   async getExpensesByCategory(
     userIds: number[],
+    start: string,
+    end: string,
   ): Promise<{ name: string; value: number }[]> {
     return (
       this.ds
@@ -35,6 +37,7 @@ export class OverviewRepository {
         .leftJoin(BudgetCategory, 'bc', 'bc.id = tx."budgetCategoryId"')
         .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
         .where('tx.userId = ANY(:userIds)', { userIds })
+        .andWhere('tx.date >= :start AND tx.date <= :end', { start, end })
         .andWhere('tx.amount < 0')
         // Savings deposits are transfers: visible in the ledger, never spending.
         .andWhere(DEPOSIT_FILTER)
@@ -47,12 +50,14 @@ export class OverviewRepository {
   }
 
   /**
-   * Same totals as `getAllTimeAggregate`, split by owner. A family dashboard
-   * needs the split because each owner may have saved amounts in a different
+   * Same totals as `getAggregate`, split by owner. A family dashboard needs
+   * the split because each owner may have saved amounts in a different
    * currency; the service converts each bucket before adding them.
    */
-  async getAllTimeAggregateByUser(
+  async getAggregateByUser(
     userIds: number[],
+    start: string,
+    end: string,
   ): Promise<Array<TransactionAggregate & { userId: number }>> {
     const rows = await this.ds
       .getRepository(Transaction)
@@ -69,6 +74,7 @@ export class OverviewRepository {
       .leftJoin(BudgetCategory, 'bc', 'bc.id = tx."budgetCategoryId"')
       .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
       .where('tx.userId = ANY(:userIds)', { userIds })
+      .andWhere('tx.date >= :start AND tx.date <= :end', { start, end })
       .andWhere(DEPOSIT_FILTER)
       .groupBy('tx.userId')
       .getRawMany<{
@@ -90,15 +96,19 @@ export class OverviewRepository {
   }
 
   /**
-   * All-time income / expense / net totals for the given user, computed in
-   * a single SQL round-trip. The dashboard widget uses these as authoritative
-   * totals instead of a per-page reduce.
+   * Income / expense / net totals for the requested period, computed in a
+   * single SQL round-trip. The recent-summary widget uses these as
+   * authoritative totals instead of a per-page reduce.
    *
    * Conventions: positive `amount` = income, negative `amount` = expense.
    * Expense field is the absolute value (positive number) regardless of
    * how it's stored in the database.
    */
-  async getAllTimeAggregate(userIds: number[]): Promise<TransactionAggregate> {
+  async getAggregate(
+    userIds: number[],
+    start: string,
+    end: string,
+  ): Promise<TransactionAggregate> {
     const row = await this.ds
       .getRepository(Transaction)
       .createQueryBuilder('tx')
@@ -113,6 +123,7 @@ export class OverviewRepository {
       .leftJoin(BudgetCategory, 'bc', 'bc.id = tx."budgetCategoryId"')
       .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
       .where('tx.userId = ANY(:userIds)', { userIds })
+      .andWhere('tx.date >= :start AND tx.date <= :end', { start, end })
       // A deposit into a savings goal is still the user's money, so it must
       // not reduce the net total the dashboard shows.
       .andWhere(DEPOSIT_FILTER)

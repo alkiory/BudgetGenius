@@ -3,6 +3,7 @@ import { OverviewService } from '@application/dashboard/services/overview.servic
 import { OverviewRepository } from '@adapters/dashboard/persistence/overview.repository';
 import { TransactionRepository } from '@adapters/dashboard/persistence/transaction.repository';
 import { FamilyScopeService } from '@application/group/family-scope.service';
+import { UserSettingsService } from '@application/user/user-settings.service';
 import { DataSource } from 'typeorm';
 
 describe('OverviewService - recent summary', () => {
@@ -38,8 +39,16 @@ describe('OverviewService - recent summary', () => {
         {
           provide: OverviewRepository,
           useValue: {
-            getAllTimeAggregate: jest.fn().mockResolvedValue(aggregateMock),
+            getAggregate: jest.fn().mockResolvedValue(aggregateMock),
             getExpensesByCategory: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: UserSettingsService,
+          useValue: {
+            getOrCreateSettings: jest
+              .fn()
+              .mockResolvedValue({ timezone: 'UTC' }),
           },
         },
         {
@@ -79,10 +88,14 @@ describe('OverviewService - recent summary', () => {
     });
   });
 
-  it('should pass the visible accounts to OverviewRepository.getAllTimeAggregate', async () => {
+  it('should pass the visible accounts to OverviewRepository.getAggregate', async () => {
     await service.getRecentSummary(42, 25);
 
-    expect(repo.getAllTimeAggregate).toHaveBeenCalledWith([42]);
+    expect(repo.getAggregate).toHaveBeenCalledWith(
+      [42],
+      expect.any(String),
+      expect.any(String),
+    );
   });
 
   it('should pass userId + limit to TransactionRepository.findAndCount', async () => {
@@ -122,7 +135,7 @@ describe('OverviewService - recent summary', () => {
         [8, 2],
       ]),
     );
-    repo.getAllTimeAggregateByUser = jest.fn().mockResolvedValue([
+    repo.getAggregateByUser = jest.fn().mockResolvedValue([
       { userId: 7, income: 100, expense: 20, net: 80 },
       { userId: 8, income: 50, expense: 10, net: 40 },
     ]);
@@ -144,7 +157,7 @@ describe('OverviewService - recent summary', () => {
 
   it('should kick off both lookups before either resolves', async () => {
     const startedAt: { aggregate?: number; slice?: number } = {};
-    repo.getAllTimeAggregate.mockImplementation(async () => {
+    repo.getAggregate.mockImplementation(async () => {
       startedAt.aggregate = Date.now();
       // 20ms delay so the slice timestamp would be recorded AFTER the
       // aggregate resolves IF the calls were sequential. With Promise.all

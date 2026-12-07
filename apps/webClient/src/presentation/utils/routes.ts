@@ -82,6 +82,7 @@ export const APP_PATHS = {
   cards: `${RoutePaths.App}/${RoutePaths.Cards}`,
   payments: `${RoutePaths.App}/${RoutePaths.Payments}`,
   family: `${RoutePaths.App}/${RoutePaths.Family}`,
+  reports: `${RoutePaths.App}/${RoutePaths.Reports}`,
   onboarding: `${RoutePaths.App}/${RoutePaths.Onboarding}`,
 } as const;
 

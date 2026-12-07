@@ -1,4 +1,4 @@
-import { useFamilyLiveUpdates, useFetchFamily } from "@adapters/query/family";
+import { useFetchFamily } from "@adapters/query/family";
 import { useGetSettings } from "@adapters/query/userQuery";
 import { FamilyCurrencyNotice } from "@presentation/components/family/family-currency-notice";
 import { FamilyGate } from "@presentation/components/family/family-gate";
@@ -26,8 +26,6 @@ export default function FamilyPage() {
   // Carried here by `/join/<code>` and by the login form when the visitor
   // arrived from a QR or a shared link.
   const inviteCode = (searchParams.get("invite") ?? "").trim().toUpperCase();
-
-  useFamilyLiveUpdates();
 
   return (
     <div className="space-y-6">

@@ -183,6 +183,35 @@
     },
     "recentTransactions": "Transacciones Recientes",
     "budgetProgress": "Progreso del Presupuesto",
+    "monthPace": {
+      "title": "Ritmo del mes",
+      "subtitle": "Cómo va el mes frente a tus presupuestos activos.",
+      "info": {
+        "method": "Compara el gasto del mes (el mismo importe que Gastos Totales) con la parte de tus presupuestos de gasto que cae en este mes.",
+        "spent": "Gasto del mes en curso. Es el mismo importe que Gastos Totales y no incluye aportes a metas de ahorro.",
+        "budget": "Parte de tus presupuestos de gasto que cae en este mes. Un presupuesto anual aporta su parte proporcional por días.",
+        "daysLeft": "Días que quedan en el mes, sin contar hoy.",
+        "projected": "Proyección lineal con el gasto de los días transcurridos. No es una predicción."
+      },
+      "status": {
+        "onTrack": "En ritmo",
+        "tight": "Ritmo alto",
+        "over": "Excedido"
+      },
+      "spentOf": "{{spent}} de {{budget}}",
+      "spent": "Gastado",
+      "budget": "Presupuesto",
+      "daysLeft": "Días restantes",
+      "projected": "Cierre estimado",
+      "projectedOver": "Al ritmo actual terminarás {{amount}} por encima del presupuesto.",
+      "projectedUnder": "Al ritmo actual terminarás {{amount}} por debajo del presupuesto.",
+      "projectedExact": "Al ritmo actual llegarás justo al presupuesto.",
+      "askFinny": "Preguntar a Finny",
+      "finnyPrompt": "¿Cómo va mi mes? Llevo gastado {{spent}} de {{budget}} presupuestado, quedan {{days}} días y el cierre estimado es {{projected}}.",
+      "emptyTitle": "Sin presupuesto activo este mes",
+      "emptyBody": "Crea un presupuesto de gasto para seguir el ritmo del mes.",
+      "createBudget": "Crear presupuesto"
+    },
     "expenseBreakdown": "Desglose de Gastos",
     "overview": "Resumen Financiero",
     "savingsGoals": "Metas de Ahorro",
@@ -193,13 +222,18 @@
     "noSavingsYet": "¡Comienza tu viaje creando una meta de ahorro!",
     "manageBudgets": "Gestionar presupuestos",
     "overBudget": "(Sobre presupuesto)",
+    "overBy": "{{amount}} de exceso",
     "left": "restantes",
     "viewMore": "Ver más",
     "searchPlaceholder": "Buscar transacciones, categorías...",
     "openUserMenu": "Abrir menú de usuario",
     "summaryIncome": "Ingresos",
     "summaryExpenses": "Gastos",
-    "summaryNet": "Neto"
+    "summaryNet": "Neto",
+    "viewHistorical": "Ver histórico",
+    "emptyMonthTitle": "Aún no hay movimientos este mes",
+    "emptyMonthBody": "Añade tu primer ingreso o gasto para ver cómo va el mes.",
+    "addMovement": "Registrar un movimiento"
   },
   "transactions": {
     "title": "Transacciones",
@@ -260,6 +294,9 @@
   },
   "budgets": {
     "sharedBy": "Compartido por {{name}}",
+    "ownerOnlyHint": "Solo {{owner}} puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
+    "ownerOnlyHintGeneric": "Solo el creador puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
+    "ownerOnlyAction": "No tienes permiso para editar o eliminar este presupuesto: solo lo puede hacer quien lo creó. Puedes seguir añadiendo gastos.",
     "title": "Presupuestos",
     "description": "Planifica tus gastos y tus metas de ahorro en un solo lugar.",
     "createBudget": "Crear Presupuesto",
@@ -268,6 +305,7 @@
     "updateSuccess": "Presupuesto actualizado exitosamente",
     "deleteSuccess": "Presupuesto eliminado exitosamente",
     "deleteError": "No se pudo eliminar el presupuesto",
+    "deleteTitle": "Eliminar presupuesto",
     "deleteConfirm": "¿Estás seguro de que quieres eliminar este presupuesto?",
     "name": "Nombre",
     "period": "Período",
@@ -374,6 +412,7 @@
     "categoriesTab": "Categorías",
     "trendsTab": "Tendencias",
     "savings": "Ahorros",
+    "balance": "Balance",
     "topSpending": "Mayor Gasto",
     "spent": "gastados",
     "ofIncomeSaved": "del ingreso ahorrado",
@@ -412,7 +451,10 @@
     "monthlySavingsGrowthRate": "Tasa de crecimiento mensual de ahorro",
     "typical": "Típico",
     "spendingLabel": "Gasto",
-    "nA": "N/D"
+    "nA": "N/D",
+    "emptyTitle": "No hay movimientos en este periodo",
+    "emptyBody": "Cuando registres un ingreso o un gasto, sus totales y gráficas aparecerán aquí para el periodo elegido.",
+    "addMovement": "Registrar un movimiento"
   },
   "categories": {
     "all": "Todas",
@@ -643,8 +685,8 @@
     "onTrackDesc": "Ninguna categoría ha superado su límite.",
     "topCategory": "Mayor gasto: {{category}}",
     "topCategoryDesc": "{{amount}} en este periodo.",
-    "savings": "Tasa de ahorro {{rate}}%",
-    "savingsDesc": "Ingresos menos gastos del periodo actual.",
+    "savings": "Tasa de ahorro este mes {{rate}}%",
+    "savingsDesc": "Ingresos menos gastos del mes en curso.",
     "conversation": "Conversación",
     "ask": "Pregúntale a Finny sobre tu dinero...",
     "send": "Enviar a Finny",
@@ -682,6 +724,7 @@
     "deleted": "Tarjeta eliminada.",
     "saveError": "No pudimos guardar la tarjeta. Inténtalo de nuevo.",
     "deleteError": "No pudimos eliminar la tarjeta. Inténtalo de nuevo.",
+    "deleteTitle": "Eliminar tarjeta",
     "deleteConfirm": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer."
   },
   "payments": {
@@ -727,6 +770,7 @@
     "toggleError": "No pudimos cambiar el estado de la programación. Inténtalo de nuevo.",
     "saveError": "No pudimos guardar la programación. Inténtalo de nuevo.",
     "deleteError": "No pudimos eliminar la programación. Inténtalo de nuevo.",
+    "deleteTitle": "Eliminar pago programado",
     "deleteConfirm": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer.",
     "empty": "Todavía no tienes pagos programados",
     "emptyHint": "Añade un recibo, una suscripción o tu nómina y verás aquí cuándo toca y cuánto es.",
@@ -897,6 +941,7 @@
     "copied": "Copiado",
     "copyError": "No pudimos copiar el código. Cópialo a mano.",
     "noSeats": "La familia está completa.",
+    "removeTitle": "Quitar miembro",
     "removeMember": "Eliminar a {{name}} de la familia",
     "removeMemberAction": "Eliminar",
     "removeConfirm": "¿Eliminar a {{name}} de la familia? Sus registros permanecen en su cuenta.",

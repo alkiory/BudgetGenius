@@ -40,8 +40,11 @@ export class ReportRepository {
     // Half-open date range instead of EXTRACT(YEAR FROM date): the latter is
     // not sargable and forced a scan of every row for that user. The range can
     // use IDX_transactions_userId_date (migration 1800000000013).
-    const start = new Date(Date.UTC(year, 0, 1));
-    const end = new Date(Date.UTC(year + 1, 0, 1));
+    // Query strings reach the service typed as `number`; normalize here too
+    // so `"2026" + 1` can never turn the upper bound into year 20261.
+    const startYear = Number(year);
+    const start = new Date(Date.UTC(startYear, 0, 1));
+    const end = new Date(Date.UTC(startYear + 1, 0, 1));
     const query = this.txRepo
       .createQueryBuilder('tx')
       .select("to_char(tx.date, 'Mon')", 'month')

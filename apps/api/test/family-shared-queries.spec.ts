@@ -7,6 +7,10 @@ const SHARING_MEMBER = 8;
 const PRIVATE_MEMBER = 9;
 
 /** What a member with transactions on but budgets off resolves to. */
+const settingsOf = () => ({
+  getOrCreateSettings: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
+});
+
 const scopeOf = (overrides: Record<string, number[]> = {}) => ({
   visibleUserIds: jest.fn(async (_userId: number, resource: string) =>
     overrides[resource] ?? [CALLER, SHARING_MEMBER],
@@ -39,6 +43,7 @@ describe('dashboard respects the sharing flags', () => {
       { getExpensesByCategory: jest.fn() } as never,
       { findAndCount: jest.fn() } as never,
       scopeOf() as never,
+      settingsOf() as never,
     );
 
     await service.getOverview(CALLER);
@@ -52,24 +57,29 @@ describe('dashboard respects the sharing flags', () => {
   it('keeps the expense breakdown on the same accounts', async () => {
     const repo = {
       getExpensesByCategory: jest.fn().mockResolvedValue([]),
-      getAllTimeAggregate: jest.fn(),
+      getAggregate: jest.fn(),
     };
     const service = new OverviewService(
       { getRepository: jest.fn() } as never,
       repo as never,
       { findAndCount: jest.fn() } as never,
       scopeOf() as never,
+      settingsOf() as never,
     );
 
     await service.getExpenseBreakdown(CALLER);
 
-    expect(repo.getExpensesByCategory).toHaveBeenCalledWith([CALLER, SHARING_MEMBER]);
+    expect(repo.getExpensesByCategory).toHaveBeenCalledWith(
+      [CALLER, SHARING_MEMBER],
+      expect.any(String),
+      expect.any(String),
+    );
   });
 
   it('lists the recent slice from the visible accounts only', async () => {
     const repo = {
       getExpensesByCategory: jest.fn(),
-      getAllTimeAggregate: jest.fn().mockResolvedValue({ income: 0, expense: 0, net: 0 }),
+      getAggregate: jest.fn().mockResolvedValue({ income: 0, expense: 0, net: 0 }),
     };
     const txRepo = {
       findAndCount: jest.fn().mockResolvedValue({ transactions: [], meta: {} }),
@@ -79,11 +89,16 @@ describe('dashboard respects the sharing flags', () => {
       repo as never,
       txRepo as never,
       scopeOf() as never,
+      settingsOf() as never,
     );
 
     await service.getRecentSummary(CALLER, 20);
 
-    expect(repo.getAllTimeAggregate).toHaveBeenCalledWith([CALLER, SHARING_MEMBER]);
+    expect(repo.getAggregate).toHaveBeenCalledWith(
+      [CALLER, SHARING_MEMBER],
+      expect.any(String),
+      expect.any(String),
+    );
     expect(txRepo.findAndCount).toHaveBeenCalledWith(
       expect.objectContaining({
         userIds: [CALLER, SHARING_MEMBER],

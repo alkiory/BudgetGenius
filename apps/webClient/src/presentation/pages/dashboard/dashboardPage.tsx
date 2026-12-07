@@ -1,4 +1,3 @@
-import { useLocale } from "@adapters/hooks/useLocale";
 import {
   useFetchDashboard,
   useFetchExpenseCategories,
@@ -8,6 +7,7 @@ import { setSettingsAction } from "@adapters/slices/user-settings/settingsSlice"
 import { RootState } from "@adapters/store/rootStore";
 import { BudgetProgress } from "@presentation/components/dashboard/budget-progress";
 import DashboardLoading from "@presentation/components/dashboard/dashboard-loading";
+import { MonthPaceCard } from "@presentation/components/dashboard/month-pace-card";
 import { DeferredExpenseCategories } from "@presentation/components/dashboard/deferred-expense-categories";
 import { OverviewCard } from "@presentation/components/dashboard/overview/overview-card";
 import { RecentTransactions } from "@presentation/components/dashboard/recent-transactions";
@@ -20,6 +20,8 @@ import { getTimeOfDay, pickRandomGreeting } from "@presentation/utils/greeting";
 import { useEffect, useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
+import { Link } from "react-router";
+import { APP_PATHS } from "@presentation/utils/routes";
 
 export default function DashboardPage() {
   const { t } = useTranslation();
@@ -36,13 +38,6 @@ export default function DashboardPage() {
   // amount on the page, including the expense-breakdown chart. Falls
   // back to EUR until `/user-settings` resolves.
   const targetCurrency = toCurrency(userSettings?.currency);
-
-  // Shared dashboard-wide locale. Reads `state.userSettings.settings.locale`
-  // (BCP-47 tag) via the same `useLocale()` hook used by the four
-  // sibling files, so the page and its five presentational children
-  // cannot drift between two sources. `"en-US"` is the fallback while
-  // the sync effect below runs on first render.
-  const locale = useLocale();
 
   const rawBreackdownCategories = breackdown?.byCategory;
 
@@ -118,15 +113,34 @@ export default function DashboardPage() {
         income={overview?.income ?? 0}
         expenses={overview?.expenses ?? 0}
         currency={targetCurrency}
-        period={overview?.period ?? new Date()}
+        period={overview.period}
       />
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <div className="md:col-span-2 lg:col-span-2">
+      {overview.income === 0 && overview.expenses === 0 && (
+        <div className="glass-panel flex flex-col gap-3 rounded-xl p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-medium">{t("dashboard.emptyMonthTitle")}</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              {t("dashboard.emptyMonthBody")}
+            </p>
+          </div>
+          <Link
+            to={APP_PATHS.transactions}
+            className="shrink-0 rounded-lg bg-teal-600 px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-teal-500"
+          >
+            {t("dashboard.addMovement")}
+          </Link>
+        </div>
+      )}
+
+      <MonthPaceCard monthSpent={overview?.expenses ?? 0} />
+
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="md:col-span-2">
           <RecentTransactions />
         </div>
 
-        <div className="md:col-span-2 lg:col-span-1">
+        <div className="md:col-span-2 xl:col-span-1">
           <BudgetProgress />
         </div>
       </div>
@@ -141,7 +155,7 @@ export default function DashboardPage() {
           }}
           currency={targetCurrency}
           timezone={userSettings?.timezone ?? "Europe/Paris"}
-          period={breackdown?.period ?? new Date().toLocaleDateString(locale)}
+          period={breackdown?.period ?? overview.period}
         />
       </div>
     </div>

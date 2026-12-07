@@ -67,9 +67,33 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.34",
+    date: "2026-12-07",
+    highlight: true,
+    title: {
+      en: "Shared budgets respect who created them",
+      es: "Los presupuestos compartidos respetan a quien los creó",
+    },
+    description: {
+      en: "When a family member opens a budget someone else created, the app now explains who can edit or delete it, hides those actions, and keeps the contribution buttons available. If an edit is attempted anyway, the message says clearly that only the creator can change the structure, while you can still add expenses.",
+      es: "Cuando un miembro de la familia abre un presupuesto creado por otra persona, la app ahora explica quién puede editarlo o eliminarlo, oculta esas acciones y mantiene disponibles los botones para aportar. Si aun así se intenta editar, el mensaje dice claramente que solo el creador puede cambiar la estructura, mientras tú puedes seguir añadiendo gastos.",
+    },
+  },
+  {
+    version: "1.33",
+    date: "2026-12-06",
+    title: {
+      en: "Your dashboard now follows the month",
+      es: "Tu panel ahora sigue el mes",
+    },
+    description: {
+      en: "The dashboard now shows only the current month, so the cards and the category breakdown answer the question you ask every day: how is this month going? Your complete history is still one click away in Reports, where you can choose This month, This quarter, This year or All time and see the accumulated balance. If you share a family, both screens use the same shared movements and the same currency, so their totals agree, and when another member adds, edits or deletes a shared movement or budget, the screens you have open update without reloading. The new month pace card compares the month's spending with the part of your budgets that falls inside the month — yearly budgets included — and shows how many days are left and where the month will close, while the budget widget now puts the budgets closest to their limit first and shows the real overage instead of stopping at 100%. Destructive actions now ask in the app's own dialog, and notifications use the same surfaces as the rest of the app in both themes.",
+      es: "El panel ahora muestra solo el mes en curso, para que las tarjetas y el desglose por categoría respondan a la pregunta de cada día: cómo va este mes. Tu histórico completo sigue a un clic en Informes, donde puedes elegir Este mes, Este trimestre, Este año o Todo el tiempo y ver el balance acumulado. Si compartes familia, ambas pantallas usan los mismos movimientos compartidos y la misma moneda, así que sus totales coinciden, y cuando otra persona añade, edita o borra un movimiento o un presupuesto compartido, las pantallas que tengas abiertas se actualizan sin recargar. La nueva tarjeta de ritmo del mes compara el gasto del mes con la parte de tus presupuestos que corresponde a este mes —también con presupuestos anuales—, muestra cuántos días quedan y dónde cerrará; el widget de presupuestos pone primero los que están más cerca de su límite y muestra el exceso real en lugar de quedarse en el 100%. Las acciones destructivas ahora se confirman en el diálogo de la app y los avisos usan las mismas superficies que el resto de la app en ambos temas.",
+    },
+  },
+  {
     version: "1.32",
     date: "2026-12-06",
-    highlight: true,
     title: {
       en: "Family money in your currency",
       es: "El dinero de tu familia, en tu moneda",

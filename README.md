@@ -61,6 +61,7 @@ The application follows a **Clean Architecture** pattern across both its fronten
 - **Guided Catalogue** — Practical modules with their own pages, calculators and checklists
 - **Investment Tracking** — Monitor investment portfolio performance *(Premium)*
 - **Reports & Analytics** — Generate detailed financial reports with charts *(Premium)*
+- **Monthly dashboard, historical reports** — The dashboard cards and expense breakdown cover the current calendar month in your profile timezone. The full accumulated history lives in Reports, with month, quarter, year and all-time ranges and a dedicated balance card.
 - **AI Financial Assistant ("Finny")** — Get personalized insights and advice powered by OpenAI
 - **Multi-Authentication** — Email/password, Google OAuth 2.0, and Firebase authentication
 - **Bilingual Support** — Full English & Spanish support across the AI assistant
@@ -1316,6 +1317,22 @@ When the backend is running, Swagger API documentation is available at:
 - **Development (Mode A):** http://localhost:5000/docs
 - **Docker (Mode B):** http://localhost:3000/docs (host `3000` → container `5000`)
 - **Production:** not served. Since v1.10.0 `SwaggerModule` is registered only when `NODE_ENV !== 'production'`, so `/api/docs` returns 404 on the deployed API.
+
+### Dashboard period and report scope
+
+`GET /api/dashboard/overview` and `GET /api/dashboard/expense-breakdown`
+accept optional `start` and `end` date-only parameters (`YYYY-MM-DD`, both
+inclusive). Send both or neither: a partial, malformed or inverted range returns
+`400`, never a server error. Without parameters, both endpoints use the current
+calendar month in the user's profile timezone, and the frontend labels the
+period as a month and year.
+
+The dashboard default month and the historical range in **Reports** use the same
+data scope: the caller's transactions plus the transactions relatives chose to
+share, converted from each owner's profile currency into the reader's currency.
+Private family rows stay out, and savings-goal deposits remain transfers rather
+than expenses. This is why the accumulated balance in Reports agrees with the
+figures the dashboard used to show.
 
 ---
 

@@ -1,7 +1,9 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   BudgetRepository,
@@ -26,6 +28,7 @@ import { User } from '@domain/user/user.entity';
 import { Transaction } from '@domain/dashboard/transaction.entity';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { FamilyScopeService } from '@application/group/family-scope.service';
+import { GroupEventsService } from '@application/group/group-events.service';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { ContributeSavingsDto } from '../dto/contribute-savings.dto';
 
@@ -55,6 +58,10 @@ export class BudgetService {
     private readonly logger: LoggingService,
     private readonly dataSource: DataSource,
     private readonly family: FamilyScopeService,
+    // Optional only for the small unit tests that build this service by hand;
+    // the DashboardModule always provides it through the imported GroupModule.
+    @Optional()
+    private readonly familyEvents?: GroupEventsService,
   ) {}
 
   async createBudget(userId: number, dto: CreateBudgetDto): Promise<Budget> {
@@ -99,7 +106,7 @@ export class BudgetService {
       updatedAt: new Date(),
     });
 
-    return this.repo.createBudget({
+    const created = await this.repo.createBudget({
       ...dto,
       type: budgetType,
       goalKey: dto.goalKey ?? null,
@@ -109,6 +116,8 @@ export class BudgetService {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
+    await this.notifyFamilyBudgetChanged(userId);
+    return created;
   }
 
   /**
@@ -137,7 +146,7 @@ export class BudgetService {
       throw new BadRequestException('Date must be a calendar day');
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       // Explicit joins: the nested `where` on two relation levels does not
       // add the join reliably, and a missing join made every contribution
       // look like a foreign category (404).
@@ -230,6 +239,8 @@ export class BudgetService {
 
       return { transaction, category, budget };
     });
+    await this.notifyFamilyBudgetChanged(userId);
+    return result;
   }
 
   async createBudgetCategory({
@@ -247,7 +258,7 @@ export class BudgetService {
       throw new NotFoundException('User not found');
     }
 
-    await this.repo.findById(budgetId, userId);
+    await this.findOwnedBudgetOrThrow(budgetId, userId);
 
     const existing = await this.repo.findCategotyQuery({
       where: {
@@ -287,6 +298,7 @@ export class BudgetService {
             `${(recalcErr as Error)?.message ?? recalcErr}`,
         );
       }
+      await this.notifyFamilyBudgetChanged(userId);
       return created;
     } catch (err) {
       if (
@@ -476,6 +488,7 @@ export class BudgetService {
         `Unassigned expense ${transactionId} not found`,
       );
     }
+    await this.notifyFamilyBudgetChanged(userId);
     return { id: transactionId, budgetCategoryId };
   }
 
@@ -666,10 +679,7 @@ export class BudgetService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    const existing = await this.repo.findById(dto.id, userId);
-    if (!existing) {
-      throw new NotFoundException(`Budget ${dto.id} not found`);
-    }
+    const existing = await this.findOwnedBudgetOrThrow(dto.id, userId);
 
     // Resolve the window once: a partial PATCH inherits whichever end it
     // omitted, so an `endDate` before the stored `startDate` must fail even
@@ -710,7 +720,7 @@ export class BudgetService {
       };
     }) as BudgetCategory[];
 
-    return this.repo.updateBudget(
+    const updated = await this.repo.updateBudget(
       {
         ...dto,
         categories: updatedCategories,
@@ -718,15 +728,22 @@ export class BudgetService {
       },
       userId,
     );
+    await this.notifyFamilyBudgetChanged(userId);
+    return updated;
   }
 
   async updateBudgetCategory(
     userId: number,
     dto: UpdateBudgetCategoryDto,
   ): Promise<BudgetCategory> {
-    const category = await this.categoryRepo.getBudgetCategory(dto.id, userId);
-    if (!category) {
-      throw new NotFoundException(`Category ${dto.id} not found`);
+    let category: BudgetCategory;
+    try {
+      category = await this.categoryRepo.getBudgetCategory(dto.id, userId);
+    } catch (err) {
+      if (!(err instanceof NotFoundException)) throw err;
+      // A member can see a shared budget without owning it. Structural changes
+      // stay with the creator; adding an expense is the one write they keep.
+      return this.contributeToSharedBudgetCategory(userId, dto, err);
     }
 
     // D2.2 assisted resolution: before a spending category changes its
@@ -769,6 +786,7 @@ export class BudgetService {
 
     // Recalculate the parent budget's totalSpent after category update
     await this.recalculateBudgetTotalSpent(category.budget.id, userId);
+    await this.notifyFamilyBudgetChanged(userId);
 
     return updatedCategory;
   }
@@ -835,7 +853,7 @@ export class BudgetService {
     // "optimize" this away without first considering that the bug it
     // guards against (parent totals drifting) compounds silently across
     // every delete in the session.
-    const category = await this.categoryRepo.getBudgetCategory(id, userId);
+    const category = await this.findOwnedCategoryOrThrow(id, userId);
     const budgetId = category?.budget?.id;
 
     // Repo scopes the DELETE statement by userId → row delete is a no-op
@@ -856,6 +874,7 @@ export class BudgetService {
         );
       }
     }
+    await this.notifyFamilyBudgetChanged(userId);
 
     return { message: 'Category deleted successfully' };
   }
@@ -867,8 +886,170 @@ export class BudgetService {
       throw new NotFoundException('User not found');
     }
 
-    // Repo scopes the DELETE statement by userId; same no-op semantics as
-    // deleteBudgetCategory for foreign ids.
-    return this.repo.deleteBudget(id, userId);
+    // Ownership is checked before the delete so a visible shared budget
+    // answers 403 instead of silently pretending it was deleted.
+    await this.findOwnedBudgetOrThrow(id, userId);
+    await this.repo.deleteBudget(id, userId);
+    await this.notifyFamilyBudgetChanged(userId);
+  }
+
+  /**
+   * Returns the caller's own budget. When the id belongs to a budget the
+   * caller can see through family sharing, throws 403 with a permission
+   * message; budgets the caller cannot see keep the original 404 so ids
+   * stay non-enumerable.
+   */
+  private async findOwnedBudgetOrThrow(
+    id: number,
+    userId: number,
+  ): Promise<Budget> {
+    try {
+      return await this.repo.findById(id, userId);
+    } catch (err) {
+      if (!(err instanceof NotFoundException)) throw err;
+      const visible = await this.visibleBudgetsFor(userId);
+      if (visible.some((budget) => Number(budget.id) === Number(id))) {
+        throw new ForbiddenException(
+          'Only the creator can edit or delete this shared budget. You can still add expenses.',
+        );
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Category-level variant of `findOwnedBudgetOrThrow`. Deleting or renaming
+   * a category changes the shared budget's structure, so it stays with the
+   * creator; adding an expense goes through the contribution path instead.
+   */
+  private async findOwnedCategoryOrThrow(
+    id: number,
+    userId: number,
+  ): Promise<BudgetCategory> {
+    try {
+      return await this.categoryRepo.getBudgetCategory(id, userId);
+    } catch (err) {
+      if (!(err instanceof NotFoundException)) throw err;
+      const visible = await this.visibleBudgetsFor(userId);
+      const belongsToVisibleBudget = visible.some((budget) =>
+        (budget.categories ?? []).some(
+          (category) => Number(category.id) === Number(id),
+        ),
+      );
+      if (belongsToVisibleBudget) {
+        throw new ForbiddenException(
+          'Only the creator can edit or delete this shared budget. You can still add expenses.',
+        );
+      }
+      throw err;
+    }
+  }
+
+  private async visibleBudgetsFor(userId: number): Promise<Budget[]> {
+    const visibleUserIds = await this.family.visibleUserIds(userId, 'budgets');
+    return (await this.repo.findByUsers(visibleUserIds)) ?? [];
+  }
+
+  /**
+   * A member may add an expense (or a saving) to a shared category, but may
+   * not rename it or change its allocation. The repository only writes the
+   * manual baseline, so even a crafted request cannot touch the structure.
+   */
+  private async contributeToSharedBudgetCategory(
+    userId: number,
+    dto: UpdateBudgetCategoryDto,
+    notFound: NotFoundException,
+  ): Promise<BudgetCategory> {
+    const visible = await this.visibleBudgetsFor(userId);
+    const parent = visible.find((budget) =>
+      (budget.categories ?? []).some(
+        (category) => Number(category.id) === Number(dto.id),
+      ),
+    );
+
+    if (!parent) throw notFound;
+
+    const changesStructure =
+      dto.name !== undefined || dto.allocated !== undefined;
+    const manualSpent =
+      dto.manualSpent !== undefined
+        ? roundMoney(dto.manualSpent)
+        : dto.spent !== undefined
+        ? roundMoney(dto.spent)
+        : undefined;
+
+    if (changesStructure || manualSpent === undefined) {
+      throw new ForbiddenException(
+        'Only the creator can edit or delete this shared budget. You can still add expenses.',
+      );
+    }
+
+    // The amount arrives in the caller's display currency; the category row
+    // lives in the owner's currency. Convert before persisting so a member
+    // whose account uses a different currency does not inflate the budget.
+    const ownerId = Number(parent.user?.id ?? userId);
+    const rates = await this.family.ratesFor?.(userId, [userId, ownerId]);
+    const ownerRate = rates?.get(ownerId) ?? 1;
+    const manualSpentInOwnerCurrency =
+      ownerRate > 0 ? roundMoney(manualSpent / ownerRate) : manualSpent;
+    const parentCategory = (parent.categories ?? []).find(
+      (category) => Number(category.id) === Number(dto.id),
+    );
+    const currentManual = Number(
+      parentCategory?.manualSpent ?? parentCategory?.spent ?? 0,
+    );
+
+    // "Aportar" means adding: a member must not be able to lower the
+    // creator's manual baseline through the contribution path.
+    if (manualSpentInOwnerCurrency < currentManual) {
+      throw new ForbiddenException(
+        'Only the creator can edit or delete this shared budget. You can still add expenses.',
+      );
+    }
+
+    const visibleUserIds = await this.family.visibleUserIds(userId, 'budgets');
+    const updated = await this.repo.contributeToBudgetCategory(
+      dto.id,
+      visibleUserIds,
+      manualSpentInOwnerCurrency,
+    );
+    // Keep the budget row's cached totals in sync for direct readers; the
+    // family list and single-budget read already recompute from categories.
+    try {
+      await this.repo.recalculateBudgetTotals(
+        Number(parent.id),
+        visibleUserIds,
+      );
+    } catch (recalcErr) {
+      this.logger.warn(
+        `[budget-total-recalculation] shared contribution recalculation ` +
+          `failed for budget=${parent.id}: ` +
+          `${(recalcErr as Error)?.message ?? recalcErr}`,
+      );
+    }
+    await this.notifyFamilyBudgetChanged(userId);
+    return updated;
+  }
+
+  /**
+   * Wakes the other devices of a family after a budget write.
+   *
+   * Same contract as the ledger's nudge: a budget is listed for the family
+   * while its owner shares budgets, so the members watching it must refetch
+   * without a reload. The stream is an accelerator, never the source of truth
+   * — the sync revision already folds in the shared budgets and their
+   * categories — and a notification failure must not turn a committed budget
+   * into an error for its author.
+   */
+  private async notifyFamilyBudgetChanged(userId: number): Promise<void> {
+    if (!this.familyEvents) return;
+    try {
+      const groupId = await this.family.groupIdForSharing?.(userId, 'budgets');
+      if (groupId !== null && groupId !== undefined) {
+        this.familyEvents.publish(groupId, 'data');
+      }
+    } catch {
+      // Best effort: the revision poll is the safety net.
+    }
   }
 }

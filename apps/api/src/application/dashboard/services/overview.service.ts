@@ -7,6 +7,12 @@ import { Budget } from '@domain/dashboard/budget.entity';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FamilyScopeService } from '@application/group/family-scope.service';
+import { UserSettingsService } from '@application/user/user-settings.service';
+import {
+  DashboardPeriod,
+  DashboardPeriodQuery,
+  resolveDashboardPeriod,
+} from './dashboard-period';
 
 const roundMoney = (value: number): number =>
   Math.round((value + Number.EPSILON) * 100) / 100;
@@ -30,14 +36,29 @@ export class OverviewService {
     private readonly repo: OverviewRepository,
     private readonly txRepo: TransactionRepository,
     private readonly family: FamilyScopeService,
+    private readonly settings: UserSettingsService,
   ) {}
 
-  async getOverview(userId: number): Promise<{
+  /** Resolves the explicit range or the current month in the user's zone. */
+  private async resolvePeriod(
+    userId: number,
+    query: DashboardPeriodQuery,
+  ): Promise<DashboardPeriod> {
+    const settings = await this.settings.getOrCreateSettings(userId);
+    return resolveDashboardPeriod(query, settings.timezone);
+  }
+
+  async getOverview(
+    userId: number,
+    periodQuery: DashboardPeriodQuery = {},
+  ): Promise<{
     income: number;
     expenses: number;
     balance: number;
-    period: Date;
+    period: string;
   }> {
+    const period = await this.resolvePeriod(userId, periodQuery);
+    const { start, end } = period;
     // The caller's own numbers plus whatever their family published about
     // transactions; a member who kept them private is not in this list, so
     // their rows are never summed here.
@@ -51,6 +72,7 @@ export class OverviewService {
         .createQueryBuilder('t')
         .select('SUM(t.amount)', 'income')
         .where('t.userId = ANY(:userIds) AND t.amount > 0', { userIds })
+        .andWhere('t.date >= :start AND t.date <= :end', { start, end })
         .getRawOne();
 
       // sum of expenses (negative amounts)
@@ -64,6 +86,8 @@ export class OverviewService {
         .leftJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
         .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
         .where('t.userId = ANY(:userIds) AND t.amount < 0', { userIds })
+        .andWhere('t.date >= :start AND t.date <= :end', { start, end })
+        .andWhere('t."isSavingsDeposit" = false')
         .andWhere("(b.type IS NULL OR b.type <> 'savings')")
         .getRawOne();
 
@@ -73,7 +97,7 @@ export class OverviewService {
         income: inc,
         expenses: exp,
         balance: inc - exp,
-        period: new Date(),
+        period: start,
       };
     }
 
@@ -85,6 +109,7 @@ export class OverviewService {
         .select('t.userId', 'userId')
         .addSelect('SUM(t.amount)', 'income')
         .where('t.userId = ANY(:userIds) AND t.amount > 0', { userIds })
+        .andWhere('t.date >= :start AND t.date <= :end', { start, end })
         .groupBy('t.userId')
         .getRawMany<{ userId: string; income: string | null }>(),
       this.dataSource
@@ -95,6 +120,8 @@ export class OverviewService {
         .leftJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
         .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
         .where('t.userId = ANY(:userIds) AND t.amount < 0', { userIds })
+        .andWhere('t.date >= :start AND t.date <= :end', { start, end })
+        .andWhere('t."isSavingsDeposit" = false')
         .andWhere("(b.type IS NULL OR b.type <> 'savings')")
         .groupBy('t.userId')
         .getRawMany<{ userId: string; expenses: string | null }>(),
@@ -116,17 +143,22 @@ export class OverviewService {
       income: roundMoney(inc),
       expenses: roundMoney(exp),
       balance: roundMoney(inc - exp),
-      period: new Date(),
+      period: start,
     };
   }
 
-  async getExpenseBreakdown(userId: number) {
+  async getExpenseBreakdown(
+    userId: number,
+    periodQuery: DashboardPeriodQuery = {},
+  ) {
+    const period = await this.resolvePeriod(userId, periodQuery);
+    const { start, end } = period;
     const userIds = await this.family.visibleUserIds(userId, 'transactions');
     const rates = await this.family.ratesFor?.(userId, userIds);
     let byCat: Array<{ name: string; value: number }>;
 
     if (!rates || !needsConversion(rates)) {
-      byCat = await this.repo.getExpensesByCategory(userIds);
+      byCat = await this.repo.getExpensesByCategory(userIds, start, end);
     } else {
       // Group by owner first so each bucket is converted before the category
       // totals are added; converting the merged total is not the same thing
@@ -134,7 +166,7 @@ export class OverviewService {
       const slices = await Promise.all(
         userIds.map(async (ownerId) => ({
           ownerId,
-          rows: await this.repo.getExpensesByCategory([ownerId]),
+          rows: await this.repo.getExpensesByCategory([ownerId], start, end),
         })),
       );
       const merged = new Map<string, number>();
@@ -165,26 +197,21 @@ export class OverviewService {
       name: cat.name || 'No category yet',
       value: cat.value,
     }));
-    // Add the period
-    const period = new Date();
-    const periodFormatted = period.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
     return {
       total,
       byCategory: byCatFormatted,
       largest,
-      period: periodFormatted,
+      // Date-only start of the inclusive range; the client formats the month
+      // in the active locale instead of receiving an English day label.
+      period: start,
     };
   }
 
   /**
-   * Combines a recent-transaction slice (size = `limit`) with the user's
-   * all-time aggregate (income/expense/net) in a single response payload
-   * for the dashboard widget. SQL aggregation backs the totals so they
-   * reflect every transaction the user owns — not a per-page sample.
+   * Combines a recent-transaction slice (size = `limit`) with the
+   * income/expense/net aggregate for the dashboard period (by default, the
+   * current month). The slice itself stays a recent ledger window; its
+   * aggregate no longer claims to be all-time.
    *
    * Both lookups are read-only against `transactions` and dispatched via
    * Promise.all for latency; reads are taken from a snapshot so concurrent
@@ -195,13 +222,15 @@ export class OverviewService {
   async getRecentSummary(
     userId: number,
     limit: number,
+    periodQuery: DashboardPeriodQuery = {},
   ): Promise<RecentSummary> {
+    const period = await this.resolvePeriod(userId, periodQuery);
     const userIds = await this.family.visibleUserIds(userId, 'transactions');
     const rates = await this.family.ratesFor?.(userId, userIds);
 
     if (!rates || !needsConversion(rates)) {
       const [aggregate, { transactions }] = await Promise.all([
-        this.repo.getAllTimeAggregate(userIds),
+        this.repo.getAggregate(userIds, period.start, period.end),
         this.txRepo.findAndCount({ offset: 0, limit, userId, userIds }),
       ]);
       return { transactions, aggregate };
@@ -209,7 +238,11 @@ export class OverviewService {
 
     const rateOf = (ownerId: number) => rates.get(ownerId) ?? 1;
     const [buckets, { transactions }] = await Promise.all([
-      this.repo.getAllTimeAggregateByUser(userIds),
+      this.repo.getAggregateByUser(
+        userIds,
+        period.start,
+        period.end,
+      ),
       this.txRepo.findAndCount({ offset: 0, limit, userId, userIds }),
     ]);
     const income = buckets.reduce(
