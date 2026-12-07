@@ -58,6 +58,9 @@ export class Transaction {
   @Column({ type: 'boolean', default: false })
   isSavingsDeposit: boolean;
 
+  @Column({ type: 'boolean', default: false })
+  isShared: boolean;
+
   /**
    * Receipt of the import that created this row (`NULL` for rows typed in by
    * hand). Kept on the row so a replayed upload can tell which of its rows are

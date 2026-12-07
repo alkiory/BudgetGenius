@@ -6,6 +6,7 @@ import {
   ValidateNested,
   IsDate,
   IsIn,
+  IsBoolean,
 } from 'class-validator';
 
 export class UpdateBudgetDto {
@@ -43,6 +44,10 @@ export class UpdateBudgetDto {
   @IsOptional()
   @IsNumber()
   totalSpent?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isShared?: boolean;
 
   @IsOptional()
   @ValidateNested({ each: true })

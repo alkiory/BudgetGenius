@@ -69,6 +69,33 @@ export class FamilyScopeService {
   }
 
   /**
+   * Every member ID in the caller's group, or `[]` when the caller does not
+   * belong to a group. Used by `scope=group` queries.
+   */
+  async groupMemberIds(userId: number): Promise<number[]> {
+    const membership = await this.members.findOne({ where: { userId } });
+    if (!membership) return [];
+    const members = await this.members.find({
+      where: { groupId: membership.groupId },
+      select: { userId: true },
+    });
+    return members.map((m) => m.userId);
+  }
+
+  /**
+   * Group member IDs whose account-wide `sharesTransactions` flag is enabled.
+   */
+  async sharedTransactionUserIds(userId: number): Promise<number[]> {
+    const membership = await this.members.findOne({ where: { userId } });
+    if (!membership) return [];
+    const members = await this.members.find({
+      where: { groupId: membership.groupId, sharesTransactions: true },
+      select: { userId: true },
+    });
+    return members.map((m) => m.userId);
+  }
+
+  /**
    * Per-owner multiplier from that owner's currency into the caller's
    * currency. A family dashboard mixes rows saved by people who chose
    * different profile currencies; every aggregate has to be brought to the

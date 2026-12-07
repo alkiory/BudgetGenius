@@ -46,6 +46,9 @@ export class Budget {
   @Column({ type: 'varchar', length: 64, nullable: true })
   goalKey?: string | null;
 
+  @Column({ type: 'boolean', default: false })
+  isShared: boolean;
+
   @Column('numeric', {
     transformer: {
       to: (value: number) => value,

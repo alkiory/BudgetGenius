@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsDateString,
   IsNotEmpty,
   IsNumber,
@@ -42,4 +43,8 @@ export class UpdateTransactionDto {
   @IsOptional()
   @IsString()
   recurrence?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isShared?: boolean;
 }
