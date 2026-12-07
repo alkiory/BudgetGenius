@@ -65,7 +65,7 @@ Both apps follow a **Clean Architecture / Hexagonal** pattern with strict layer 
 |-------|--------------------------|----------------------------------|
 | **Domain** | `domain/` — Entities, repository port interfaces, value objects | `domain/` — Entity types, repository interfaces |
 | **Application** | `application/` — Service classes (business logic) | `application/` — Service functions |
-| **Infrastructure** | `infrastructure/` — Modules, controllers, strategies, config, middleware | `infrastructure/` — API config, Firebase config, error boundary |
+| **Infrastructure** | `infrastructure/` — Modules, strategies, config, middleware | `infrastructure/` — API config, Firebase config, error boundary |
 | **Adapters** | `adapters/` — Repository implementations, HTTP controllers, DTOs | `adapters/` — HTTP repository implementations, Redux store, hooks, context |
 
 **Critical rule:** Dependencies point inward. Domain never imports from Application or Infrastructure.
@@ -100,7 +100,7 @@ Both apps follow a **Clean Architecture / Hexagonal** pattern with strict layer 
 | Routing | React Router | 7.3 |
 | Charts | Recharts | 2.x |
 | Icons | AnimateIcons (Lucide) | 0.13 |
-| Testing | Playwright | 1.51 |
+| Testing | Vitest 2 / Playwright 1.51 | — |
 | Auth | Firebase JS SDK | 11.x |
 
 ### Infrastructure
@@ -122,138 +122,90 @@ Both apps follow a **Clean Architecture / Hexagonal** pattern with strict layer 
 ```
 apps/api/src/
 ├── main.ts                         # Bootstrap — creates NestJS app
-├── app.module.ts                   # Root module — all imports registered
-├── app.service.ts                  # Root service
-├── app.controller.ts               # Root controller (health, status)
-├── data-source.ts                  # TypeORM CLI DataSource config
+├── app.module.ts                   # Root module, guards and Firebase provider
+├── app.service.ts / app.controller.ts
+├── data-source.ts                  # TypeORM CLI DataSource (schema bg_public)
 ├── setup-db.ts                     # Database setup helper
 ├── domain/                         # ——— CORE BUSINESS LAYER ———
-│   ├── index.ts
 │   ├── auth/
-│   │   ├── AuthRepository.ts       # Repository port (interface)
-│   │   ├── auth.entity.ts          # Auth-related types
+│   │   ├── auth.repository.port.ts
 │   │   └── password-reset.entity.ts
-│   ├── user/
-│   │   ├── user.entity.ts          # User TypeORM entity
-│   │   ├── user-settings.entity.ts # UserSettings TypeORM entity
-│   │   ├── UserRepository.ts       # Repository port (interface)
-│   │   ├── UserAuthProvider.ts
-│   │   ├── UserEmail.ts
-│   │   └── UserPassword.ts
-│   └── dashboard/
-│       ├── transaction.entity.ts
-│       ├── budget.entity.ts
-│       ├── budget-category.entity.ts
-│       ├── expense-category.entity.ts
-│       ├── goal.entity.ts
-│       ├── saving-goal.entity.ts
-│       ├── income.entity.ts
-│       └── overview.entity.ts
+│   ├── card/card.entity.ts
+│   ├── dashboard/
+│   │   ├── transaction.entity.ts
+│   │   ├── budget.entity.ts
+│   │   ├── budget-category.entity.ts
+│   │   ├── expense-category.entity.ts
+│   │   └── overview.entity.ts
+│   ├── group/{group,group-member,group-invite}.entity.ts
+│   ├── payment/scheduled-payment.entity.ts
+│   ├── superadmin/                # AppModule/ApiKey/Notification/ProviderKey/Campaign
+│   └── user/
+│       ├── user.entity.ts
+│       ├── user-settings.entity.ts
+│       └── user.repository.port.ts
 ├── application/                    # ——— BUSINESS LOGIC LAYER ———
-│   ├── auth/
-│   │   ├── auth.service.ts
-│   │   └── dto/                    # Data Transfer Objects
-│   ├── user/
-│   │   ├── user.service.ts
-│   │   ├── user-seeder.service.ts
-│   │   ├── user-settings.service.ts
-│   │   └── dto/
-│   ├── ai/
-│   │   └── ai.service.ts           # OpenAI "Finny" assistant
-│   └── dashboard/
-│       └── services/               # Transaction, Budget, Goal, etc.
+│   ├── ai/                         # Finny (OpenAI-compatible provider)
+│   ├── auth/                       # login, OAuth, Firebase, refresh, token epoch
+│   ├── cards/  catalog/  group/  notifications/  payments/
+│   ├── superadmin/  sync/
+│   ├── dashboard/services/         # transactions, budgets, overviews, imports
+│   └── user/                       # profile, settings, account deletion
 ├── infrastructure/                 # ——— TECHNICAL DETAILS LAYER ———
 │   ├── database.module.ts
-│   ├── core/core.module.ts         # Core middleware setup
-│   ├── middleware/
-│   │   └── user-settings.middleware.ts
-│   ├── config/
-│   │   ├── strategy/jwt.strategy.ts
-│   │   ├── cookie.service.ts
-│   │   ├── redis.service.ts
-│   │   └── throttler-behind-proxy.guard.ts
-│   ├── auth/
-│   │   ├── google.strategy.ts
-│   │   ├── firebase-auth.strategy.ts (middleware)
-│   │   └── module/auth.module.ts
-│   ├── log/logger.service.ts       # Winston wrapper
-│   ├── dashboard/dashboard.module.ts
-│   ├── user/user.module.ts
-│   ├── user/user-settings.module.ts
-│   └── ai/module/ai.module.ts
+│   ├── core/core.module.ts
+│   ├── config/                     # cookie, redis, jwt strategy, throttler guard
+│   ├── auth/                       # google/firebase strategies + auth.module
+│   ├── log/logger.service.ts
+│   ├── mail/  media/  currency/
+│   └── {ai,auth,cards,catalog,dashboard,group,notifications,
+│        payments,superadmin,sync,user}/  # NestJS feature modules
 ├── adapters/                       # ——— IMPLEMENTATION LAYER ———
-│   ├── app.controller.ts           # Root + Test controllers
-│   └── dashboard/
-│       ├── http/                   # Controllers (Transaction, Budget, etc.)
-│       └── persistence/           # Repository implementations
+│   ├── app.controller.ts
+│   └── <feature>/{http,persistence}/  # controllers + repository implementations
 └── migrations/                     # TypeORM migration files
 ```
+
+> Las tablas `goals`, `saving_goals` e `incomes` son legado: no tienen entidad
+> TypeORM actual. Solo se mencionan en el borrado de cuenta para limpiar filas
+> antiguas. El modelo vigente usa `budgets.type='savings'` y `transactions`.
 
 ### 4.2 Frontend: `apps/webClient/src/`
 
 ```
 apps/webClient/src/
-├── main.tsx                        # Entry point
-├── App.tsx                         # Root component (wraps with ErrorBoundary, Routes, Toaster)
-├── index.css                       # Global styles + Tailwind directives
+├── main.tsx / App.tsx / index.css
 ├── domain/                         # ——— CORE BUSINESS LAYER ———
-│   ├── auth/
-│   │   ├── AuthRepository.ts       # Repository interface
-│   │   └── auth.entity.ts
-│   ├── user/
-│   │   ├── UserRepository.ts
-│   │   ├── user.entity.ts
-│   │   └── userSettings.ts
-│   ├── dashboard/
-│   │   ├── dashboard.entity.ts
-│   │   ├── dashboard.repository.ts
-│   │   └── ... (budgets, goals, etc.)
-│   └── index.ts
+│   ├── auth/  cards/  currency/  dashboard/  family/  payments/  user/
 ├── application/                    # ——— BUSINESS LOGIC LAYER ———
-│   ├── auth/auth.service.ts
-│   └── user/user.service.ts
+│   ├── app-update/  auth/  dashboard/  user/
 ├── infrastructure/                 # ——— TECHNICAL DETAILS LAYER ———
-│   ├── api.config.ts               # Axios instance
+│   ├── api.config.ts               # Axios interceptors, token + offline queue
 │   ├── firebaseConfig.ts
-│   ├── errorBoundary.tsx
-│   ├── request-queue.ts
-│   └── toast.config.tsx
+│   ├── offline-queue*.ts
+│   ├── i18n/                       # EN/ES locales
+│   └── errorBoundary.tsx  request-queue.ts  toast.config.tsx
 ├── adapters/                       # ——— IMPLEMENTATION LAYER ———
-│   ├── http/                       # Repository implementations (budget, transaction, etc.)
-│   ├── store/rootStore.ts          # Redux store
-│   ├── hooks/                      # Custom hooks (useMobile, themeContext, etc.)
-│   ├── storage/cookie.util.ts
-│   └── query/                      # React Query hooks
+│   ├── auth/  http/  query/  slices/  storage/  store/  hooks/
 ├── presentation/                   # ——— UI LAYER ———
-│   ├── utils/
-│   │   ├── routes.ts               # Route names + paths enums
-│   │   ├── color.ts
-│   │   ├── currencyService.ts
-│   │   ├── localeInspector.ts
-│   │   └── toast.tsx
+│   ├── utils/routes.ts             # Route names + paths enums
 │   ├── routes/
-│   │   ├── route-config.tsx        # All route definitions
-│   │   ├── protected-route.tsx     # Auth guard
-│   │   └── premium-pages.tsx       # Premium feature guard
-│   ├── layouts/
-│   │   ├── landing.tsx             # Public landing layout
-│   │   ├── auth.tsx                # Auth pages layout
-│   │   └── main.tsx                # Dashboard layout (sidebar + header)
+│   │   ├── route-config.tsx
+│   │   ├── auth-guard.tsx
+│   │   ├── onboarding-guard.tsx
+│   │   └── superadmin-guard.tsx
+│   ├── layouts/{auth,landing,main}.tsx
 │   ├── pages/
-│   │   ├── cta.tsx                 # Homepage/landing
-│   │   ├── auth/                   # Login, Signup, Forgot/Reset Password
-│   │   ├── dashboard/              # Dashboard, Transactions, Budgets, Goals, etc.
-│   │   ├── upgrade/                # Premium upgrade page
-│   │   ├── contact/                # Privacy, Terms, Contact Sales
-│   │   ├── demo/                   # How It Works
-│   │   └── user/                   # Profile, User List
-│   └── components/
-│       ├── ui/                     # Reusable UI primitives (Button, Card, Input, Modal, etc.)
-│       ├── dashboard/              # Dashboard-specific (sidebar, header, main-content)
-│       ├── profile/                # Profile-specific components
-│       └── logo.tsx, loader.tsx, etc.
-└── tests/                          # Playwright E2E tests
+│   │   ├── auth/  catalog/  contact/  dashboard/  onboarding/  superadmin/  user/
+│   ├── components/{ui,dashboard,family,cards,payments,profile,catalog,legal,tour,...}
+│   ├── data/changelog.ts           # public in-app changelog
+│   └── hooks/
+└── tests/                          # Playwright E2E (separate from Vitest specs)
 ```
+
+> El landing público vive en `apps/landing` (Astro), no en `webClient`.
+> `cta.tsx`, `premium-pages.tsx` y las rutas `/upgrade` o `/demo` ya no existen.
+
 
 ### 4.3 Import Aliases (tsconfig paths)
 
@@ -283,34 +235,42 @@ apps/webClient/src/
 ### 5.1 Entity Relationship Diagram
 
 ```
-User (1) ──────< Transaction (N)
+User (1) ──────< Transaction (N) ──────> BudgetCategory (N)
 User (1) ──────< Budget (N) ──────< BudgetCategory (N)
-User (1) ──────< Goal (N)
-User (1) ──────< SavingGoal (N)
-User (1) ──────< Income (N)
-User (1) ──────< Overview (N)       # Monthly snapshots
+User (1) ──────< Card (N) ──────< ScheduledPayment (N) ──────< Transaction (N)
+User (1) ──────< Overview (N)          # monthly snapshots
 User (1) ──────< ExpenseCategory (N)
-User (1) ──────< UserSettings (N)
-                   # note ①
+User (1) ──────< UserSettings (1)
+User (1) ──────< transaction_import_receipts (N, SQL crudo)
+User (1) ──────< Group (N, owner) ──────< GroupMember (N) >────── User
+Group (1) ──────< GroupInvite (N)
 ```
 
-> **Note ①:** UserSettings is `@ManyToOne` on User with no `OneToMany` inverse declared on the User entity — it exists in the database schema but is not navigable from User via TypeORM relations.
+> `UserSettings` sigue siendo `@ManyToOne` sin inverso declarado en `User`.
+> `transaction_import_receipts` no tiene entidad TypeORM: se consulta con SQL
+> crudo desde `transaction.repository.ts`. El schema real y las reglas de integridad están en
+> [`docs/base-de-datos.md`](docs/base-de-datos.md); esta sección resume el
+> modelo que consume la aplicación.
 
 ### 5.2 Entity Details
 
 | Entity | Table | Key Fields | Notes |
 |--------|-------|-----------|-------|
-| **User** | `users` | id, name, surname, email, password (nullable), authProvider ('email'\|'google'), role, isPremium, refreshToken | bcrypt hashing via `@BeforeInsert`/`@BeforeUpdate` hooks. Emails are used as login identifiers. |
-| **Transaction** | `transactions` | id, date, description, category, amount, budgetCategoryId, importReceiptId, scheduledPaymentId, isSavingsDeposit, userId FK | Core financial record. `budgetCategoryId` is frozen at write time; savings deposits are transfers, not expenses. |
-| **Budget** | `budgets` | id, name, period, startDate, endDate, type, goalKey, totalAllocated, totalSpent, userId FK | One budget has many BudgetCategories (cascade). `type` is `spending` or `savings`; there is no separate goals table. |
-| **BudgetCategory** | `budget_categories` | id, name, allocated, manualSpent, spent, budgetId FK | Belongs to a Budget. CASCADE delete from budget. Effective spending is `manualSpent + transactionSpent`. |
-| **Card** | `cards` | id, name, type, last4, balance, creditLimit, userId FK | Debit/credit card typed in by the user; no bank connection. |
-| **ScheduledPayment** | `scheduled_payments` | id, name, direction, amount, category, frequency, nextDueDate, cardId, userId FK | Recurring income/expense; a paid occurrence can generate a transaction. |
-| **GroupMember** | `group_members` | id, groupId FK, userId FK, role, sharesTransactions, sharesBudgets | One family per user; sharing starts off. |
-| **Overview** | `overview` | id, balance, income, expenses, period, userId FK | Monthly financial snapshots/aggregates. |
-| **ExpenseCategory** | `expense_categories` | id, name, value, userId FK | User-defined expense categorization. |
-| **UserSettings** | `user_settings` | id, timezone, currency, locale, userId FK | Per-user localization preferences. |
-| **PasswordReset** | `password_reset_tokens` | id, email, token, createdAt | Temporary tokens for password reset flow. |
+| **User** | `users` | id, name, surname, email, password (nullable), authProvider, role, isPremium, refreshToken, emailVerifiedAt, imageUrl | Hash bcrypt en hooks `@BeforeInsert`/`@BeforeUpdate`. `isPremium` es legado (hoy no gatea features). |
+| **Transaction** | `transactions` | id, date, description, category, amount, budgetCategoryId, cardId, importReceiptId, scheduledPaymentId, isSavingsDeposit, userId | `budgetCategoryId`, `cardId` e `importReceiptId` se congelan al escribir. Depósitos de ahorro son transferencias, no gasto. |
+| **Budget** | `budgets` | id, name, period, startDate, endDate, type, goalKey, totalAllocated, totalSpent, userId | `type` es `spending` o `savings`; savings no usa una tabla aparte. |
+| **BudgetCategory** | `budget_categories` | id, name, allocated, manualSpent, spent, budgetId | CASCADE desde Budget. Gasto efectivo = `manualSpent + transactionSpent`. |
+| **Card** | `cards` | id, name, type, last4, balance, creditLimit, userId | Tarjeta declarada por el usuario; sin conexión bancaria. |
+| **ScheduledPayment** | `scheduled_payments` | id, name, direction, amount, category, frequency, nextDueDate, cardId, userId | Ingreso/gasto recurrente; una ocurrencia pagada genera transacción. |
+| **Group** | `groups` | id, name, ownerId, imageUrl, createdAt, updatedAt | Un grupo familiar por usuario (`GroupMember` tiene índice único por `userId`). |
+| **GroupMember** | `group_members` | id, groupId, userId, role, sharesTransactions, sharesBudgets, joinedAt | Roles `owner`/`member`; compartir empieza apagado. |
+| **GroupInvite** | `group_invites` | id, groupId, code, createdByUserId, expiresAt, acceptedAt, acceptedByUserId, createdAt | Código de 12 caracteres, un solo uso y con expiración. |
+| **transaction_import_receipts** | `transaction_import_receipts` | id, userId, idempotencyKey, payloadHash, createdCount, createdAt | Sin entidad TypeORM: SQL crudo. Hace idempotente la importación de extractos. |
+| **Overview** | `overview` | id, balance, income, expenses, period, userId | Snapshots mensuales para reportes históricos. |
+| **ExpenseCategory** | `expense_categories` | id, name, value, userId | Categorías de gasto definidas por el usuario. |
+| **UserSettings** | `user_settings` | id, timezone, currency, locale, hasCompletedOnboarding, emailNotifications, budgetAlerts, transactionAlerts, marketingEmails, aiConsent, aiConsentAt, aiConsentVersion, userId | Preferencias, onboarding y consentimiento de IA. |
+| **PasswordReset** | `password_reset_tokens` | id, email, token, createdAt | Token de un solo uso; se persiste como SHA-256, no en claro. |
+| **Backoffice** | `app_*` / `email_campaigns` | `app_modules`, `app_api_keys`, `app_notifications`, `app_provider_keys`, `email_campaigns` | Administración de superadmin; `app_provider_keys` guarda claves de proveedor cifradas. |
 
 ### 5.3 Database Schema
 
@@ -323,27 +283,28 @@ All tables live under the **`bg_public`** PostgreSQL schema (not `public`). Enti
 ### 6.1 Authentication Flow
 
 1. **Email/Password Login:** User sends credentials → `AuthService.login()` validates bcrypt → JWT access token + refresh token (both `7d`) issued → refresh token stored in Redis.
-2. **Google OAuth:** Redirect to Google → callback → `GoogleStrategy` → `AuthService.validateOAuthUser()` (transactional upsert) → JWT tokens returned via postMessage to opener window.
-3. **Firebase Login:** Frontend sends Firebase ID token → `FirebaseAuthMiddleware` verifies with Firebase Admin SDK → user attached to request.
+2. **Google OAuth:** Redirect to Google → callback → `GoogleStrategy` → `AuthService.validateOAuthUser()` (upsert transaccional) → cookies `accessToken`/`refreshToken` para la web y redirect `bgg://auth/success` con tokens para el APK; si falla, vuelve a `/auth/login?error=...`.
+3. **Firebase Login:** Frontend envía el ID token a `/auth/firebase-login` → `FirebaseAuthMiddleware` lo verifica con Firebase Admin SDK → usuario en `req.user`. Firebase Admin se inicializa al arrancar desde las variables `FIREBASE_*`.
 4. **Token Refresh:** Client sends refresh token → `AuthService.refreshToken()` validates against Redis → new access token issued.
 5. **Token Extraction:** JWT strategy tries cookies first (`accessToken` cookie), then `Authorization: Bearer <token>` header.
 6. **Rate Limiting:** 4 requests per 10 seconds per device/client IP, stored in Redis.
 
 ### 6.2 Repository Pattern
 
-Every domain aggregate has a **port interface** in `domain/` and an **implementation** in `adapters/`.
+No todas las features usan puerto: `User` tiene `UserRepositoryPort` y `Auth` tiene `AuthRepositoryPort`, pero los repositorios de dashboard, cards, payments o family son clases concretas en `adapters/`. Usa puerto cuando la feature lo necesite, no por ceremonia.
 
 **Backend example:**
 ```typescript
-// domain/auth/AuthRepository.ts — interface
-export interface AuthRepository {
+// domain/user/user.repository.port.ts — interface
+export interface UserRepositoryPort {
   findByEmail(email: string): Promise<User | null>;
+  findById(id: number): Promise<User | null>;
   // ...
 }
 
-// adapters/auth/persistence/auth.repository.ts — implementation
+// adapters/user/persistence/user.repository.ts — implementation
 @Injectable()
-export class AuthRepositoryImpl implements AuthRepository { ... }
+export class UserRepositoryImpl implements UserRepositoryPort { ... }
 ```
 
 **Frontend example:**
@@ -371,7 +332,7 @@ Controllers handle HTTP concerns (validation, status codes). Services handle bus
 
 ### 6.4 Naming Conventions
 
-- **Files:** kebab-case (`transaction.service.ts`, `saving-goal.entity.ts`)
+- **Files:** kebab-case (`transaction.service.ts`, `scheduled-payment.entity.ts`)
 - **Classes/Interfaces:** PascalCase (`TransactionService`, `AuthRepository`)
 - **Variables/Functions:** camelCase (`findByEmail`, `userId`)
 - **Constants:** UPPER_SNAKE_CASE for environment-related only
@@ -403,7 +364,7 @@ All modules are registered in `app.module.ts`. New features follow this pattern:
 All routes use the `RoutePaths` enum from `presentation/utils/routes.ts`. New routes:
 1. Add path to `RoutePaths` enum
 2. Add route definition to `route-config.tsx`
-3. Place under `ProtectedRoute` for authenticated, `PremiumRoute` for premium
+3. Place under `AuthGuard` (autenticado) y `OnboardingGuard` (onboarding completo); `SuperAdminGuard` protege `/app/superadmin`
 
 ### 6.8 Redux Selector + Router Guard Pitfalls (read before touching any `useSelector` or guarded `<Route>`)
 
@@ -537,7 +498,7 @@ Trace of the loop, for `settings.hasCompletedOnboarding === false`:
 2. Does the redirect predicate (e.g. `!== true` / `=== false`) re-fire on the same dataset the second time the guard evaluates?
 3. Does the target page's URL equal the redirect source (e.g. both are `/app/onboarding`)?
 
-If YES to any — split the guard. The rule generalizes beyond onboarding: any "freshness" or "first-run" gate with a redirect-to-wizard path is at risk. Other guards in this codebase (e.g. `premium-pages.tsx`) should be re-audited against this rule on next touch.
+If YES to any — split the guard. The rule generalizes beyond onboarding: any "freshness" or "first-run" gate with a redirect-to-wizard path is at risk. Los otros guards (`auth-guard.tsx`, `superadmin-guard.tsx`) deben revisarse contra esta regla al tocarlos.
 
 **Defense-in-depth invariants preserved by both new guards** (do not regress on future refactors):
 
@@ -778,15 +739,40 @@ For the backend, **Children-first cascade inside `manager.transaction`**:
 ```ts
 async deleteUserTransactional(id: number): Promise<void> {
   await this.repo.manager.transaction(async (tx) => {
-    await tx.delete(UserSettings,    { userId: id });
-    await tx.delete(Transaction,     { userId: id });
-    await tx.delete(Budget,          { userId: id }); // BudgetCategory via SQL ON DELETE CASCADE
-    await tx.delete(ExpenseCategory, { userId: id });
-    await tx.delete(Overview,        { userId: id });
-    await tx.delete(User,            { id });         // LAST — transaction rolls back if any child fails
+    // 1. Tablas legado sin entidad: pre-check de existencia + SQL crudo.
+    const deleteLegacyTableIfExists = async (tableName: string) => {
+      const [{ exists }] = await tx.query(
+        `SELECT EXISTS (SELECT 1 FROM information_schema.tables
+          WHERE table_schema = 'bg_public' AND table_name = $1)`,
+        [tableName],
+      );
+      if (exists === true || exists === 't') {
+        await tx.query(
+          `DELETE FROM bg_public.${tableName} WHERE "userId" = $1`,
+          [id],
+        );
+      }
+    };
+    await deleteLegacyTableIfExists('incomes');
+    await deleteLegacyTableIfExists('goals');
+    await deleteLegacyTableIfExists('saving_goals');
+
+    // 2. Hijos con entidad, en forma relation-traversal.
+    await tx.delete(UserSettings,    { user: { id } });
+    await tx.delete(Transaction,     { user: { id } });
+    await tx.delete(Budget,          { user: { id } }); // BudgetCategory via SQL ON DELETE CASCADE
+    await tx.delete(ExpenseCategory, { user: { id } });
+    await tx.delete(Overview,        { user: { id } });
+
+    // 3. Padre al final.
+    await tx.delete(User, { id });
   });
 }
 ```
+
+> Los tres nombres de tabla son literales de compilación; no se interpola
+> entrada de usuario. El pre-check evita `relation does not exist` en bases
+> nuevas donde la tabla legado ya no existe.
 
 FK column names verified against `@domain/dashboard/{transaction,budget,overview}.entity.ts` `@JoinColumn({ name: 'userId' })` declarations and `@domain/user/user-settings.entity.ts` many-to-one default (`'user' + Id`). TypeORM's entity-based delete `tx.delete(Entity, criteria)` honours the connection-wide `schema: 'bg_public'` config in `apps/api/src/data-source.ts:32` so the SQL resolves to `DELETE FROM "bg_public"."<table>" WHERE "userId" = $1` without manual schema prefixing.
 
@@ -994,13 +980,10 @@ await tx.delete(Budget,          { user: { id } });
 await tx.delete(ExpenseCategory, { user: { id } });
 await tx.delete(Overview,        { user: { id } });
 
-// ✅ ALSO RIGHT — when the entity DOES declare a literal `userId` column
-// alongside the relation (the rare case: entities with `@Column userId: number`
-// in addition to `@ManyToOne(() => User) user: User`), the literal-column
-// form is acceptable. NO entity in this codebase has that shape today.
-// Verify via `grep -n 'userId:\\s*number' apps/api/src/domain/**/*.entity.ts`
-// returning zero matches before assuming this branch is valid.
-await tx.delete(SomeWeirdEntity, { userId: id });
+// ✅ ALSO RIGHT — cuando la entidad declara una columna literal `userId`
+// además de la relación. Esto sí ocurre en `GroupMember`, que no forma parte
+// del cascade de borrado de cuenta; en las cinco entidades del cascade se usa
+// siempre `{ user: { id } }`.
 ```
 
 **Where the SQL is emitted.** For the relation-traversal form, TypeORM's `FindOptionsWhere` builder resolves `{ user: { id } }` against the `@JoinColumn({ name: 'userId' })` (Transaction / Budget / ExpenseCategory / Overview) OR against the `@ManyToOne` default `'user' + Id` convention (UserSettings pre-v1.7.4.1). The v1.7.4.1 entity edit added `@JoinColumn({ name: 'userId' })` to `UserSettings` for codebase consistency, but the validation SUCCESS / FAILURE of the criteria shape does NOT depend on the @JoinColumn being explicit — the explicit `@JoinColumn` is for **documentary clarity**, not functional correctness.
@@ -1106,20 +1089,26 @@ cd apps/webClient && pnpm run dev
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
-# Starts: PostgreSQL, Redis, Backend (3000), Frontend (3001)
+# Starts: PostgreSQL (5432), Redis (6379), Backend (3000)
+# No hay contenedor frontend: el SPA corre con Vite en http://localhost:5173
 ```
 
 ### 7.4 Key Commands (from root)
 
 | Command | Description |
 |---------|-------------|
-| `pnpm dev` | Start all services in dev mode |
-| `pnpm build` | Build entire workspace |
-| `pnpm test` | Run all tests |
-| `pnpm --filter api test` | Run backend tests only |
-| `pnpm --filter frontend-web test` | Run frontend Playwright tests |
-| `pnpm --filter api migration:run` | Run database migrations |
-| `pnpm --filter api migration:create` | Create new migration |
+| `pnpm dev` | API + webClient + landing en modo dev (Turbo) |
+| `pnpm build` | Build de todo el workspace |
+| `pnpm build:web` | Build del SPA |
+| `pnpm test` | Tests de todo el workspace |
+| `pnpm --filter api test` | Jest de la API (unit + integración) |
+| `pnpm --filter api test:e2e` | Suite e2e de la API, fuera de CI |
+| `pnpm --filter frontend-web test:unit` | Vitest del webClient |
+| `pnpm --filter frontend-web test` | Vitest + Playwright del webClient |
+| `pnpm --filter api migration:run` | Aplicar migraciones |
+| `pnpm --filter api migration:create` | Crear una migración |
+| `pnpm --filter api migration:show` | Ver migraciones aplicadas/pendientes |
+| `pnpm seed` | Sembrar datos de desarrollo |
 
 ### 7.5 Quality Gates (per RPI Implement Phase)
 
@@ -1137,57 +1126,76 @@ Before marking any task complete:
 **Backend (`apps/api/.env.development`):**
 
 ```env
-# Database
-DB_HOST=database            # 'database' for Docker, 'localhost' for local
+# Base de datos (schema bg_public)
+DB_HOST=localhost           # 'database' dentro de Docker
 DB_PORT=5432
 DB_USER=postgres_admin_dev
 DB_PASS=dev_password
 DB_NAME=budgetgenius_dev
-DB_URL=postgresql://...
 
-# Server
-HOST=0.0.0.0
+# Servidor
 PORT=5000
 NODE_ENV=development
-FRONTEND_URL=http://localhost:3001
+FRONTEND_URL=http://localhost:5173   # puede ser lista separada por comas
+COOKIE_DOMAIN=localhost
+PUBLIC_API_URL=http://localhost:5000
+PUBLIC_SITE_URL=http://localhost:5173
 
-# JWT (REQUIRED — app won't start without it)
+# JWT (obligatorio: la app no arranca sin él)
 JWT_SECRET=<generated-secret>
 
 # Redis
-REDIS_HOST=redis            # 'redis' for Docker, 'localhost' for local
+REDIS_HOST=localhost        # 'redis' dentro de Docker
 REDIS_PORT=6379
+REDIS_PASSWORD=             # opcional en desarrollo
 
-# OAuth (optional)
+# Google OAuth y Firebase Admin
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-
-# Firebase (optional — multiple vars)
 FIREBASE_PROJECT_ID=
 FIREBASE_CLIENT_EMAIL=
 FIREBASE_PRIVATE_KEY=
-FIREBASE_API_KEY=
-FIREBASE_AUTH_DOMAIN=
-FIREBASE_STORAGE_BUCKET=
-FIREBASE_MESSAGING_SENDER_ID=
-FIREBASE_APP_ID=
-FIREBASE_MEASUREMENT_ID=
+
+# Correo (Resend) y cifrado de claves de proveedor
+RESEND_API_KEY=
+MAIL_FROM=
+PROVIDER_KEYS_SECRET=
+
+# IA (proveedor compatible con OpenAI)
+OPENAI_API_KEY=
+OPENAI_BASE_URL=
+
+# Superadmin y almacenamiento local
+SUPERADMIN_EMAIL=
+SUPERADMIN_PASSWORD=
+UPLOAD_DIR=./uploads
+APP_REVISION=
 ```
+
+> No existe `DB_URL` ni `HOST`: TypeORM se configura con `DB_HOST`/`DB_PORT` y
+> Nest escucha en `0.0.0.0:5000` por defecto. `PUBLIC_API_URL` y
+> `PUBLIC_SITE_URL` se usan para enlaces públicos (correo, OAuth, PDFs).
 
 **Frontend (`apps/webClient/.env.development`):**
 
 ```env
-VITE_API_URL=http://localhost:3000/api
-VITE_FRONTEND_URL=http://localhost:3001
+VITE_API_URL=http://localhost:5000/api   # Docker Mode B: http://localhost:3000/api
+VITE_LANDING_URL=http://localhost:4321
+VITE_PUBLIC_SITE_URL=http://localhost:5173
 
-# Firebase (optional)
-VITE_FIREBASE_PROJECT_ID=
+# Firebase Web SDK (opcional para login con Google)
 VITE_FIREBASE_API_KEY=
 VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
 VITE_FIREBASE_STORAGE_BUCKET=
 VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
 VITE_FIREBASE_MEASUREMENT_ID=
+VITE_GOOGLE_WEB_CLIENT_ID=
+
+# Build / Capacitor
+VITE_CAPACITOR=false
+VITE_APP_VERSION=
 ```
 
 ---
@@ -1198,10 +1206,23 @@ VITE_FIREBASE_MEASUREMENT_ID=
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | Push to main, PR to main/dev | Backend migrations + tests + build; frontend typecheck + unit tests + assembled build |
-| `deploy.yml` | Push to main, manual | Re-runs the checks and publishes the web build (landing + SPA) to Firebase Hosting. The API is deployed separately on the self-hosted server |
-| `build-apk.yml` | Push/PR to main/dev | Debug APK artifact |
-| `release-android.yml` | Push to main (auto-bump) / tag | Bumps the version, commits it, tags it and publishes the signed APK |
+| `ci.yml` | Push a `main`, `dev`, `feature/**`, `feature-*`; PR a `main`, `dev`; manual | Migraciones + tests + build de API; typecheck + unit tests + build del frontend |
+| `deploy.yml` | Push a `main`; manual | Re-ejecuta checks y publica landing + SPA en Firebase Hosting. La API se despliega aparte en el servidor propio |
+| `build-apk.yml` | Push a `main`; PR a `main`/`dev`; manual | APK debug como artefacto |
+| `release-android.yml` | Push a `main`; tags; manual | Deriva el bump de los commits, versiona, etiqueta y publica el APK firmado |
+
+> El CI **no** se dispara con PRs a `develop`. Ese sigue siendo un pendiente
+> documentado en la auditoría; la rama de integración es `develop`, pero los
+> workflows escuchan `dev`.
+
+### 9.1.1 Orden real de un cambio
+
+1. Rama `feature/<ticket>-...` desde `origin/develop`.
+2. Commits convencionales sin atribución.
+3. PR contra `develop`; el CI manual o el de la PR (si su base está cubierta)
+   debe pasar.
+4. Merge a `develop` y, cuando toque release, integración a `main`. El push a
+   `main` dispara deploy y release Android.
 
 ### 9.2 Deployment Targets
 
@@ -1244,43 +1265,53 @@ The dev stack has no frontend container: the SPA runs on the Vite dev server
 
 ### 10.1 Backend Tests (Jest)
 
-- **Location:** `apps/api/test/`
-- **Types:** unit tests for services, plus `*.e2e-spec.ts` files that boot the real `AppModule`
-- **Config:** `jest.config.ts` for `pnpm test` (its `testRegex` does **not** match `*-e2e-spec.ts`), `test/jest-e2e.json` for `pnpm test:e2e`
-- **CI:** `.github/workflows/ci.yml` starts PostgreSQL and Redis services, applies migrations and runs `pnpm --filter api test`. That suite is **not** database-free — `user-delete-permission.spec.ts` boots `AppModule` and deletes a real row — so a local `pnpm test` needs the dev stack up. The `*.e2e-spec.ts` files are the ones outside the pipeline: run `pnpm test:e2e` yourself before touching auth, CORS or the throttler.
-- **Status:** Jest unit and integration specs live under `apps/api/test/` and run with `pnpm --filter api test`; the e2e suite uses `pnpm --filter api test:e2e`. CI runs them on every push
-- **Key test files:**
-  - `user-service.spec.ts`
-  - `auth-service.spec.ts`
-  - `transaction.service.spec.ts`
-  - `user.e2e-spec.ts`
-  - `app.e2e-spec.ts`
+- **Location:** `apps/api/test/` (~70 specs)
+- **Tipos:** unitarios de servicios, integración contra PostgreSQL/Redis reales y `*.e2e-spec.ts` que arrancan `AppModule`
+- **Config:** `jest.config.ts` para `pnpm test` (su `testRegex` **no** matchea `*-e2e-spec.ts`); `test/jest-e2e.json` para `pnpm test:e2e`
+- **CI:** `.github/workflows/ci.yml` levanta PostgreSQL y Redis, aplica migraciones y ejecuta `pnpm --filter api test`. La suite no es libre de base de datos (`user-delete-permission.spec.ts` borra filas reales), así que en local hace falta el stack de desarrollo.
+- **Fuera de CI:** `*.e2e-spec.ts` (auth, CORS, throttler) se corre a mano con `pnpm --filter api test:e2e`.
+- **Archivos clave:**
+  - `auth-service.spec.ts` — login, refresh, expiración y rotación
+  - `transaction-service.spec.ts` — CRUD, filtros y depósitos de ahorro
+  - `budget-service.spec.ts` — presupuestos, categorías y conversión de moneda
+  - `user-delete-permission.spec.ts` — cascada de borrado y precondiciones
+  - `auth-cookie-bridge.spec.ts` — cookies, body y header en las rutas de auth
+  - `auth-throttle.e2e-spec.ts` — límites del throttler
 
-### 10.2 Frontend Tests (Playwright)
+### 10.2 Frontend Tests (Vitest + Playwright)
 
-- **Location:** `apps/webClient/tests/`
-- **Types:** E2E browser tests
-- **Config:** `playwright.config.ts` (baseURL: `http://localhost:5173` — Vite dev server)
-- **Status:** Playwright specs under `apps/webClient/tests/` run with `pnpm --filter frontend-web test` against the Vite dev server (baseURL `http://localhost:5173`)
-- **Key test files:**
-  - `home.spec.ts` — Landing page, theme toggle, and how-it-works navigation
-  - `auth.spec.ts` — Login validation, successful authentication flow
-  - `i18n.spec.ts` — Bilingual support (English/Spanish locale switching)
-- **Mocks:** `tests/mocks/` directory
+- **Vitest (unitarios):** specs bajo `src/**/__tests__` y `src/**/*.spec.ts(x)`. Config propia `vitest.config.ts` (entorno `node`, alias del proyecto, sin plugins de React/CSS). Comando: `pnpm --filter frontend-web test:unit`.
+- **Playwright (E2E):** specs bajo `apps/webClient/tests/`; `playwright.config.ts` define dos proyectos:
+  - `app` → Vite en `http://localhost:5173` (todo excepto `home.spec.ts`)
+  - `landing` → Astro en `http://localhost:4321` (`home.spec.ts`)
+- **Comando completo:** `pnpm --filter frontend-web test` ejecuta Vitest y después Playwright (`test:ci` ejecuta solo Playwright).
+- **Archivos clave:**
+  - `home.spec.ts` — landing, tema y navegación
+  - `auth.spec.ts` — validación y login
+  - `onboarding-fresh-user.spec.ts` — contrato estricto del onboarding
+  - `offline-queue.spec.ts` / `offline-queue.model.spec.ts` — cola offline
+  - `delete-account-*.spec.ts` — borrado de cuenta y limpieza de estado
+- **Mocks:** `tests/mocks/`.
 
 ### 10.3 Running Tests
 
 ```bash
-# All tests
+# Todo el workspace
 pnpm test
 
-# Backend only
+# API: unit + integración (necesita PostgreSQL y Redis)
 pnpm --filter api test
 
-# Frontend E2E only
+# API: e2e real (fuera de CI)
+pnpm --filter api test:e2e
+
+# Web: Vitest
+pnpm --filter frontend-web test:unit
+
+# Web: Vitest + Playwright
 pnpm --filter frontend-web test
 
-# Frontend with UI
+# Playwright con UI
 pnpm --filter frontend-web test:ui
 ```
 
@@ -1341,10 +1372,11 @@ Ambiguity → [Research] → [Plan] → [Implement] → Outcome
 - **SSL confusion:** Docker PostgreSQL does NOT use TLS. SSL must be `false` in TypeORM config for Docker. Only enable for external services like AWS RDS.
 - **Redis host:** Uses `redis` in Docker (container name), `localhost` for local dev.
 - **Database schema:** Always `bg_public`, not `public`.
-- **Password hashing:** User entity has `@BeforeInsert`/`@BeforeUpdate` hooks that auto-hash passwords — do not hash manually.
-- **Firebase initialization:** In dev mode (`NODE_ENV=development`), Firebase validation is skipped entirely.
-- **Token extraction order:** JWT strategy checks cookies FIRST, then Authorization header.
-- **Premium gating:** Reports, Savings, and Investments pages are behind `<PremiumRoute>` wrapper.
+- **Password hashing:** `User` tiene hooks `@BeforeInsert`/`@BeforeUpdate` que hashean con bcrypt. No hashees otra vez en servicios ni controladores.
+- **Firebase initialization:** Firebase Admin se inicializa al arrancar con `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` y `FIREBASE_PRIVATE_KEY`; no se omite en desarrollo. El middleware solo verifica el ID token de `/auth/firebase-login`.
+- **Token extraction order:** JWT strategy lee primero la cookie `accessToken`, después `Authorization: Bearer`.
+- **Premium gating:** Ya no existe `PremiumRoute` ni gating por `isPremium`. `isPremium` es dormido y por defecto `true`; reportes y ahorros usan el mismo `AuthGuard`. `SuperAdminGuard` protege únicamente el backoffice.
+- **Dos caminos de sesión:** la web usa cookies httpOnly; el APK recibe tokens en el body y los envía por `Authorization`. Ambos comparten la misma cookie de 7 días cuando el WebView la conserva.
 
 ---
 
@@ -1380,18 +1412,50 @@ Ambiguity → [Research] → [Plan] → [Implement] → Outcome
 - **pnpm** over npm/yarn for strict dependency resolution and workspace support
 - **Turbo** for parallel task orchestration in monorepo
 
+
 ### 13.3 Known Technical Debt / Improvement Areas
 
-- Some files are large (e.g., `cta.tsx` landing page is ~300 lines of hardcoded preview UI)
-- `auth.service.ts` has a `duummy()` method (typo) that should be removed
-- Firebase config in `auth.service.ts` duplicates env vars already available via `ConfigService`
-- `user.service.ts` has an artificial 1-second delay (`setTimeout`) in `createUser`
-- `finance.entity.ts` is referenced in the project tree but no longer exists
-- Test coverage is uneven: 32 API spec files and six web spec files run in CI; the Playwright suite is not part of it
-- No database seed data for development (only a `UserSeederService` placeholder)
-- **Protected-route infinite-render outage (2026-06):** a rewrite of `apps/webClient/src/presentation/routes/protected-route.tsx` collapsed three auth slice fields into a single `useSelector((s) => s.auth)` and React 19 + StrictMode tripped React's `getSnapshot should be cached` guard, leaving `/app/*` routes blank on hard refresh. Fixed by splitting into three leaf selectors; codified as §6.8 so the next combined-slice selector gets caught pre-merge.
-- **Capacitor Android APK third-party cookie outage (2026-06, fixed in v1.3.0):** Android System WebView silently drops `Set-Cookie` from cross-origin responses, so the entire Capacitor mobile auth path — `/auth/firebase-login` → `/api/...` round-trip → `/auth/refresh` — was broken on real devices (cookies never reached the WebView's cookie jar; the backend's `req.cookies.refreshToken` reads returned undefined; users got 401s and were bounced back to `/auth/login`). The RPI-install path for `@capacitor-community/cookies` (`rpi/mobile-cookies-persistence/`) was not available on the npm registry at install time (E404 on both `@capacitor-community/cookies@^6.0.0` and `@capacitor-community/cookies@^7.0.0`), so the v1.3.0 fix shipped **without a native cookies plugin** and instead relied on the body-token + Authorization-header defense-in-depth: backend `/auth/{login,signup,firebase-login,refresh}` now returns `{accessToken, refreshToken, user, ...}` in the response body; `/auth/refresh` also reads the refresh token from `req.body.refreshToken` or `Authorization: Bearer ...`; webClient's `apps/webClient/src/infrastructure/api.config.ts` request interceptor attaches `Authorization: Bearer ${localStorage.accessToken}` and `X-Device-Id` on every request, and the response interceptor persists tokens to localStorage + `document.cookie` on every successful auth response. Backend also gained `@SkipThrottle()` on `/auth/refresh`, `cookieOptions.maxAge` bumped 15 → 30 minutes, and the cross-cutting watchdog spec `apps/api/test/auth-cookie-bridge.spec.ts` covers cookie+body+header input/output across all four auth routes. Full RPI artifacts + research + plan + FAR (4.67) / FACTS (4.80) scores at `rpi/mobile-cookies-persistence/`.
-- **Budget cross-currency aggregation (Phase: Option B shipped in v1.4.1, see `rpi/budget-currency-coercion/`):** `Budget.totalAllocated` / `Budget.totalSpent` now FX-coerce at both read-time (`getBudgets` in-memory loop) and write-time (`recalculateBudgetTotalSpent` loop) via `CurrencyService.convert`. The persisted columns remain for backwards compatibility but are vestigial: `getBudget(id)` (single-budget fetch) still reads them without recompute, while `getBudgets` (list) updates in-memory on each request. Identity fast-path skips `CurrencyService` entirely when `from === target` (single-currency users pay zero latency penalty). Vestigial-column deletion is a follow-up migration — the column shape is part of the schema contract exported via Swagger, historical budget snapshots reference it via `overview` aggregations, and a clean drop needs an `overview`-consumer audit. The 31-test budget-service spec pins the cross-currency behavior (mixed USD+COP math correctness, identity fast-path zero-call assertion, `ServiceUnavailableException` graceful degradation, persisted-coercion correctness).
+- **`isPremium` es legado.** El campo sigue en `User` y en los payloads, pero
+  ninguna ruta lo usa para gatear features: es dormido y por defecto `true`.
+  Reportes y ahorros usan el mismo `AuthGuard`.
+- **Tablas legado `goals`, `saving_goals` e `incomes`.** No tienen entidad
+  TypeORM; solo se limpian en el borrado de cuenta. El modelo vigente usa
+  `budgets.type='savings'` y `transactions`. Una migración de limpieza sigue
+  pendiente.
+- **CI escucha `dev`, no `develop`.** El flujo de integración y las PR usan
+  `develop`, pero `ci.yml` y `build-apk.yml` escuchan `dev` (y `main`);
+  `release-android.yml` solo escucha `main` y tags. Es un pendiente de
+  infraestructura, no un fallo de este documento.
+- **Divergencia de changelog público.** `apps/webClient/src/presentation/data/changelog.ts`
+  llega a `1.35`, mientras el `package.json` raíz está en `1.19.0`. Hay que
+  decidir si el changelog in-app se alinea con los tags o si mantiene su propio
+  historial.
+- **`docs/changelog.md` es generado.** `scripts/version-bump.mjs` lo actualiza
+  desde los commits convencionales; no se edita a mano. El changelog público
+  in-app sí es manual y debe recibir una entrada por cada cambio visible.
+- **La suite e2e de la API no corre en CI.** `*.e2e-spec.ts` queda fuera de
+  `pnpm --filter api test`; hay que ejecutarla a mano antes de tocar auth, CORS
+  o throttling.
+- **Cobertura desigual.** Hay ~70 specs de API y ~30 specs web entre Vitest y
+  Playwright, pero no todas las features tienen prueba de contrato; las áreas
+  con más riesgo son importaciones, sync offline y permisos de grupos.
+- **Deriva documental.** Este documento acumula secciones históricas (§6.8.x).
+  Antes de añadir una sección nueva, comprueba que la afirmación sigue siendo
+  cierta en el código actual y enlaza la fuente (`docs/`, workflow o archivo).
+
+**Incidentes históricos ya corregidos** (se mantienen como contexto, no como
+deuda abierta):
+
+- **Guard de rutas protegidas (2026-06):** el selector combinado de auth rompió
+  `/app/*` en React 19 + StrictMode. La corrección y las invariantes están en
+  §6.8.1–§6.8.3.
+- **Cookies en el APK Capacitor (v1.3.0):** el WebView descartaba cookies
+  cross-origin. Se añadieron tokens en el body y `Authorization: Bearer`; la
+  cookie de sesión es de 7 días, no de 30 minutos.
+- **Agregación multimoneda en presupuestos (v1.4.1):** `Budget.totalAllocated` y
+  `totalSpent` se convierten con `CurrencyService` en lectura y escritura; las
+  columnas persistidas son vestigiales y su eliminación requiere una migración
+  y una auditoría de `overview`.
 
 ---
 
@@ -1401,12 +1465,16 @@ Ambiguity → [Research] → [Plan] → [Implement] → Outcome
 |---------------------|-----------|
 | Add a new page | `apps/webClient/src/presentation/routes/route-config.tsx` |
 | Add a new route path | `apps/webClient/src/presentation/utils/routes.ts` |
-| Add a new API endpoint | `apps/api/src/infrastructure/dashboard/dashboard.module.ts` |
-| Add a new entity/table | `apps/api/src/domain/` → then add to module's TypeORM `forFeature()` → create migration |
-| Change authentication | `apps/api/src/application/auth/auth.service.ts` |
+| Add a new API endpoint | Módulo de la feature en `apps/api/src/infrastructure/<feature>/` + controller en `adapters/<feature>/http/` |
+| Add a new entity/table | `apps/api/src/domain/<feature>/` → `forFeature()` del módulo → migración → `docs/base-de-datos.md` |
+| Understand the current data model | [`docs/base-de-datos.md`](docs/base-de-datos.md) |
+| Change authentication | `apps/api/src/application/auth/auth.service.ts` + `adapters/auth/http/auth.controller.ts` |
 | Change JWT behavior | `apps/api/src/infrastructure/config/strategy/jwt.strategy.ts` |
-| Add env vars | Backend: `app.module.ts` ConfigModule validation; Frontend: `vite.config.ts` |
+| Change a guard | `apps/webClient/src/presentation/routes/{auth,onboarding,superadmin}-guard.tsx` |
+| Add env vars | Backend: `app.module.ts` ConfigModule validation; Frontend: `vite.config.ts` y `apps/webClient/.env.example` |
 | Create a migration | `pnpm --filter api migration:create` |
+| Understand the architecture | [`docs/arquitectura.md`](docs/arquitectura.md) |
+| Contribute / run checks | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Deploy | `docker compose -f docker-compose.prod.yml up -d --build` on the server, with `.env.secrets` sourced |
 | Query the production DB | `docker exec -i bg-db-prod psql -U postgres_admin_prod -d budgetgenius_prod` (schema `bg_public`) |
 
@@ -1429,98 +1497,76 @@ Your first task is ONLY the Research phase. Analyze the codebase to clarify scop
 
 ## 16. Release Workflow — Versioning & Changelog
 
-> **Mandatory steps after every push to `main`** (or when a set of changes is ready for release).
+> **El release se automatiza en cada push a `main`.** Los pasos manuales de esta sección son solo para inspección o recuperación.
 
-### 16.1 When to bump the version
 
-| Change type | Version bump | Example |
-|-------------|-------------|---------|
-| Bug fix / small tweak | Patch (`1.1.0` → `1.1.1`) | Hotfix, typo, CSS fix |
-| New feature / refactor | Minor (`1.1.0` → `1.2.0`) | New page, new API endpoint, UI overhaul |
-| Breaking API change / big rewrite | Major (`1.0.0` → `2.0.0`) | Database schema change, auth flow redesign |
+### 16.1 Version bump: automated, not manual
 
-The version lives in the **root `package.json`** (`"version": "1.1.0"`). Update only that field — the individual workspace `package.json` files are not consumed by the build pipeline.
+La versión vive solo en el `package.json` raíz. `scripts/version-bump.mjs`
+calcula el bump desde los commits convencionales posteriores al último tag
+`v*`:
 
-**Automated since v1.13.0.** `scripts/version-bump.mjs` reads the commits since the last `v*` tag and derives the bump from the Conventional Commit type, so a push to `main` no longer needs a hand-written bump:
+| Commits desde el último tag | Bump |
+|-----------------------------|------|
+| `feat!:` o footer `BREAKING CHANGE:` | Major |
+| `feat:` | Minor |
+| `fix:`, `perf:`, `refactor:`, `style:`, `build:`, `revert:` | Patch |
+| solo `docs:`, `chore:`, `ci:`, `test:` | Ninguno |
 
-| Commits since the last tag | Bump |
-|---------------------------|------|
-| `feat!:`, or a `BREAKING CHANGE:` footer | Major (`1.4.2` → `2.0.0`) |
-| `feat:` | Minor (`1.4.2` → `1.5.0`) |
-| `fix:`, `perf:`, `refactor:`, `style:`, `build:`, `revert:` | Patch (`1.4.2` → `1.4.3`) |
-| `docs:`, `chore:`, `ci:`, `test:` only | **None** — a docs-only push publishes nothing |
+Un asunto sin tipo cuenta como patch; los merge commits se ignoran.
+`release-android.yml` ejecuta este script en cada push a `main`, actualiza
+`docs/changelog.md`, crea el commit `chore: bump version to vX.Y.Z`, etiqueta y
+publica el APK. Si el `package.json` ya viene bumpeado a mano, el script respeta
+ese valor y no lo vuelve a subir.
 
-A subject without a type counts as a patch (it is a change, just not a declared one); merge commits are ignored. The script also prepends the generated `## [vX.Y.Z]` entry to `docs/changelog.md`, so the release body is never empty. Preview it with `node scripts/version-bump.mjs --dry-run`; running it without the flag bumps locally, and the workflow leaves an already-bumped `package.json` alone so a manual bump still wins.
-
-### 16.2 Update `docs/changelog.md`
-
-Every release must add a changelog entry **above** the previous entries (reverse chronological).
-
-#### Template
-
-```markdown
----
-
-## [vX.Y.Z] — YYYY-MM-DD
-
-### Added
-- New feature X
-
-### Fixed
-- Bug Y
-
-### Changed
-- Refactor Z
-```
-
-#### Rules
-
-1. **One entry per release.** If multiple changes shipped together, group them under one version header.
-2. **Link to the git tag.** Use `[vX.Y.Z]` matching the tag name (e.g. `[v1.1.0]`).
-3. **Date format:** `YYYY-MM-DD`.
-4. **Categorise changes** under `### Added`, `### Fixed`, `### Changed`, `### Removed`.
-5. **Reference files** when the change is in a specific module: `\`apps/webClient/src/…\`.`
-
-### 16.3 Create and push the git tag
+Previsualiza sin escribir:
 
 ```bash
-# Bump version in root package.json first, then:
-git add package.json docs/changelog.md
-git commit -m "chore: bump version to vX.Y.Z"
-
-# Create an annotated tag (matches the version header in changelog)
-git tag -a vX.Y.Z -m "vX.Y.Z — Brief description"
-
-# Push everything (including the tag)
-git push origin main --tags
+node scripts/version-bump.mjs --dry-run
 ```
 
-> **Why annotated tags (`-a`)?** `git describe` ignores lightweight tags by default in some configurations. Annotated tags also carry a message for the release log.
+### 16.2 `docs/changelog.md` is generated
 
-> **Automated path:** `.github/workflows/release-android.yml` also runs on every push to `main` and publishes only when the root `package.json` version has no GitHub Release yet. It builds the APK, creates the annotated tag `vX.Y.Z` at that commit, uses the matching `## [vX.Y.Z]` section of `docs/changelog.md` as the release body, and attaches both `BudgetGenius-vX.Y.Z.apk` and the stable `BudgetGenius.apk` alias under the title `BudgetGenius vX.Y.Z`. The APK is the signed `assembleRelease` output: the workflow validates the `KEYSTORE_BASE64` keystore, signs with `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` through `BG_*` env vars, and fails if `apksigner` reports an unsigned or debug-signed artifact. Setting the optional `RELEASE_CERT_SHA256` secret pins the signing certificate: a release signed by any other keystore is refused instead of published. The landing download button points at `releases/latest/download/BudgetGenius.apk`, so it always serves the newest stable APK without an env change or redeploy; the landing probes that URL at build time and falls back to the release page while the alias does not exist yet, so an early deploy never ships a 404. The manual tag + push below still works and simply re-publishes that tag (`workflow_dispatch` forces it too).
+No edites `docs/changelog.md` a mano. El script antepone la sección
+`## [vX.Y.Z] — YYYY-MM-DD` y el workflow usa esa sección como cuerpo del
+GitHub Release. Si un cambio necesita una nota más rica, redáctala en el commit
+o en el changelog público in-app, no en el archivo generado.
 
-### 16.4 CI auto-versioning reminder
+### 16.3 Public in-app changelog
 
-`.github/workflows/ci.yml` validates every push/PR (API migrations + tests +
-build, web typecheck + unit tests + assembled build). `.github/workflows/deploy.yml`
-runs on `main` or manually: it re-runs the checks and publishes the web build to
-Firebase Hosting. The API is not deployed by CI — it is rebuilt on the
-self-hosted server with `docker-compose.prod.yml` (`bg-backend-prod`), which is
-why the workflow no longer contains an `API → GCE` job. The web build takes its
-version from the root `package.json` (`vite.config.ts` falls back to it whenever
-`VITE_APP_VERSION` is unset, so the deployed bundle shows `1.13.x` instead of a
-commit SHA), and `release-android.yml` derives `versionName`/`versionCode` from
-the published tag (`v1.12.0` → `1.12.0` / `11200`), so both surfaces show the
-release version.
+`apps/webClient/src/presentation/data/changelog.ts` es el changelog que ve el
+usuario dentro de la app. Es manual y debe recibir una entrada por cada cambio
+visible (feature, corrección relevante, cambio de UX). No copies literalmente
+las notas técnicas del release: escribe el impacto para el usuario.
 
-### 16.5 Full release checklist
+> **Pendiente conocido:** el changelog in-app llega a `1.35` y el
+> `package.json` raíz está en `1.19.0`. Hasta que se alineen, no uses uno para
+> deducir el otro.
+
+### 16.4 Android release
+
+`.github/workflows/release-android.yml` corre en push a `main` y solo publica si
+la versión del `package.json` todavía no tiene un GitHub Release. El workflow:
+
+1. Ejecuta `scripts/version-bump.mjs` y actualiza `docs/changelog.md`.
+2. Crea el tag anotado `vX.Y.Z` en ese commit.
+3. Compila el APK `assembleRelease` y lo firma con el keystore de secrets.
+4. Verifica que `apksigner` no reporte un APK debug o sin firmar.
+5. Publica `BudgetGenius-vX.Y.Z.apk` y el alias estable `BudgetGenius.apk`.
+
+`versionName`/`versionCode` salen del tag (`v1.19.0` → `1.19.0` / `11900`). El
+botón de descarga del landing apunta a
+`releases/latest/download/BudgetGenius.apk`.
+
+### 16.5 Release checklist
 
 ```markdown
-- [ ] Push to `main` — `release-android.yml` bumps the version from the commit types (`scripts/version-bump.mjs`), commits `chore: bump version to vX.Y.Z`, updates `docs/changelog.md`, then creates the annotated tag and the GitHub Release with the APK
-- [ ] A manual bump still works: set the version + changelog, commit `chore: bump version to vX.Y.Z`, push (the script detects the version is already ahead of the last tag and does not bump again)
-- [ ] (Optional) `git tag -a vX.Y.Z -m "vX.Y.Z — ..."` + `git push origin main --tags` to release without a new commit
-- [ ] Verify CI/CD completes successfully
-- [ ] Confirm version badge in web UI shows the new version
+- [ ] La PR está mergeada en `develop` y los checks pasan
+- [ ] `develop` se integra en `main` cuando toca release
+- [ ] `release-android.yml` calcula el bump, actualiza `docs/changelog.md` y crea el tag
+- [ ] El GitHub Release contiene el APK firmado y el alias `BudgetGenius.apk`
+- [ ] El changelog público in-app tiene su entrada de usuario
+- [ ] El badge de versión del SPA muestra la versión publicada
 ```
 
 ---
@@ -1554,5 +1600,5 @@ Curated references for UI work in `apps/webClient` (loading states, motion and t
 
 ---
 
-*Last updated: 2026-11-24*
+*Last updated: 2026-12-07*
 *Maintainers: Alkiory, Sergio Campbell*
