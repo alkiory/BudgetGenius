@@ -1,3 +1,4 @@
+import { useFinnyVisibility } from "@adapters/hooks/finnyVisibilityContext";
 import { useGetSettings } from "@adapters/query/userQuery";
 import {
   consumeOnboardingJustFinished,
@@ -67,6 +68,7 @@ function withChangelogLink(step: DriveStep, label: string): DriveStep {
 
 export function AppTour() {
   const { t, i18n } = useTranslation();
+  const { revealForTour, restoreAfterTour } = useFinnyVisibility();
   const { data: settings, isLoading } = useGetSettings();
   const { pathname } = useLocation();
   const launched = useRef(false);
@@ -179,9 +181,12 @@ export function AppTour() {
                 align: "start",
               },
             },
-            // One step per page: what it is for and how to use it. They all
-            // live in the sidebar, so the tour can explain the whole app
-            // without navigating away from the dashboard.
+            // One step per core page: what it is for and how to use it. All
+            // of them live in the sidebar, so the tour can explain the app
+            // without navigating away from the dashboard. The old static
+            // Modules page was replaced by backoffice-authored catalogue
+            // entries with dynamic `catalog-*` keys (b7573f1), so it has no
+            // stable `nav-modules` target and is intentionally not a step.
             ...(
               [
                 "dashboard",
@@ -259,6 +264,18 @@ export function AppTour() {
             ),
           ];
 
+      // The launcher is not mounted while Finny is hidden. Reveal it for the
+      // "Meet Finny" step without persisting the preference, then let React
+      // commit before driver.js measures the target.
+      if (steps.some((step) => step.element === '[data-tour="finny"]')) {
+        revealForTour();
+        await new Promise<void>((resolve) => {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => resolve());
+          });
+        });
+      }
+
       const reachable = steps.filter(
         (step) => typeof step.element !== "string" || isReachable(step.element),
       );
@@ -283,16 +300,27 @@ export function AppTour() {
           popoverClass: "bg-tour",
           animate: !window.matchMedia("(prefers-reduced-motion: reduce)")
             .matches,
-          onDestroyed: finish,
+          onDestroyed: () => {
+            restoreAfterTour();
+            finish();
+          },
         });
 
         tour.drive();
       } catch {
         // A broken tour must never block the app.
+        restoreAfterTour();
         finish();
       }
     }, 700);
-  }, [hasCompletedOnboarding, isLoading, pathname, t]);
+  }, [
+    hasCompletedOnboarding,
+    isLoading,
+    pathname,
+    t,
+    revealForTour,
+    restoreAfterTour,
+  ]);
 
   return null;
 }

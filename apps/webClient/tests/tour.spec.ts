@@ -38,6 +38,7 @@ const USER_PROFILE_PAYLOAD = {
 
 const TOUR_VERSION_KEY = "budgetgenius:last-tour-version";
 const ONBOARDING_FLAG_KEY = "budgetgenius:onboarding-just-finished";
+const FINNY_VISIBILITY_KEY = "bg_finny_visibility";
 
 /**
  * Seeds tokens and the pre-existing tour state once per browser session.
@@ -49,10 +50,18 @@ async function seedTourState(
   options: {
     seenVersion?: string | null;
     pendingOnboarding?: boolean;
+    finnyVisibility?: "open" | "minimized" | "hidden";
   } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ seenVersion, pendingOnboarding, versionKey, onboardingKey }) => {
+    ({
+      seenVersion,
+      pendingOnboarding,
+      finnyVisibility,
+      versionKey,
+      onboardingKey,
+      finnyVisibilityKey,
+    }) => {
       try {
         localStorage.setItem("accessToken", "tour-mock-token");
         localStorage.setItem("refreshToken", "tour-mock-refresh");
@@ -60,6 +69,12 @@ async function seedTourState(
         localStorage.removeItem(versionKey);
         if (seenVersion) localStorage.setItem(versionKey, seenVersion);
         if (pendingOnboarding) sessionStorage.setItem(onboardingKey, "1");
+        if (finnyVisibility) {
+          localStorage.setItem(
+            finnyVisibilityKey,
+            JSON.stringify(finnyVisibility),
+          );
+        }
         sessionStorage.setItem("tour-test-seeded", "1");
       } catch {
         // Storage blocked: the spec fails on the assertions, not here.
@@ -68,8 +83,10 @@ async function seedTourState(
     {
       seenVersion: options.seenVersion ?? null,
       pendingOnboarding: Boolean(options.pendingOnboarding),
+      finnyVisibility: options.finnyVisibility ?? null,
       versionKey: TOUR_VERSION_KEY,
       onboardingKey: ONBOARDING_FLAG_KEY,
+      finnyVisibilityKey: FINNY_VISIBILITY_KEY,
     },
   );
 }
@@ -78,6 +95,11 @@ async function mockApi(
   page: Page,
   options: { locale?: "en-US" | "es-CO" } = {},
 ): Promise<void> {
+  // Abort every API call this spec does not mock. The dev server proxy would
+  // otherwise hold connections open until the API connects/times out, and
+  // those pending requests can delay the tour's lazy driver.js chunks.
+  await page.route("**/api/**", (route) => route.abort());
+
   await page.route("**/api/auth/verify", async (route) => {
     await route.fulfill({
       status: 200,
@@ -182,9 +204,11 @@ test.describe("Dashboard product tour", () => {
 
     // The 700 ms scheduling window plus settings/query re-renders.
     await expect(title).toHaveText("You're all set", { timeout: 10_000 });
-    // welcome + sidebar + one step per page + quick add + Finny + release
+    // welcome + sidebar + five core pages + quick add + Finny + release.
+    // There is no "Modules" step since b7573f1: the old static Modules page
+    // became a backoffice-authored catalogue with dynamic nav keys.
     await expect(tour.locator(".driver-popover-progress-text")).toHaveText(
-      "1 of 11",
+      "1 of 10",
     );
 
     await tour.getByRole("button", { name: "Next" }).click();
@@ -197,7 +221,6 @@ test.describe("Dashboard product tour", () => {
       "Budgets",
       "Reports",
       "Income",
-      "Modules",
     ]) {
       await tour.getByRole("button", { name: "Next" }).click();
       await expect(title).toHaveText(page);
@@ -211,10 +234,9 @@ test.describe("Dashboard product tour", () => {
     await expect(title).toHaveText("Release notes live here");
 
     // The release step offers a real way into the changelog.
-    await expect(tour.getByRole("link", { name: /changelog/i })).toHaveAttribute(
-      "target",
-      "_blank",
-    );
+    await expect(
+      tour.getByRole("link", { name: /changelog/i }),
+    ).toHaveAttribute("target", "_blank");
 
     await tour.getByRole("button", { name: "Got it" }).click();
     await expect(tour).toHaveCount(0);
@@ -237,8 +259,67 @@ test.describe("Dashboard product tour", () => {
     // The tour tells users to open the changelog from the badge, so the
     // badge itself must be a real new-tab link.
     const badgeLink = badge.getByRole("link");
-    await expect(badgeLink).toHaveAttribute("href", "/changelog");
+    const badgeHref = await badgeLink.getAttribute("href");
+    expect(badgeHref).not.toBeNull();
+    expect(new URL(badgeHref!, page.url()).pathname).toBe("/changelog");
     await expect(badgeLink).toHaveAttribute("target", "_blank");
+  });
+
+  test("hidden Finny is revealed for the Meet Finny step without changing the saved preference", async ({
+    page,
+  }) => {
+    await seedTourState(page, {
+      pendingOnboarding: true,
+      finnyVisibility: "hidden",
+    });
+    await mockApi(page);
+
+    await page.goto("/app/dashboard");
+    const tour = popover(page);
+    const title = tour.locator(".driver-popover-title");
+
+    await expect(title).toHaveText("You're all set", { timeout: 10_000 });
+    // The Finny step is still part of the tour, not silently filtered out.
+    await expect(tour.locator(".driver-popover-progress-text")).toHaveText(
+      "1 of 10",
+    );
+
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(title).toHaveText("Every area, one click away");
+
+    for (const pageName of [
+      "Dashboard",
+      "Transactions",
+      "Budgets",
+      "Reports",
+      "Income",
+    ]) {
+      await tour.getByRole("button", { name: "Next" }).click();
+      await expect(title).toHaveText(pageName);
+    }
+
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(title).toHaveText("Log your first transaction");
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(title).toHaveText("Meet Finny");
+    await expect(page.locator('[data-tour="finny"]')).toBeVisible();
+
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(title).toHaveText("Release notes live here");
+    await tour.getByRole("button", { name: "Got it" }).click();
+    await expect(tour).toHaveCount(0);
+
+    // The tour hid Finny again but never wrote over the stored preference.
+    await expect(page.locator('[data-tour="finny"]')).toHaveCount(0);
+    const stored = await page.evaluate(
+      (key) => localStorage.getItem(key),
+      FINNY_VISIBILITY_KEY,
+    );
+    expect(stored).toBe(JSON.stringify("hidden"));
+
+    // The preference survives a reload: Finny stays hidden on this device.
+    await page.reload();
+    await expect(page.locator('[data-tour="finny"]')).toHaveCount(0);
   });
 
   test("build change shows what's new, opens the changelog in a new tab and never repeats", async ({
@@ -263,7 +344,9 @@ test.describe("Dashboard product tour", () => {
       name: /open the full changelog/i,
     });
     await expect(changelog).toHaveAttribute("target", "_blank");
-    await expect(changelog).toHaveAttribute("href", "/changelog");
+    const changelogHref = await changelog.getAttribute("href");
+    expect(changelogHref).not.toBeNull();
+    expect(new URL(changelogHref!, page.url()).pathname).toBe("/changelog");
 
     const [popup] = await Promise.all([
       page.waitForEvent("popup"),
@@ -299,10 +382,8 @@ test.describe("Dashboard product tour", () => {
       { timeout: 10_000 },
     );
     await expect(tour.locator(".driver-popover-progress-text")).toHaveText(
-      "1 de 11",
+      "1 de 10",
     );
-    await expect(
-      tour.getByRole("button", { name: "Siguiente" }),
-    ).toBeVisible();
+    await expect(tour.getByRole("button", { name: "Siguiente" })).toBeVisible();
   });
 });

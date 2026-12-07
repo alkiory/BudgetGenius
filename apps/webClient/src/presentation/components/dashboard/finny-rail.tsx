@@ -1,3 +1,4 @@
+import { useFinnyVisibility } from "@adapters/hooks/finnyVisibilityContext";
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
 import {
   useFetchBudgets,
@@ -181,8 +182,14 @@ export function FinnyRail() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [setupIssue, setSetupIssue] = useState<SetupIssue | null>(null);
   const [serviceUnavailable, setServiceUnavailable] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  const {
+    visibility,
+    open: openFinny,
+    minimize: minimizeFinny,
+  } = useFinnyVisibility();
+  const isOpen = visibility === "open";
+  const isMinimized = visibility === "minimized";
+  const isHidden = visibility === "hidden";
   const [isLaunching, setIsLaunching] = useState(false);
   const [activeInsightIndex, setActiveInsightIndex] = useState(0);
   const [isHoveringCollapsed, setIsHoveringCollapsed] = useState(false);
@@ -283,17 +290,17 @@ export function FinnyRail() {
   );
 
   useEffect(() => {
-    if (!isDesktop || !isCollapsed || isHoveringCollapsed) return;
+    if (!isDesktop || !isMinimized || isHoveringCollapsed) return;
     const timer = window.setInterval(() => {
       setActiveInsightIndex((previous) => (previous + 1) % insights.length);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [isDesktop, isCollapsed, isHoveringCollapsed, insights.length]);
+  }, [isDesktop, isMinimized, isHoveringCollapsed, insights.length]);
 
   const activeInsight = insights[activeInsightIndex] ?? insights[0];
   const avatarMood: FinnyMood = isOffline
     ? "rose"
-    : isDesktop && isCollapsed
+    : isDesktop && isMinimized
     ? activeInsight.tone
     : "cyan";
 
@@ -375,7 +382,7 @@ export function FinnyRail() {
       top: scrollRef.current.scrollHeight,
       behavior: "smooth",
     });
-  }, [messages, mutation.isPending, panelOpen]);
+  }, [messages, mutation.isPending, isOpen]);
 
   // Other surfaces (the month pace card, for instance) hand Finny a question
   // through a DOM event: the rail owns its open state, so the sender never
@@ -384,41 +391,31 @@ export function FinnyRail() {
   useEffect(() => {
     const handleOpen = (event: Event) => {
       const detail = (event as CustomEvent<FinnyOpenDetail>).detail;
-      if (isDesktop) {
-        setIsCollapsed(false);
-      } else {
-        setPanelOpen(true);
-      }
+      openFinny();
       if (detail?.prompt) setPrompt(detail.prompt);
     };
     window.addEventListener(FINNY_OPEN_EVENT, handleOpen);
     return () => window.removeEventListener(FINNY_OPEN_EVENT, handleOpen);
-  }, [isDesktop]);
+  }, [openFinny]);
 
   // The mobile sheet behaves like a modal: Escape and backdrop close it and
   // the page behind must not scroll. On desktop, Escape folds the floating
   // chat back into the floating Finny launcher.
   useEffect(() => {
-    if (isDesktop) {
-      if (isCollapsed) return;
-      const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Escape") setIsCollapsed(true);
-      };
-      document.addEventListener("keydown", handleKeyDown);
-      return () => document.removeEventListener("keydown", handleKeyDown);
-    }
-    if (!panelOpen) return;
+    if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPanelOpen(false);
+      if (event.key === "Escape") minimizeFinny();
     };
-    const previousOverflow = document.body.style.overflow;
+    const previousOverflow = isDesktop ? null : document.body.style.overflow;
     document.addEventListener("keydown", handleKeyDown);
-    document.body.style.overflow = "hidden";
+    if (previousOverflow !== null) document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      if (previousOverflow !== null) {
+        document.body.style.overflow = previousOverflow;
+      }
     };
-  }, [panelOpen, isDesktop, isCollapsed]);
+  }, [isOpen, isDesktop, minimizeFinny]);
 
   useEffect(() => {
     return () => {
@@ -507,11 +504,7 @@ export function FinnyRail() {
     setIsLaunching(true);
     launchTimerRef.current = window.setTimeout(() => {
       setIsLaunching(false);
-      if (isDesktop) {
-        setIsCollapsed(false);
-      } else {
-        setPanelOpen(true);
-      }
+      openFinny();
     }, 280);
   };
 
@@ -545,7 +538,6 @@ export function FinnyRail() {
     void refetchStatus();
   };
 
-  const collapsedDesktop = isDesktop && isCollapsed;
   const ActiveInsightIcon = activeInsight.icon;
 
   const floatingLauncher = (
@@ -646,13 +638,13 @@ export function FinnyRail() {
     <aside
       role="dialog"
       aria-modal={!isDesktop}
-      aria-hidden={isDesktop ? collapsedDesktop : !panelOpen}
+      aria-hidden={!isOpen}
       aria-label={t("finny.title")}
       className={
         isDesktop
           ? "finny-rail fixed bottom-5 right-5 top-5 z-50 flex w-[22rem] flex-col overflow-hidden rounded-2xl border shadow-2xl animate-finny-insight"
           : `finny-rail fixed right-0 top-0 z-[70] flex h-[100dvh] max-h-[100dvh] w-full max-w-md flex-col overflow-hidden border-l shadow-2xl transition-[transform,opacity,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-              panelOpen
+              isOpen
                 ? "visible translate-y-0 opacity-100"
                 : "invisible pointer-events-none translate-y-full opacity-0"
             }`
@@ -705,7 +697,7 @@ export function FinnyRail() {
         {isDesktop ? (
           <button
             type="button"
-            onClick={() => setIsCollapsed(true)}
+            onClick={minimizeFinny}
             aria-label={t("finny.collapse")}
             title={t("finny.collapse")}
             className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
@@ -715,7 +707,7 @@ export function FinnyRail() {
         ) : (
           <button
             type="button"
-            onClick={() => setPanelOpen(false)}
+            onClick={minimizeFinny}
             aria-label={t("finny.close")}
             className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
           >
@@ -771,10 +763,7 @@ export function FinnyRail() {
               <div className="pt-1">
                 <Link
                   to={`${RoutePaths.App}/${RoutePaths.Profile}?tab=privacy`}
-                  onClick={() => {
-                    if (isDesktop) setIsCollapsed(true);
-                    else setPanelOpen(false);
-                  }}
+                  onClick={minimizeFinny}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-teal-500/40 bg-teal-500/10 px-2 py-1 text-[11px] font-semibold text-teal-800 transition hover:bg-teal-500/20 dark:text-teal-200"
                 >
                   {t("finny.consent.cta")}
@@ -954,7 +943,7 @@ export function FinnyRail() {
 
   return (
     <>
-      {!isDesktop && !panelOpen && (
+      {!isDesktop && isMinimized && (
         <button
           type="button"
           data-tour="finny"
@@ -986,20 +975,20 @@ export function FinnyRail() {
       {typeof document !== "undefined" &&
         createPortal(
           isDesktop ? (
-            collapsedDesktop ? (
+            isMinimized ? (
               floatingLauncher
-            ) : (
+            ) : isOpen ? (
               panel
-            )
-          ) : (
+            ) : null
+          ) : isHidden ? null : (
             <>
               <div
                 className={`fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 motion-reduce:transition-none ${
-                  panelOpen
+                  isOpen
                     ? "visible opacity-100"
                     : "invisible pointer-events-none opacity-0"
                 }`}
-                onClick={() => setPanelOpen(false)}
+                onClick={minimizeFinny}
                 aria-hidden="true"
               />
               {panel}
