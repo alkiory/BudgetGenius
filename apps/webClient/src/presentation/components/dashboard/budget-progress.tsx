@@ -2,6 +2,12 @@ import { useFetchBudgets } from "@adapters/query/dashboard";
 import { RootState } from "@adapters/store/rootStore";
 import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { OverBudgetIcon } from "@presentation/components/ui/budget-status";
+import {
+  budgetOverage,
+  budgetProgressRatio,
+  isSpendingBudget,
+  sortBudgetsByUrgency,
+} from "@presentation/utils/budget-urgency";
 import getColorBasedOnEndDate from "@presentation/utils/colorGeneratorBasedOnDate";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { RoutePaths } from "@presentation/utils/routes";
@@ -17,9 +23,12 @@ export function BudgetProgress() {
 
   const { settings } = userSetting;
 
-  const displayedBudgets = budgets?.slice(-1 * 3) || [];
+  // The widget answers "what needs my attention", not "what did I create
+  // last": over-budget budgets first, then the ones closest to their limit.
+  // Only the top three are rendered, keeping the card at a glance.
+  const displayedBudgets = sortBudgetsByUrgency(budgets ?? []).slice(0, 3);
   const hasOverBudget = displayedBudgets.some(
-    (b) => b.type !== "savings" && b.totalSpent > b.totalAllocated,
+    (budget) => budgetOverage(budget) > 0,
   );
 
   return (
@@ -44,17 +53,19 @@ export function BudgetProgress() {
       </div>
       <div className="space-y-4">
         {isLoading && <Loader />}
-        {isSuccess && budgets?.length > 0 ? (
-          budgets?.slice(-1 * 3)?.map((budget) => {
-            const percentage = Math.min(
-              Math.round((budget.totalSpent / budget.totalAllocated) * 100),
-              100,
-            );
-            const isSavings = budget.type === "savings";
+        {isSuccess && displayedBudgets.length > 0 ? (
+          displayedBudgets.map((budget) => {
+            // The label reports the real percentage (e.g. 143%) even though
+            // the bar itself cannot grow past its track; the amount above the
+            // limit is shown next to it so the excess is not flattened to
+            // "100% over".
+            const percentage = Math.round(budgetProgressRatio(budget) * 100);
+            const barWidth = Math.min(Math.max(percentage, 0), 100);
+            const overage = budgetOverage(budget);
+            const isSavings = !isSpendingBudget(budget);
             // Savings goals cannot exceed their target; reaching it is
             // success, so no red over-budget treatment.
-            const isOverBudget =
-              !isSavings && budget.totalSpent > budget.totalAllocated;
+            const isOverBudget = overage > 0;
 
             const targetCurrency = (settings?.currency || "EUR") as Currency;
 
@@ -65,7 +76,9 @@ export function BudgetProgress() {
             return (
               <div key={budget.id}>
                 <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                  <span className="min-w-0 text-sm font-medium">{budget.name}</span>
+                  <span className="min-w-0 text-sm font-medium">
+                    {budget.name}
+                  </span>
                   <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-slate-500 dark:text-slate-400">
                     <AnimatedNumber
                       value={budget.totalSpent}
@@ -89,7 +102,7 @@ export function BudgetProgress() {
                         ? "bg-rose-500"
                         : getColorBasedOnEndDate(budget.endDate)
                     }`}
-                    style={{ width: `${percentage}%` }}
+                    style={{ width: `${barWidth}%` }}
                   ></div>
                 </div>
                 <div className="mt-1 flex justify-between text-xs">
@@ -114,7 +127,11 @@ export function BudgetProgress() {
                         : "text-slate-500 dark:text-slate-400"
                     }
                   >
-                    {percentage}% {isOverBudget && t("dashboard.overBudget")}
+                    {percentage}%
+                    {isOverBudget &&
+                      ` · ${t("dashboard.overBy", {
+                        amount: formatMoney(overage),
+                      })}`}
                   </span>
                 </div>
               </div>

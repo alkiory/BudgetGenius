@@ -7,6 +7,7 @@ import { setSettingsAction } from "@adapters/slices/user-settings/settingsSlice"
 import { RootState } from "@adapters/store/rootStore";
 import { BudgetProgress } from "@presentation/components/dashboard/budget-progress";
 import DashboardLoading from "@presentation/components/dashboard/dashboard-loading";
+import { MonthPaceCard } from "@presentation/components/dashboard/month-pace-card";
 import { DeferredExpenseCategories } from "@presentation/components/dashboard/deferred-expense-categories";
 import { OverviewCard } from "@presentation/components/dashboard/overview/overview-card";
 import { RecentTransactions } from "@presentation/components/dashboard/recent-transactions";
@@ -131,6 +132,8 @@ export default function DashboardPage() {
           </Link>
         </div>
       )}
+
+      <MonthPaceCard />
 
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         <div className="md:col-span-2">
