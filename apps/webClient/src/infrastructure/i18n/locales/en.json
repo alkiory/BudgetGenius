@@ -186,8 +186,11 @@
     "budgetProgress": "Budget Progress",
     "monthPace": {
       "title": "Month pace",
-      "subtitle": "How the month is tracking against your active budgets.",
+      "subtitle": "How this month's spending is tracking against the spending budgets that fall inside it. Savings goals are not included.",
       "info": {
+        "open": "What month pace measures",
+        "scope": "Only spending budgets count —yours or shared with you— and only the part that falls inside this month. Savings goals are not part of it.",
+        "detailsLink": "See the full detail in Budgets",
         "method": "Compares the month's spending (the same figure as Total expenses) with the part of your spending budgets that falls inside this month.",
         "spent": "Spending for the current month. It is the same amount as Total expenses and excludes contributions to savings goals.",
         "budget": "The part of your spending budgets that falls inside this month. A yearly budget contributes its proportional daily share.",
@@ -210,7 +213,7 @@
       "askFinny": "Ask Finny",
       "finnyPrompt": "How is my month going? I have spent {{spent}} of {{budget}} budgeted, {{days}} days are left and the projected close is {{projected}}.",
       "emptyTitle": "No active budget this month",
-      "emptyBody": "Create a spending budget to follow how the month is tracking.",
+      "emptyBody": "Create a spending budget to follow how the month is tracking. Savings goals are not part of this calculation.",
       "createBudget": "Create budget"
     },
     "expenseBreakdown": "Expense Breakdown",
@@ -308,6 +311,16 @@
     "ownerOnlyAction": "You do not have permission to edit or delete this budget: only the person who created it can. You can still add expenses.",
     "title": "Budgets",
     "description": "Plan your spending and savings goals in one place.",
+    "monthPaceDetail": {
+      "title": "How month pace is calculated",
+      "intro": "The dashboard compares this month's spending with the part of your spending budgets that belongs to these days. This is the full detail.",
+      "spent": "Month spending: the expenses recorded this month, including the movements your family shares with you. Income and contributions to savings goals do not count.",
+      "proportional": "Month budget: a monthly budget contributes its whole limit; a yearly one, its daily share (31/365 in December); one that starts or ends mid-month, only the days that overlap.",
+      "projection": "Projected close: spending is divided by the days elapsed and multiplied by the days in the month. It is a linear projection, not a forecast.",
+      "savings": "Savings goals never count: their progress is a target, not a spending limit.",
+      "shared": "Only the budgets and movements you can see are added. What someone else keeps private stays out, and amounts in another currency are converted into yours.",
+      "backToDashboard": "Back to the dashboard"
+    },
     "createBudget": "Create Budget",
     "editBudget": "Edit Budget",
     "createSuccess": "Budget created successfully",

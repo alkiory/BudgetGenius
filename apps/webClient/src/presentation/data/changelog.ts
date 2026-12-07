@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.35",
+    version: "1.36",
     date: "2026-12-07",
     highlight: true,
+    title: {
+      en: "Every movement says whether it is income or expense",
+      es: "Cada movimiento dice si es ingreso o gasto",
+    },
+    description: {
+      en: "The movements list and the recent movements card now label each line as Income or Expense, including the lines your family shares with you, so the type no longer depends on the colour or the plus sign. The month pace card also says what it measures: spending against the spending budgets that fall inside this month, yours or shared with you, and never your savings goals. Its info bubble opens with a tap as well as a mouse and links to the complete explanation in the Budgets page, where every rule is written out: which spending counts, how a yearly budget contributes its daily share, how the projected close is worked out, and what stays out.",
+      es: "La lista de movimientos y la tarjeta de movimientos recientes ahora etiquetan cada línea como Ingreso o Gasto, también las que tu familia comparte contigo, así que el tipo ya no depende del color ni del signo. La tarjeta de ritmo del mes también aclara qué mide: el gasto frente a los presupuestos de gasto que caen en este mes, tuyos o compartidos contigo, y nunca tus metas de ahorro. Su nube informativa se abre con un toque además de con el ratón y lleva a la explicación completa en la página de Presupuestos, donde queda escrito cada criterio: qué gasto cuenta, cómo aporta un presupuesto anual su parte diaria, cómo se calcula el cierre estimado y qué queda fuera.",
+    },
+  },
+  {
+    version: "1.35",
+    date: "2026-12-07",
     title: {
       en: "Finny gets out of your way",
       es: "Finny deja de estorbar",

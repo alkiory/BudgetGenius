@@ -185,8 +185,11 @@
     "budgetProgress": "Progreso del Presupuesto",
     "monthPace": {
       "title": "Ritmo del mes",
-      "subtitle": "Cómo va el mes frente a tus presupuestos activos.",
+      "subtitle": "Cómo va el gasto del mes frente a los presupuestos de gasto que caen en él. Las metas de ahorro no entran.",
       "info": {
+        "open": "Qué mide el ritmo del mes",
+        "scope": "Solo cuentan los presupuestos de gasto —tuyos o compartidos contigo— y solo la parte que cae dentro de este mes. Las metas de ahorro no entran.",
+        "detailsLink": "Ver el detalle en Presupuestos",
         "method": "Compara el gasto del mes (el mismo importe que Gastos Totales) con la parte de tus presupuestos de gasto que cae en este mes.",
         "spent": "Gasto del mes en curso. Es el mismo importe que Gastos Totales y no incluye aportes a metas de ahorro.",
         "budget": "Parte de tus presupuestos de gasto que cae en este mes. Un presupuesto anual aporta su parte proporcional por días.",
@@ -209,7 +212,7 @@
       "askFinny": "Preguntar a Finny",
       "finnyPrompt": "¿Cómo va mi mes? Llevo gastado {{spent}} de {{budget}} presupuestado, quedan {{days}} días y el cierre estimado es {{projected}}.",
       "emptyTitle": "Sin presupuesto activo este mes",
-      "emptyBody": "Crea un presupuesto de gasto para seguir el ritmo del mes.",
+      "emptyBody": "Crea un presupuesto de gasto para seguir el ritmo del mes. Las metas de ahorro no entran en este cálculo.",
       "createBudget": "Crear presupuesto"
     },
     "expenseBreakdown": "Desglose de Gastos",
@@ -299,6 +302,16 @@
     "ownerOnlyAction": "No tienes permiso para editar o eliminar este presupuesto: solo lo puede hacer quien lo creó. Puedes seguir añadiendo gastos.",
     "title": "Presupuestos",
     "description": "Planifica tus gastos y tus metas de ahorro en un solo lugar.",
+    "monthPaceDetail": {
+      "title": "Cómo se calcula el ritmo del mes",
+      "intro": "El panel compara el gasto del mes en curso con la parte de tus presupuestos de gasto que corresponde a estos días. Este es el detalle completo.",
+      "spent": "Gasto del mes: los gastos registrados este mes, incluidos los movimientos que tu familia comparte contigo. Los ingresos y los aportes a metas de ahorro no cuentan.",
+      "proportional": "Presupuesto del mes: un presupuesto mensual aporta su límite completo; uno anual, su parte diaria (31/365 en diciembre); uno que empieza o acaba a mitad de mes, solo los días que coinciden.",
+      "projection": "Cierre estimado: el gasto se divide entre los días transcurridos y se multiplica por los días del mes. Es una proyección lineal, no una predicción.",
+      "savings": "Las metas de ahorro nunca entran: su progreso es un objetivo, no un límite de gasto.",
+      "shared": "Solo suman los presupuestos y movimientos que puedes ver. Lo que otra persona no comparte no entra, y los importes de otra moneda se convierten a la tuya.",
+      "backToDashboard": "Volver al panel"
+    },
     "createBudget": "Crear Presupuesto",
     "editBudget": "Editar Presupuesto",
     "createSuccess": "Presupuesto creado exitosamente",

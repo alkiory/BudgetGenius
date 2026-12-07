@@ -31,6 +31,7 @@ import { useSelector } from "react-redux";
 import { EditTransaction } from "../dashboard/transaction/edit-transaction";
 import { Button } from "./button";
 import { Select } from "./select";
+import { TransactionTypeBadge } from "./transaction-type-badge";
 
 export default function Table({
   data,
@@ -147,7 +148,12 @@ export default function Table({
     }),
     columnHelper.accessor("description", {
       header: () => t("transactions.description"),
-      cell: (info) => info.getValue(),
+      cell: (info) => (
+        <div className="flex items-center gap-2">
+          <TransactionTypeBadge amount={info.row.original.amount} />
+          <span>{info.getValue()}</span>
+        </div>
+      ),
     }),
     // Only the relatives' rows are labelled: repeating the caller's own name
     // on every line would say nothing.
