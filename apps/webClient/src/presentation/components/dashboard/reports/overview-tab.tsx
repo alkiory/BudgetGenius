@@ -82,6 +82,10 @@ export default function OverviewTab({
   const targetCurrency = (settings?.currency || "EUR") as Currency;
   const formatCurrency = (value: number) =>
     currencyService.formatCurrency(value, targetCurrency, false).formatted;
+  const formatBalance = (value: number) => {
+    const formatted = formatCurrency(value);
+    return value < 0 ? `-${formatted}` : formatted;
+  };
 
   const [grouped, setGrouped] = useState(true);
 
@@ -147,7 +151,7 @@ export default function OverviewTab({
         <SummaryCard
           title={t("reports.balance")}
           value={
-            <AnimatedNumber value={balanceAmount} format={formatCurrency} />
+            <AnimatedNumber value={balanceAmount} format={formatBalance} />
           }
           icon={Wallet}
           color="teal"

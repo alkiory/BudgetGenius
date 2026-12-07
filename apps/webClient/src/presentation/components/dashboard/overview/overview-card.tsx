@@ -54,6 +54,14 @@ export function OverviewCard({
   // one formatter so rounding and the currency never drift between them.
   const format = (value: number) =>
     currencyService.formatCurrency(value, currency, false).formatted;
+  const formatBalance = (value: number) => {
+    const formatted = currencyService.formatCurrency(
+      value,
+      currency,
+      false,
+    ).formatted;
+    return value < 0 ? `-${formatted}` : formatted;
+  };
 
   return (
     <section>
@@ -79,7 +87,7 @@ export function OverviewCard({
         <StatCard
           label={t("common.balance")}
           value={balance}
-          format={format}
+          format={formatBalance}
           icon={DollarSign}
           tone="teal"
         />
