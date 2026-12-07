@@ -646,6 +646,8 @@
     "title": "Finny",
     "subtitle": "Tu asistente financiero con IA",
     "open": "Abrir Finny",
+    "summon": "Llamar a Finny",
+    "hide": "Ocultar a Finny",
     "dragHint": "Arrastra para mover",
     "close": "Cerrar Finny",
     "collapse": "Encoger Finny",

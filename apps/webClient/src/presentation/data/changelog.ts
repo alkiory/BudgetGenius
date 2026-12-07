@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.34",
+    version: "1.35",
     date: "2026-12-07",
     highlight: true,
+    title: {
+      en: "Finny gets out of your way",
+      es: "Finny deja de estorbar",
+    },
+    description: {
+      en: "Hide Finny from her chat panel and bring her back with the Call Finny button in the dashboard header; minimizing leaves only the avatar, which keeps its position. Her insights are no longer a permanent side card: one short bubble appears above the avatar after the dashboard has settled, and stays quiet while you chat, drag her, or leave the tab in the background. With reduced motion enabled, the panel opens without the wake animation.",
+      es: "Oculta a Finny desde su panel y recupérala con el botón Llamar a Finny de la cabecera del panel; al minimizarla solo queda el avatar, que conserva su posición. Sus avisos ya no son una tarjeta fija al costado: una burbuja breve aparece sobre el avatar cuando el panel se ha asentado y se calla mientras chateas, la arrastras o dejas la pestaña en segundo plano. Si tienes activado el movimiento reducido, el panel se abre sin la animación de despertar.",
+    },
+  },
+  {
+    version: "1.34",
+    date: "2026-12-07",
     title: {
       en: "Shared budgets respect who created them",
       es: "Los presupuestos compartidos respetan a quien los creó",

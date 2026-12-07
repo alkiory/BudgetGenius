@@ -226,6 +226,8 @@ BudgetGenius/
 - Bilingual (English/Spanish) interaction
 - Conversation history stored in Redis
 - System prompt tailored to user's financial data
+- Hide Finny on this device and call her back from the dashboard header; minimizing keeps the draggable avatar
+- One contextual insight bubble at a time, silent while you chat or interact with her
 
 ### 🌐 Localization
 - Currency, timezone, and locale preferences per user

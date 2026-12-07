@@ -68,6 +68,10 @@ interface FinnyVisibilityContextValue {
   open: () => void;
   minimize: () => void;
   hide: () => void;
+  /** Reveal the launcher for the header's "Call Finny" action. */
+  summon: () => void;
+  /** Bumped by summon so the rail can play the wake animation and focus. */
+  wakeNonce: number;
   revealForTour: () => void;
   restoreAfterTour: () => void;
 }
@@ -80,6 +84,7 @@ export function FinnyVisibilityProvider({ children }: { children: ReactNode }) {
   const [visibility, setVisibilityState] = useState<FinnyVisibility>(
     DEFAULT_FINNY_VISIBILITY,
   );
+  const [wakeNonce, setWakeNonce] = useState(0);
   const preTourVisibilityRef = useRef<FinnyVisibility | null>(null);
 
   // Read the saved value before paint. The first render keeps the old default
@@ -108,6 +113,10 @@ export function FinnyVisibilityProvider({ children }: { children: ReactNode }) {
     [setVisibility],
   );
   const hide = useCallback(() => setVisibility("hidden"), [setVisibility]);
+  const summon = useCallback(() => {
+    setVisibility("minimized");
+    setWakeNonce((current) => current + 1);
+  }, [setVisibility]);
 
   // The tour highlights [data-tour="finny"], which only exists while the
   // launcher is minimized. Reveal it for the step without overwriting the
@@ -134,6 +143,8 @@ export function FinnyVisibilityProvider({ children }: { children: ReactNode }) {
       open,
       minimize,
       hide,
+      summon,
+      wakeNonce,
       revealForTour,
       restoreAfterTour,
     }),
@@ -143,6 +154,8 @@ export function FinnyVisibilityProvider({ children }: { children: ReactNode }) {
       open,
       minimize,
       hide,
+      summon,
+      wakeNonce,
       revealForTour,
       restoreAfterTour,
     ],
@@ -163,4 +176,13 @@ export function useFinnyVisibility() {
     );
   }
   return context;
+}
+
+/**
+ * For shared chrome (404/error pages) that can render with or without the app
+ * layout. There is no Finny rail there, so the header simply omits her
+ * controls instead of crashing the page.
+ */
+export function useOptionalFinnyVisibility() {
+  return useContext(FinnyVisibilityContext);
 }
