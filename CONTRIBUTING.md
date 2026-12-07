@@ -111,7 +111,7 @@ pnpm exec prettier --check README.md CONTRIBUTING.md docs/**/*.md
 
 No se acepta como verificación “compila”: si el cambio es visual o de flujo, indica qué viste y qué no pudiste probar.
 
-> **CI y `develop`:** los workflows actuales escuchan `dev`, no `develop`, así que una PR contra `develop` puede no disparar CI. Ejecuta los checks en local y, si hace falta, lanza el workflow manualmente; la alineación de triggers es un seguimiento de infraestructura.
+> **CI y `develop`:** los workflows actuales escuchan `dev`, no `develop` en el evento `pull_request`; un push a `feature/**` sí ejecuta CI. Ejecuta los checks en local y, si tu rama no encaja en ese patrón, lanza el workflow manualmente; la alineación de triggers es un seguimiento de infraestructura.
 
 ---
 

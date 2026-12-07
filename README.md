@@ -713,7 +713,7 @@ If you see CORS errors in the emulator's WebView, make sure the backend's CORS a
 | **Build Android APK** | Push to `main`, PR to `main`/`dev` | Debug APK artifact |
 | **Release Android** | Version tag | Signed APK on the GitHub Release |
 
-> Los workflows todavía escuchan `dev`, no `develop`. La integración del repositorio es `develop`: hasta alinear los triggers, una PR contra `develop` no dispara CI automáticamente. Ejecuta el workflow manual o valida en local antes de mergear.
+> Los workflows todavía escuchan `dev`, no `develop`. La integración del repositorio es `develop`: el evento `pull_request` no se dispara para esa rama, aunque un push a `feature/**` sí ejecuta CI. Para ramas que no encajen en ese patrón, ejecuta el workflow manual o valida en local antes de mergear.
 
 ### Deployment Architecture
 

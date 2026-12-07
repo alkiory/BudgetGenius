@@ -40,7 +40,7 @@
 | 13 | **P2** | El bootstrap anunciaba Node v18 aunque CI y Docker usan Node 22. | `scripts/bootstrap.sh`, workflows, Dockerfile | Se actualizó el mensaje a Node 22. |
 | 14 | **P2** | El README no documentaba el alias de correo de pruebas ni el estado DNS de Resend. | `docs/emails.md` | Se enlazó `docs/emails.md` desde la guía de arquitectura y se mantuvo el detalle operativo allí. |
 | 15 | **P2** | No había una vista ER de las tablas actuales; el README solo nombraba algunas. | `apps/api/src/domain`, migraciones | Se creó `docs/base-de-datos.md` con diagrama y catálogo. |
-| 16 | **P1** | CI y Build APK escuchan `dev`, pero la integración del repositorio es `develop`; una PR contra `develop` no dispara CI automáticamente. | `.github/workflows/ci.yml`, `.github/workflows/build-apk.yml`, historial de PR | Documentado en README y en `CONTRIBUTING.md`; la alineación de triggers queda como seguimiento de infraestructura, fuera del alcance documental. |
+| 16 | **P1** | CI y Build APK escuchan `dev`, pero la integración del repositorio es `develop`. El evento `pull_request` no incluye `develop`, aunque los pushes a `feature/**` sí ejecutan CI. | `.github/workflows/ci.yml`, `.github/workflows/build-apk.yml`, historial de PR | Documentado en README y en `CONTRIBUTING.md`; la alineación de triggers queda como seguimiento de infraestructura, fuera del alcance documental. |
 | 17 | **P2** | El README decía que `/privacy-policy`, `/terms-and-conditions` y `/contact-sales` se servían desde la SPA; `firebase.json` sirve las dos primeras (y `/cookie-policy`) como páginas estáticas de Astro. | `firebase.json`, README §Web Surfaces | Se corrigió la tabla de superficies. |
 
 ---
