@@ -9,7 +9,7 @@ command_exists() {
 }
 
 if ! command_exists node; then
-  echo "Node.js is required. Please install Node.js (v18+)."
+  echo "Node.js is required. Please install Node.js 22 LTS or newer."
   exit 1
 fi
 
