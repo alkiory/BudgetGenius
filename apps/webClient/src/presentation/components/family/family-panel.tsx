@@ -12,6 +12,7 @@ import type {
   FamilyInvite,
   FamilyMember,
 } from "@domain/family/family.entity";
+import { ConfirmModal } from "@presentation/components/modal/confirm-modal";
 import {
   KeyRound,
   LogOut,
@@ -33,16 +34,16 @@ import {
   MAX_IMAGE_BYTES,
   toSquareJpegDataUrl,
 } from "@presentation/utils/image-data-url";
-import {
-  confirmToast,
-  errorToast,
-  successToast,
-} from "@presentation/utils/toast";
+import { errorToast, successToast } from "@presentation/utils/toast";
 import QRCode from "qrcode";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { FamilyPhoto, initialsOf } from "./family-photo";
+
+type PendingConfirmation =
+  | { kind: "remove"; member: FamilyMember }
+  | { kind: "leave" };
 
 /** One member row: who they are, their role, and what they publish. */
 function MemberRow({
@@ -338,6 +339,8 @@ export function FamilyPanel({ family }: { family: Family }) {
   const leaveFamily = useLeaveFamily();
   const removeMember = useRemoveFamilyMember();
   const uploadPhoto = useUploadFamilyImage();
+  const [pendingConfirmation, setPendingConfirmation] =
+    useState<PendingConfirmation | null>(null);
 
   // Only the owner's panel shows the picker; the API refuses the rest.
   const handlePhotoChange = async (file: File) => {
@@ -358,34 +361,62 @@ export function FamilyPanel({ family }: { family: Family }) {
   };
 
   const handleRemove = (member: FamilyMember) => {
-    confirmToast(t("family.removeConfirm", { name: member.name }), {
-      labelCancel: t("common.cancel"),
-      labelConfirm: t("family.removeMemberAction"),
-      onConfirm: () =>
-        removeMember.mutate(member.userId, {
-          onSuccess: () =>
-            successToast(
-              t("family.memberRemoved", { name: member.name }),
-              3000,
-              "family-remove",
-            ),
-          onError: () =>
-            errorToast(t("family.removeError"), 3000, "family-remove"),
-        }),
-    });
+    setPendingConfirmation({ kind: "remove", member });
   };
 
   const handleLeave = () => {
-    confirmToast(t("family.leaveConfirm"), {
-      labelCancel: t("common.cancel"),
-      labelConfirm: t("family.leave"),
-      onConfirm: () =>
-        leaveFamily.mutate(undefined, {
-          onSuccess: () => successToast(t("family.left"), 3000, "family-leave"),
-          onError: () => errorToast(t("family.error"), 3000, "family-leave"),
-        }),
+    setPendingConfirmation({ kind: "leave" });
+  };
+
+  const handleConfirm = () => {
+    if (!pendingConfirmation) return;
+    if (pendingConfirmation.kind === "remove") {
+      removeMember.mutate(pendingConfirmation.member.userId, {
+        onSuccess: () => {
+          successToast(
+            t("family.memberRemoved", {
+              name: pendingConfirmation.member.name,
+            }),
+            3000,
+            "family-remove",
+          );
+          setPendingConfirmation(null);
+        },
+        onError: () =>
+          errorToast(t("family.removeError"), 3000, "family-remove"),
+      });
+      return;
+    }
+    leaveFamily.mutate(undefined, {
+      onSuccess: () => {
+        successToast(t("family.left"), 3000, "family-leave");
+        setPendingConfirmation(null);
+      },
+      onError: () => errorToast(t("family.error"), 3000, "family-leave"),
     });
   };
+
+  const confirmation =
+    pendingConfirmation?.kind === "remove"
+      ? {
+          title: t("family.removeTitle"),
+          description: t("family.removeConfirm", {
+            name: pendingConfirmation.member.name,
+          }),
+          confirmLabel: t("family.removeMemberAction"),
+        }
+      : pendingConfirmation?.kind === "leave"
+      ? {
+          title: t("family.leaveTitle"),
+          description: t("family.leaveDescription"),
+          confirmLabel: t("family.leave"),
+        }
+      : null;
+
+  const isConfirmPending =
+    pendingConfirmation?.kind === "remove"
+      ? removeMember.isPending
+      : leaveFamily.isPending;
 
   return (
     <div className="space-y-6">
@@ -456,6 +487,17 @@ export function FamilyPanel({ family }: { family: Family }) {
           </Button>
         </CardFooter>
       </Card>
+
+      <ConfirmModal
+        isOpen={confirmation !== null}
+        onClose={() => setPendingConfirmation(null)}
+        title={confirmation?.title ?? ""}
+        description={confirmation?.description}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={confirmation?.confirmLabel ?? ""}
+        isPending={isConfirmPending}
+        onConfirm={handleConfirm}
+      />
     </div>
   );
 }

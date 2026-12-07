@@ -1,6 +1,6 @@
+import i18n from "@infrastructure/i18n/i18n";
 import {
   AlertTriangle,
-  Check,
   CheckCircle2,
   Info,
   X,
@@ -15,77 +15,73 @@ interface CustomToastProps {
   id?: string;
 }
 
-interface ConfirmToastOptions {
-  onConfirm: () => void;
-  labelCancel?: string;
-  labelConfirm?: string;
-}
+const TONES = {
+  warning: {
+    chip: "bg-amber-500/15 text-amber-600 dark:text-amber-300",
+    icon: AlertTriangle,
+  },
+  info: {
+    chip: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-300",
+    icon: Info,
+  },
+  error: {
+    chip: "bg-rose-500/15 text-rose-600 dark:text-rose-300",
+    icon: XCircle,
+  },
+  success: {
+    chip: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
+    icon: CheckCircle2,
+  },
+} as const;
 
+/**
+ * Notifications use the same glass surface as the cards, so they sit on the
+ * navy/aurora shell and on the light theme instead of reading as a flat
+ * colored box. Only the icon chip carries the tone; the message stays in the
+ * theme's body color so it keeps its contrast.
+ */
 const customToast = ({
   message,
   type = "info",
   duration = 5000,
+  id,
 }: CustomToastProps) => {
-  const toastStyles = {
-    warning: {
-      bg: "bg-amber-50 dark:bg-amber-900/30",
-      border: "border-amber-200 dark:border-amber-800",
-      text: "text-amber-800 dark:text-amber-200",
-      icon: (
-        <AlertTriangle className="h-5 w-5 text-amber-500 dark:text-amber-400" />
-      ),
-    },
-    info: {
-      bg: "bg-blue-50 dark:bg-blue-900/30",
-      border: "border-blue-200 dark:border-blue-800",
-      text: "text-blue-800 dark:text-blue-200",
-      icon: <Info className="h-5 w-5 text-blue-500 dark:text-blue-400" />,
-    },
-    error: {
-      bg: "bg-rose-50 dark:bg-rose-900/30",
-      border: "border-rose-200 dark:border-rose-800",
-      text: "text-rose-800 dark:text-rose-200",
-      icon: <XCircle className="h-5 w-5 text-rose-500 dark:text-rose-400" />,
-    },
-    success: {
-      bg: "bg-emerald-50 dark:bg-emerald-900/30",
-      border: "border-emerald-200 dark:border-emerald-800",
-      text: "text-emerald-800 dark:text-emerald-200",
-      icon: (
-        <CheckCircle2 className="h-5 w-5 text-emerald-500 dark:text-emerald-400" />
-      ),
-    },
-  };
+  const tone = TONES[type];
+  const Icon = tone.icon;
+  const isUrgent = type === "error" || type === "warning";
 
   return toast.custom(
     (t) => (
       <div
-        role={type === "error" || type === "warning" ? "alert" : "status"}
-        aria-live={
-          type === "error" || type === "warning" ? "assertive" : "polite"
-        }
+        role={isUrgent ? "alert" : "status"}
+        aria-live={isUrgent ? "assertive" : "polite"}
         aria-atomic="true"
-        className={`${t.visible ? "animate-enter" : "animate-leave"}
-          max-w-md w-full ${toastStyles[type].bg} ${toastStyles[type].border}
-          shadow-lg rounded-lg pointer-events-auto flex items-center p-4 border
-          transition-all duration-300`}
+        className={`glass-panel pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl p-3.5 ${
+          t.visible
+            ? "animate-in fade-in slide-in-from-top-2 zoom-in-95 duration-200"
+            : "animate-out fade-out zoom-out-95 duration-150"
+        }`}
       >
-        <div className="flex-shrink-0 mr-3" aria-hidden="true">
-          {toastStyles[type].icon}
-        </div>
-        <div className={`flex-1 text-sm ${toastStyles[type].text}`}>
-          {message}
-        </div>
-        <button
-          onClick={() => toast.dismiss(t.id)}
-          className="ml-4 flex-shrink-0 rounded-md inline-flex text-slate-400 hover:text-slate-500 focus:outline-none"
-          aria-label="Dismiss notification"
+        <span
+          className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl ${tone.chip}`}
+          aria-hidden="true"
         >
-          <X className="h-5 w-5" aria-hidden="true" />
+          <Icon className="h-4 w-4" />
+        </span>
+        <p className="min-w-0 flex-1 self-center text-sm leading-snug text-slate-700 dark:text-slate-200">
+          {message}
+        </p>
+        <button
+          type="button"
+          onClick={() => toast.dismiss(t.id)}
+          className="-mr-1 grid h-[38px] w-[38px] shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-900/[0.04] hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 dark:text-slate-500 dark:hover:bg-white/[0.06] dark:hover:text-slate-300"
+          aria-label={i18n.t("common.close")}
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
     ),
-    { duration },
+    { duration, id },
   );
 };
 
@@ -100,51 +96,3 @@ export const errorToast = (message: string, duration?: number, id?: string) =>
 
 export const successToast = (message: string, duration?: number, id?: string) =>
   customToast({ message, type: "success", duration, id });
-
-export const confirmToast = (
-  message: string,
-  options: ConfirmToastOptions,
-  duration?: number,
-) => {
-  return toast.custom(
-    (t) => (
-      <div
-        role="alert"
-        aria-live="assertive"
-        aria-atomic="true"
-        className={`${t.visible ? "animate-enter" : "animate-leave"}
-          max-w-md w-full bg-card dark:bg-card dark:text-neutral
-          shadow-lg rounded-lg pointer-events-auto flex flex-col items-center justify-between p-4 border
-          transition-all duration-300`}
-      >
-        <div className="flex items-center">
-          <div className="flex-shrink-0 mr-3" aria-hidden="true">
-            <AlertTriangle className="h-5 w-5 text-yellow-500 dark:text-yellow-400" />
-          </div>
-          <div className="flex-1 text-sm text-slate-400">{message}</div>
-        </div>
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={() => toast.dismiss(t.id)}
-            className="rounded-md px-3 py-2 text-sm font-medium text-slate-400 hover:text-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-500 dark:text-slate-300 dark:hover:text-slate-200 dark:focus-visible:ring-slate-400"
-            aria-label={options.labelCancel || "Cancel"}
-          >
-            {options.labelCancel || "Cancel"}
-          </button>
-          <button
-            onClick={() => {
-              options.onConfirm();
-              toast.dismiss(t.id);
-            }}
-            className="flex gap-4 rounded-md px-3 py-2 text-sm font-medium text-rose-500 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-rose-500 dark:text-rose-400 dark:hover:text-rose-300 dark:focus-visible:ring-rose-400"
-            aria-label={options.labelConfirm || "Accept"}
-          >
-            {options.labelConfirm || "Accept"}
-            <Check className="ml-1 h-4 w-4 inline-block" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-    ),
-    { duration },
-  );
-};

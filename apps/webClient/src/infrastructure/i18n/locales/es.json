@@ -302,6 +302,7 @@
     "updateSuccess": "Presupuesto actualizado exitosamente",
     "deleteSuccess": "Presupuesto eliminado exitosamente",
     "deleteError": "No se pudo eliminar el presupuesto",
+    "deleteTitle": "Eliminar presupuesto",
     "deleteConfirm": "¿Estás seguro de que quieres eliminar este presupuesto?",
     "name": "Nombre",
     "period": "Período",
@@ -720,6 +721,7 @@
     "deleted": "Tarjeta eliminada.",
     "saveError": "No pudimos guardar la tarjeta. Inténtalo de nuevo.",
     "deleteError": "No pudimos eliminar la tarjeta. Inténtalo de nuevo.",
+    "deleteTitle": "Eliminar tarjeta",
     "deleteConfirm": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer."
   },
   "payments": {
@@ -765,6 +767,7 @@
     "toggleError": "No pudimos cambiar el estado de la programación. Inténtalo de nuevo.",
     "saveError": "No pudimos guardar la programación. Inténtalo de nuevo.",
     "deleteError": "No pudimos eliminar la programación. Inténtalo de nuevo.",
+    "deleteTitle": "Eliminar pago programado",
     "deleteConfirm": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer.",
     "empty": "Todavía no tienes pagos programados",
     "emptyHint": "Añade un recibo, una suscripción o tu nómina y verás aquí cuándo toca y cuánto es.",
@@ -935,6 +938,7 @@
     "copied": "Copiado",
     "copyError": "No pudimos copiar el código. Cópialo a mano.",
     "noSeats": "La familia está completa.",
+    "removeTitle": "Quitar miembro",
     "removeMember": "Eliminar a {{name}} de la familia",
     "removeMemberAction": "Eliminar",
     "removeConfirm": "¿Eliminar a {{name}} de la familia? Sus registros permanecen en su cuenta.",

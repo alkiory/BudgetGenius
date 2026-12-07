@@ -14,6 +14,7 @@ import {
 } from "@domain/cards/card.entity";
 import { CardInput } from "@domain/cards/card.repository";
 import CardsLoading from "@presentation/components/cards/cards-loading";
+import { ConfirmModal } from "@presentation/components/modal/confirm-modal";
 import { Modal } from "@presentation/components/modal/modal";
 import {
   CreditCard,
@@ -30,11 +31,7 @@ import { PageHeader } from "@presentation/components/ui/page-header";
 import { Select } from "@presentation/components/ui/select";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { useMarkFeatureSeen } from "@presentation/utils/featureSeen";
-import {
-  confirmToast,
-  errorToast,
-  successToast,
-} from "@presentation/utils/toast";
+import { errorToast, successToast } from "@presentation/utils/toast";
 import { FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -194,6 +191,7 @@ export function CardsPanel() {
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editing, setEditing] = useState<Card | null>(null);
+  const [cardToDelete, setCardToDelete] = useState<Card | null>(null);
   const limitReached = hasReachedCardLimit(cards);
 
   const formatMoney = (value: number) =>
@@ -211,18 +209,7 @@ export function CardsPanel() {
   };
 
   const handleDelete = (card: Card) => {
-    confirmToast(t("cards.deleteConfirm", { name: card.name }), {
-      onConfirm: async () => {
-        try {
-          await deleteCard.mutateAsync(card.id);
-          successToast(t("cards.deleted"), 3000, "card-deleted");
-        } catch {
-          errorToast(t("cards.deleteError"), 3000, "card-deleted");
-        }
-      },
-      labelCancel: t("cards.cancel"),
-      labelConfirm: t("cards.delete"),
-    });
+    setCardToDelete(card);
   };
 
   return (
@@ -357,6 +344,30 @@ export function CardsPanel() {
           onDone={() => setIsFormOpen(false)}
         />
       </Modal>
+
+      <ConfirmModal
+        isOpen={cardToDelete !== null}
+        onClose={() => setCardToDelete(null)}
+        title={t("cards.deleteTitle")}
+        description={
+          cardToDelete
+            ? t("cards.deleteConfirm", { name: cardToDelete.name })
+            : ""
+        }
+        cancelLabel={t("cards.cancel")}
+        confirmLabel={t("cards.delete")}
+        isPending={deleteCard.isPending}
+        onConfirm={async () => {
+          if (!cardToDelete) return;
+          try {
+            await deleteCard.mutateAsync(cardToDelete.id);
+            successToast(t("cards.deleted"), 3000, "card-deleted");
+            setCardToDelete(null);
+          } catch {
+            errorToast(t("cards.deleteError"), 3000, "card-deleted");
+          }
+        }}
+      />
     </div>
   );
 }

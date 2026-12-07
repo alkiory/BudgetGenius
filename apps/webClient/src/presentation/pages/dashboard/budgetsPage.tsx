@@ -9,15 +9,12 @@ import { BudgetList } from "@presentation/components/dashboard/budgets/budget-li
 import { BudgetModal } from "@presentation/components/dashboard/budgets/budget-modal";
 import { BudgetReconciliationModal } from "@presentation/components/dashboard/budgets/budget-reconciliation-modal";
 import BudgetsLoading from "@presentation/components/dashboard/budgets/budgets-loading";
+import { ConfirmModal } from "@presentation/components/modal/confirm-modal";
+import { ListChecks, Plus } from "@presentation/components/ui/animated-icons";
 import { Button } from "@presentation/components/ui/button";
 import { PageHeader } from "@presentation/components/ui/page-header";
-import {
-  confirmToast,
-  errorToast,
-  successToast,
-} from "@presentation/utils/toast";
+import { errorToast, successToast } from "@presentation/utils/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ListChecks, Plus } from "@presentation/components/ui/animated-icons";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -31,6 +28,7 @@ export default function BudgetsPage() {
   const [selectedBudget, setSelectedBudget] = useState<Budget | undefined>(
     undefined,
   );
+  const [budgetToDelete, setBudgetToDelete] = useState<number | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -73,10 +71,11 @@ export default function BudgetsPage() {
     setSelectedBudget(budgets?.find((b) => b.id === budget.id));
   };
 
-  const { mutate: deleteBudget } = useMutation({
+  const { mutate: deleteBudget, isPending: isDeletingBudget } = useMutation({
     mutationKey: ["delete-budget"],
     mutationFn: HttpBudgetRepository.deleteBudget,
     onSuccess: (budgetId) => {
+      setBudgetToDelete(null);
       if (selectedBudget?.id === budgetId) {
         setSelectedBudget(undefined);
       }
@@ -91,11 +90,7 @@ export default function BudgetsPage() {
   });
 
   const handleDeleteBudget = (budgetId: string | number) => {
-    confirmToast(t("budgets.deleteConfirm"), {
-      onConfirm: () => deleteBudget(Number(budgetId)),
-      labelCancel: t("common.cancel"),
-      labelConfirm: t("common.delete"),
-    });
+    setBudgetToDelete(Number(budgetId));
   };
 
   if (isLoading) {
@@ -164,6 +159,19 @@ export default function BudgetsPage() {
       <BudgetReconciliationModal
         isOpen={isReconcileOpen}
         onClose={() => setIsReconcileOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={budgetToDelete !== null}
+        onClose={() => setBudgetToDelete(null)}
+        title={t("budgets.deleteTitle")}
+        description={t("budgets.deleteConfirm")}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("common.delete")}
+        isPending={isDeletingBudget}
+        onConfirm={() => {
+          if (budgetToDelete !== null) deleteBudget(budgetToDelete);
+        }}
       />
     </div>
   );

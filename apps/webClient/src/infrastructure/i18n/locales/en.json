@@ -311,6 +311,7 @@
     "updateSuccess": "Budget updated successfully",
     "deleteSuccess": "Budget deleted successfully",
     "deleteError": "Failed to delete budget",
+    "deleteTitle": "Delete budget",
     "deleteConfirm": "Are you sure you want to delete this budget?",
     "name": "Name",
     "period": "Period",
@@ -720,6 +721,7 @@
     "deleted": "Card deleted.",
     "saveError": "We could not save the card. Try again.",
     "deleteError": "We could not delete the card. Try again.",
+    "deleteTitle": "Delete card",
     "deleteConfirm": "Delete “{{name}}”? This cannot be undone."
   },
   "payments": {
@@ -765,6 +767,7 @@
     "toggleError": "We could not change the schedule's status. Try again.",
     "saveError": "We could not save the schedule. Try again.",
     "deleteError": "We could not delete the schedule. Try again.",
+    "deleteTitle": "Delete scheduled payment",
     "deleteConfirm": "Delete “{{name}}”? This cannot be undone.",
     "empty": "You have no scheduled payments yet",
     "emptyHint": "Add a bill, a subscription or your payroll and you will see here when it is due and how much it is.",
@@ -935,6 +938,7 @@
     "copied": "Copied",
     "copyError": "We could not copy the code. Copy it by hand.",
     "noSeats": "The family is full.",
+    "removeTitle": "Remove member",
     "removeMember": "Remove {{name}} from the family",
     "removeMemberAction": "Remove",
     "removeConfirm": "Remove {{name}} from the family? Their records stay in their account.",

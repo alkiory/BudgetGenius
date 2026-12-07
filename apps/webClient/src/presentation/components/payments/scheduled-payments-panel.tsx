@@ -17,6 +17,7 @@ import {
   ScheduledPaymentInput,
   todayIso,
 } from "@domain/payments/scheduled-payment.entity";
+import { ConfirmModal } from "@presentation/components/modal/confirm-modal";
 import { Modal } from "@presentation/components/modal/modal";
 import PaymentsLoading from "@presentation/components/payments/payments-loading";
 import {
@@ -39,11 +40,7 @@ import { PageHeader } from "@presentation/components/ui/page-header";
 import { Select } from "@presentation/components/ui/select";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { useMarkFeatureSeen } from "@presentation/utils/featureSeen";
-import {
-  confirmToast,
-  errorToast,
-  successToast,
-} from "@presentation/utils/toast";
+import { errorToast, successToast } from "@presentation/utils/toast";
 import { useQuery } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -253,6 +250,8 @@ export function ScheduledPaymentsPanel() {
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editing, setEditing] = useState<ScheduledPayment | null>(null);
+  const [paymentToDelete, setPaymentToDelete] =
+    useState<ScheduledPayment | null>(null);
 
   const formatMoney = (value: number) =>
     currencyService.formatCurrency(value, currency, false).formatted;
@@ -315,18 +314,7 @@ export function ScheduledPaymentsPanel() {
   };
 
   const handleDelete = (payment: ScheduledPayment) => {
-    confirmToast(t("payments.deleteConfirm", { name: payment.name }), {
-      onConfirm: async () => {
-        try {
-          await deletePayment.mutateAsync(payment.id);
-          successToast(t("payments.deleted"), 3000, "payment-deleted");
-        } catch {
-          errorToast(t("payments.deleteError"), 3000, "payment-deleted");
-        }
-      },
-      labelCancel: t("payments.cancel"),
-      labelConfirm: t("payments.delete"),
-    });
+    setPaymentToDelete(payment);
   };
 
   const activePayments = (payments ?? []).filter((payment) => payment.active);
@@ -572,6 +560,30 @@ export function ScheduledPaymentsPanel() {
           onDone={() => setIsFormOpen(false)}
         />
       </Modal>
+
+      <ConfirmModal
+        isOpen={paymentToDelete !== null}
+        onClose={() => setPaymentToDelete(null)}
+        title={t("payments.deleteTitle")}
+        description={
+          paymentToDelete
+            ? t("payments.deleteConfirm", { name: paymentToDelete.name })
+            : ""
+        }
+        cancelLabel={t("payments.cancel")}
+        confirmLabel={t("payments.delete")}
+        isPending={deletePayment.isPending}
+        onConfirm={async () => {
+          if (!paymentToDelete) return;
+          try {
+            await deletePayment.mutateAsync(paymentToDelete.id);
+            successToast(t("payments.deleted"), 3000, "payment-deleted");
+            setPaymentToDelete(null);
+          } catch {
+            errorToast(t("payments.deleteError"), 3000, "payment-deleted");
+          }
+        }}
+      />
     </div>
   );
 }
