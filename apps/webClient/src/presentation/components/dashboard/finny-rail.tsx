@@ -19,6 +19,10 @@ import {
   X,
 } from "@presentation/components/ui/animated-icons";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
+import {
+  FINNY_OPEN_EVENT,
+  type FinnyOpenDetail,
+} from "@presentation/utils/finny-events";
 import { RoutePaths } from "@presentation/utils/routes";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -372,6 +376,24 @@ export function FinnyRail() {
       behavior: "smooth",
     });
   }, [messages, mutation.isPending, panelOpen]);
+
+  // Other surfaces (the month pace card, for instance) hand Finny a question
+  // through a DOM event: the rail owns its open state, so the sender never
+  // reaches into it. The prompt stays in the composer for the user to review
+  // before anything is sent to the provider.
+  useEffect(() => {
+    const handleOpen = (event: Event) => {
+      const detail = (event as CustomEvent<FinnyOpenDetail>).detail;
+      if (isDesktop) {
+        setIsCollapsed(false);
+      } else {
+        setPanelOpen(true);
+      }
+      if (detail?.prompt) setPrompt(detail.prompt);
+    };
+    window.addEventListener(FINNY_OPEN_EVENT, handleOpen);
+    return () => window.removeEventListener(FINNY_OPEN_EVENT, handleOpen);
+  }, [isDesktop]);
 
   // The mobile sheet behaves like a modal: Escape and backdrop close it and
   // the page behind must not scroll. On desktop, Escape folds the floating

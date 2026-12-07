@@ -187,6 +187,13 @@
     "monthPace": {
       "title": "Month pace",
       "subtitle": "How the month is tracking against your active budgets.",
+      "info": {
+        "method": "Compares the month's spending (the same figure as Total expenses) with the part of your spending budgets that falls inside this month.",
+        "spent": "Spending for the current month. It is the same amount as Total expenses and excludes contributions to savings goals.",
+        "budget": "The part of your spending budgets that falls inside this month. A yearly budget contributes its proportional daily share.",
+        "daysLeft": "Days left in the month, not counting today.",
+        "projected": "Linear projection from the spending of the days so far. It is not a forecast."
+      },
       "status": {
         "onTrack": "On track",
         "tight": "Ahead of pace",
@@ -200,6 +207,8 @@
       "projectedOver": "At this pace you'll finish {{amount}} over budget.",
       "projectedUnder": "At this pace you'll finish {{amount}} under budget.",
       "projectedExact": "At this pace you'll land right on your budget.",
+      "askFinny": "Ask Finny",
+      "finnyPrompt": "How is my month going? I have spent {{spent}} of {{budget}} budgeted, {{days}} days are left and the projected close is {{projected}}.",
       "emptyTitle": "No active budget this month",
       "emptyBody": "Create a spending budget to follow how the month is tracking.",
       "createBudget": "Create budget"

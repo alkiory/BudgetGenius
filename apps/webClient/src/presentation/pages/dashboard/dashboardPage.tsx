@@ -133,7 +133,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <MonthPaceCard />
+      <MonthPaceCard monthSpent={overview?.expenses ?? 0} />
 
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         <div className="md:col-span-2">

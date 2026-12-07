@@ -1,8 +1,13 @@
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
 import { useFetchBudgets } from "@adapters/query/dashboard";
-import { Clock } from "@presentation/components/ui/animated-icons";
+import {
+  Clock,
+  Info,
+  Sparkles,
+} from "@presentation/components/ui/animated-icons";
 import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
+import { openFinny } from "@presentation/utils/finny-events";
 import {
   computeMonthPace,
   type MonthPaceStatus,
@@ -33,11 +38,38 @@ const STATUS_LABEL_KEYS: Record<MonthPaceStatus, string> = {
   over: "over",
 };
 
-function PaceStat({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A hint, not a control: the explanation rides on `title` for pointer users
+ * and on `aria-label` for assistive tech, without adding a popover that could
+ * overflow the card on narrow screens.
+ */
+function InfoHint({ text }: { text: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={text}
+      title={text}
+      className="ml-0.5 inline-flex shrink-0 align-middle text-slate-400 dark:text-slate-500"
+    >
+      <Info className="h-3.5 w-3.5" aria-hidden="true" />
+    </span>
+  );
+}
+
+function PaceStat({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint: string;
+  children: ReactNode;
+}) {
   return (
     <div>
-      <dt className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
+      <dt className="flex items-center text-[10px] font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
         {label}
+        <InfoHint text={hint} />
       </dt>
       <dd className="mt-1 text-lg font-semibold tabular-nums">{children}</dd>
     </div>
@@ -45,12 +77,13 @@ function PaceStat({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * Month pace at a glance: what the active spending budgets have spent, the
- * days left in the month, and where the month closes if the current daily
- * rate holds. It deliberately reads the same `budgets` query as the budget
- * widget, so a shared-budget change refreshes both at once.
+ * Month pace at a glance: the month's spending (the same aggregate as the
+ * "Total expenses" card) against the share of the spending budgets that falls
+ * inside this month, the days left, and where the month closes if the current
+ * daily rate holds. It reads the same `budgets` query as the budget widget,
+ * so a shared-budget change refreshes both at once.
  */
-export function MonthPaceCard() {
+export function MonthPaceCard({ monthSpent }: { monthSpent: number }) {
   const { t } = useTranslation();
   const { data: budgets, isLoading } = useFetchBudgets();
   const settings = useUserSettings();
@@ -61,9 +94,10 @@ export function MonthPaceCard() {
 
   const pace = computeMonthPace({
     budgets,
+    spent: monthSpent,
     timeZone: settings?.timezone,
   });
-  const hasBudget = pace.activeBudgets > 0 && pace.budgeted > 0;
+  const hasBudget = pace.monthBudgets > 0 && pace.budgeted > 0;
 
   if (!hasBudget) {
     return (
@@ -113,15 +147,27 @@ export function MonthPaceCard() {
         })
       : t("dashboard.monthPace.projectedExact");
 
+  const askFinny = () => {
+    openFinny(
+      t("dashboard.monthPace.finnyPrompt", {
+        spent: formatMoney(pace.spent),
+        budget: formatMoney(pace.budgeted),
+        days: pace.daysLeft,
+        projected: formatMoney(pace.projected),
+      }),
+    );
+  };
+
   return (
     <section className="glass-panel hover-glow rounded-xl p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Clock className="h-5 w-5 shrink-0 text-teal-600 dark:text-teal-300" />
             <h2 className="text-lg font-semibold">
               {t("dashboard.monthPace.title")}
             </h2>
+            <InfoHint text={t("dashboard.monthPace.info.method")} />
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {t("dashboard.monthPace.subtitle")}
@@ -165,23 +211,45 @@ export function MonthPaceCard() {
       </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <PaceStat label={t("dashboard.monthPace.spent")}>
+        <PaceStat
+          label={t("dashboard.monthPace.spent")}
+          hint={t("dashboard.monthPace.info.spent")}
+        >
           <AnimatedNumber value={pace.spent} format={formatMoney} />
         </PaceStat>
-        <PaceStat label={t("dashboard.monthPace.budget")}>
+        <PaceStat
+          label={t("dashboard.monthPace.budget")}
+          hint={t("dashboard.monthPace.info.budget")}
+        >
           <AnimatedNumber value={pace.budgeted} format={formatMoney} />
         </PaceStat>
-        <PaceStat label={t("dashboard.monthPace.daysLeft")}>
+        <PaceStat
+          label={t("dashboard.monthPace.daysLeft")}
+          hint={t("dashboard.monthPace.info.daysLeft")}
+        >
           {pace.daysLeft}
         </PaceStat>
-        <PaceStat label={t("dashboard.monthPace.projected")}>
+        <PaceStat
+          label={t("dashboard.monthPace.projected")}
+          hint={t("dashboard.monthPace.info.projected")}
+        >
           <AnimatedNumber value={pace.projected} format={formatMoney} />
         </PaceStat>
       </dl>
 
-      <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
-        {projectionMessage}
-      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {projectionMessage}
+        </p>
+        <button
+          type="button"
+          onClick={askFinny}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-teal-500/30 bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-500/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 dark:text-teal-300"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {t("dashboard.monthPace.askFinny")}
+        </button>
+      </div>
     </section>
   );
 }

@@ -186,6 +186,13 @@
     "monthPace": {
       "title": "Ritmo del mes",
       "subtitle": "Cómo va el mes frente a tus presupuestos activos.",
+      "info": {
+        "method": "Compara el gasto del mes (el mismo importe que Gastos Totales) con la parte de tus presupuestos de gasto que cae en este mes.",
+        "spent": "Gasto del mes en curso. Es el mismo importe que Gastos Totales y no incluye aportes a metas de ahorro.",
+        "budget": "Parte de tus presupuestos de gasto que cae en este mes. Un presupuesto anual aporta su parte proporcional por días.",
+        "daysLeft": "Días que quedan en el mes, sin contar hoy.",
+        "projected": "Proyección lineal con el gasto de los días transcurridos. No es una predicción."
+      },
       "status": {
         "onTrack": "En ritmo",
         "tight": "Ritmo alto",
@@ -199,6 +206,8 @@
       "projectedOver": "Al ritmo actual terminarás {{amount}} por encima del presupuesto.",
       "projectedUnder": "Al ritmo actual terminarás {{amount}} por debajo del presupuesto.",
       "projectedExact": "Al ritmo actual llegarás justo al presupuesto.",
+      "askFinny": "Preguntar a Finny",
+      "finnyPrompt": "¿Cómo va mi mes? Llevo gastado {{spent}} de {{budget}} presupuestado, quedan {{days}} días y el cierre estimado es {{projected}}.",
       "emptyTitle": "Sin presupuesto activo este mes",
       "emptyBody": "Crea un presupuesto de gasto para seguir el ritmo del mes.",
       "createBudget": "Crear presupuesto"
