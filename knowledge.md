@@ -6,32 +6,31 @@
 
 ## 1. Project Identity
 
-**BudgetGenius** is a full-stack personal finance management web application. It allows users to track income and expenses, create budgets, set savings goals, and receive AI-powered financial insights.
+**BudgetGenius** (visible product name: **My Kinyuu**) is a full-stack personal finance application. It allows users to track income and expenses, create spending and savings budgets, manage cards and scheduled payments, share selected money with a family group, and receive AI-powered financial insights from Finny.
 
-- **Target Users:** Individuals managing personal or household finances.
-- **Business Model:** Freemium — core features are free; reports, savings goals, and investment tracking are premium-gated.
-- **Language Support:** English & Spanish (bilingual UI and AI assistant).
+- **Target Users:** Individuals and households managing their finances.
+- **Business Model:** Free launch. `isPremium` exists as a legacy column and defaults to `true`; premium gating is not enforced in the current MVP.
+- **Language Support:** English & Spanish (UI, landing and AI assistant).
 
 ---
 
 ## 2. High-Level Architecture
 
 ```
-                       ┌──────────────────┐
-                       │   webClient      │  React 19 + Vite 6
-                       │   (port 3001)    │  Tailwind CSS + Recharts
-                       └────────┬─────────┘
-                                │ HTTP (axios)
-                       ┌────────▼─────────┐
-                       │   api            │  NestJS 10
-                       │   (port 3000)    │  TypeORM + Passport.js
-                       └──┬──────┬──────┬─┘
-                          │      │      │
-                    ┌─────▼┐ ┌──▼──┐ ┌─▼────┐
-                    │PostgreSQL│Redis│ │OpenAI│
-                    │(RDS/15) │(7.2)│ │(GPT) │
-                    └─────────┘└─────┘ └──────┘
+  Visitante / Navegador / APK
+              │
+   Firebase Hosting (landing /, SPA /app/)
+              │  /api
+   Nginx Proxy Manager (producción)
+              │
+   API NestJS 11 (:5000 interno)
+     ├── PostgreSQL 15 (bg_public)
+     ├── Redis 7.2 (refresh, throttle, caché)
+     ├── Resend (correo)
+     └── Proveedor OpenAI-compatible (Finny)
 ```
+
+La vista detallada, incluidos los flujos de correo, auth, IA y los modos locales, está en [`docs/arquitectura.md`](docs/arquitectura.md).
 
 ### 2.1 Monorepo Structure
 
@@ -41,11 +40,15 @@ The project is a **pnpm workspace monorepo** orchestrated by **Turbo**:
 BudgetGenius/
 ├── apps/
 │   ├── api/              # NestJS backend
-│   └── webClient/        # React/Vite frontend
+│   ├── webClient/        # React/Vite SPA
+│   ├── landing/          # Astro static landing (EN/ES)
+│   └── mobile/           # Capacitor Android wrapper
 ├── docs/
+│   ├── arquitectura.md   # Services and deployment
+│   ├── base-de-datos.md  # ER model and table catalog
 │   └── rpi/              # RPI Framework (Research, Plan, Implement)
 ├── scripts/
-│   └── bootstrap.sh       # One-command setup script
+│   └── bootstrap.sh      # One-command setup script
 ├── docker-compose.yml     # Base service definitions
 ├── docker-compose.dev.yml # Development overrides
 ├── docker-compose.prod.yml# Production stack (self-hosted)
@@ -74,7 +77,7 @@ Both apps follow a **Clean Architecture / Hexagonal** pattern with strict layer 
 ### Backend (`apps/api`)
 | Category | Technology | Version |
 |----------|-----------|---------|
-| Framework | NestJS | 10.x |
+| Framework | NestJS | 11.x |
 | Language | TypeScript | 5.7 |
 | ORM | TypeORM | 0.3.21 |
 | Database | PostgreSQL | 15 |
@@ -82,9 +85,9 @@ Both apps follow a **Clean Architecture / Hexagonal** pattern with strict layer 
 | Auth | Passport.js, JWT, bcryptjs, Firebase Admin | — |
 | Rate Limiting | @nestjs/throttler + Redis | 6.4 |
 | API Docs | Swagger/OpenAPI (@nestjs/swagger) | 11.x |
-| AI | OpenAI SDK | 4.x |
+| AI | OpenAI-compatible SDK (per-key endpoint/model) | 4.x |
 | Logging | Winston + Morgan | — |
-| Package Manager | pnpm | 10.x |
+| Package Manager | pnpm | 12.23.0 |
 
 ### Frontend (`apps/webClient`)
 | Category | Technology | Version |
@@ -298,12 +301,12 @@ User (1) ──────< UserSettings (N)
 | Entity | Table | Key Fields | Notes |
 |--------|-------|-----------|-------|
 | **User** | `users` | id, name, surname, email, password (nullable), authProvider ('email'\|'google'), role, isPremium, refreshToken | bcrypt hashing via `@BeforeInsert`/`@BeforeUpdate` hooks. Emails are used as login identifiers. |
-| **Transaction** | `transactions` | id, date, description, category, amount, status, userId FK | Core financial record. Amount uses numeric transformer. |
-| **Budget** | `budgets` | id, name, period, startDate, endDate, totalAllocated, totalSpent, userId FK | One budget has many BudgetCategories (cascade). |
-| **BudgetCategory** | `budget_categories` | id, name, allocated, spent, budgetId FK | Belongs to a Budget. CASCADE delete from budget. |
-| **Goal** | `goals` | id, name, description, targetAmount, currentAmount, startDate, dueDate, status, type, contributionFrequency, notes, userId FK | Long-term financial goals. Status defaults to 'active'. Type defaults to 'short-term'. |
-| **SavingGoal** | `saving_goals` | id, name, current, target, percentage, targetDate, category, color, userId FK | Premium feature. Visual progress tracking. |
-| **Income** | `incomes` | id, date, description, amount, category, recurrence, userId FK | Recurring income tracking. |
+| **Transaction** | `transactions` | id, date, description, category, amount, budgetCategoryId, importReceiptId, scheduledPaymentId, isSavingsDeposit, userId FK | Core financial record. `budgetCategoryId` is frozen at write time; savings deposits are transfers, not expenses. |
+| **Budget** | `budgets` | id, name, period, startDate, endDate, type, goalKey, totalAllocated, totalSpent, userId FK | One budget has many BudgetCategories (cascade). `type` is `spending` or `savings`; there is no separate goals table. |
+| **BudgetCategory** | `budget_categories` | id, name, allocated, manualSpent, spent, budgetId FK | Belongs to a Budget. CASCADE delete from budget. Effective spending is `manualSpent + transactionSpent`. |
+| **Card** | `cards` | id, name, type, last4, balance, creditLimit, userId FK | Debit/credit card typed in by the user; no bank connection. |
+| **ScheduledPayment** | `scheduled_payments` | id, name, direction, amount, category, frequency, nextDueDate, cardId, userId FK | Recurring income/expense; a paid occurrence can generate a transaction. |
+| **GroupMember** | `group_members` | id, groupId FK, userId FK, role, sharesTransactions, sharesBudgets | One family per user; sharing starts off. |
 | **Overview** | `overview` | id, balance, income, expenses, period, userId FK | Monthly financial snapshots/aggregates. |
 | **ExpenseCategory** | `expense_categories` | id, name, value, userId FK | User-defined expense categorization. |
 | **UserSettings** | `user_settings` | id, timezone, currency, locale, userId FK | Per-user localization preferences. |
@@ -319,7 +322,7 @@ All tables live under the **`bg_public`** PostgreSQL schema (not `public`). Enti
 
 ### 6.1 Authentication Flow
 
-1. **Email/Password Login:** User sends credentials → `AuthService.login()` validates locally in dev, verifies with Firebase in production → JWT access token (1h) + refresh token (7d) issued → refresh token stored in Redis.
+1. **Email/Password Login:** User sends credentials → `AuthService.login()` validates bcrypt → JWT access token + refresh token (both `7d`) issued → refresh token stored in Redis.
 2. **Google OAuth:** Redirect to Google → callback → `GoogleStrategy` → `AuthService.validateOAuthUser()` (transactional upsert) → JWT tokens returned via postMessage to opener window.
 3. **Firebase Login:** Frontend sends Firebase ID token → `FirebaseAuthMiddleware` verifies with Firebase Admin SDK → user attached to request.
 4. **Token Refresh:** Client sends refresh token → `AuthService.refreshToken()` validates against Redis → new access token issued.
@@ -1354,16 +1357,17 @@ Ambiguity → [Research] → [Plan] → [Implement] → Outcome
 - ✅ Rate limiting (Redis-backed)
 - ✅ Dashboard with transaction tracking
 - ✅ Budget management with categories
-- ✅ Financial goals (short-term & long-term)
-- ✅ Savings goals with progress tracking
-- ✅ Income tracking with recurrence
-- ✅ Monthly financial overviews
-- ✅ AI financial assistant ("Finny" via OpenAI)
-- ✅ User settings (timezone, currency, locale)
-- ✅ Password reset flow
-- ✅ Bilingual support (EN/ES) in AI assistant
-- ✅ Premium feature gating
-- ✅ Landing page with testimonials
+- ✅ Spending and savings budgets (savings goals are `budgets.type='savings'`)
+- ✅ Income and expense tracking with recurrence
+- ✅ Cards and scheduled payments
+- ✅ Family groups with per-member sharing
+- ✅ Bank statement imports with idempotent receipts
+- ✅ Monthly financial overviews and historical reports
+- ✅ AI financial assistant ("Finny" via a configurable OpenAI-compatible provider)
+- ✅ User settings (timezone, currency, locale) and AI consent
+- ✅ Password reset and email verification
+- ✅ Bilingual support (EN/ES) across the app
+- ✅ Astro landing and Capacitor Android APK
 - ✅ CI/CD with Docker deployment
 
 ### 13.2 Architecture Choices & Rationale
