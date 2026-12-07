@@ -17,7 +17,7 @@ import { RoutePaths } from "@presentation/utils/routes";
 import { errorToast, successToast } from "@presentation/utils/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 export default function BudgetsPage() {
@@ -173,11 +173,26 @@ export default function BudgetsPage() {
           {t("budgets.monthPaceDetail.intro")}
         </p>
         <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
-          <li>{t("budgets.monthPaceDetail.spent")}</li>
-          <li>{t("budgets.monthPaceDetail.proportional")}</li>
-          <li>{t("budgets.monthPaceDetail.projection")}</li>
-          <li>{t("budgets.monthPaceDetail.savings")}</li>
-          <li>{t("budgets.monthPaceDetail.shared")}</li>
+          {(
+            [
+              "spent",
+              "proportional",
+              "projection",
+              "savings",
+              "shared",
+            ] as const
+          ).map((key) => (
+            <li key={key}>
+              <Trans
+                i18nKey={`budgets.monthPaceDetail.${key}`}
+                components={{
+                  highlight: (
+                    <strong className="font-semibold text-slate-900 dark:text-slate-100" />
+                  ),
+                }}
+              />
+            </li>
+          ))}
         </ul>
         <Link
           to={`${RoutePaths.App}/${RoutePaths.Dashboard}`}

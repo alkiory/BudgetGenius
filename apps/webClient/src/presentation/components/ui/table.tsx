@@ -58,6 +58,8 @@ export default function Table({
 
   const { settings } = userSetting;
   const locale = settings?.locale || "en-US";
+  const isOwnTransaction = (transaction: Transaction) =>
+    !transaction.owner?.userId || transaction.owner.userId === currentUser?.id;
 
   const { mutate: deleteAllTransactions } = useMutation({
     mutationKey: ["delete-all-transactions"],
@@ -120,16 +122,17 @@ export default function Table({
           />
         </div>
       ),
-      cell: ({ row }) => (
-        <div className="px-1">
-          <input
-            type="checkbox"
-            checked={row.getIsSelected()}
-            onChange={row.getToggleSelectedHandler()}
-            className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:focus:ring-teal-500"
-          />
-        </div>
-      ),
+      cell: ({ row }) =>
+        row.getCanSelect() ? (
+          <div className="px-1">
+            <input
+              type="checkbox"
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+              className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:focus:ring-teal-500"
+            />
+          </div>
+        ) : null,
     }),
     columnHelper.accessor("date", {
       header: () => t("transactions.date"),
@@ -208,6 +211,7 @@ export default function Table({
       header: () => t("transactions.actions"),
       cell: ({ row }) => {
         const transaction = row.original;
+        if (!isOwnTransaction(transaction)) return null;
         return (
           <div className="flex space-x-2">
             <EditTransaction transaction={transaction} />
@@ -233,7 +237,7 @@ export default function Table({
       rowSelection,
       pagination,
     },
-    enableRowSelection: true,
+    enableRowSelection: (row) => isOwnTransaction(row.original),
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSorting,
     onPaginationChange: setPagination,

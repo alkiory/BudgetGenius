@@ -314,10 +314,10 @@
     "monthPaceDetail": {
       "title": "How month pace is calculated",
       "intro": "The dashboard compares this month's spending with the part of your spending budgets that belongs to these days. This is the full detail.",
-      "spent": "Month spending: the expenses recorded this month, including the movements your family shares with you. Income and contributions to savings goals do not count.",
-      "proportional": "Month budget: a monthly budget contributes its whole limit; a yearly one, its daily share (31/365 in December); one that starts or ends mid-month, only the days that overlap.",
-      "projection": "Projected close: spending is divided by the days elapsed and multiplied by the days in the month. It is a linear projection, not a forecast.",
-      "savings": "Savings goals never count: their progress is a target, not a spending limit.",
+      "spent": "<highlight>Month spending:</highlight> the expenses recorded this month, including the movements your family shares with you. Income and contributions to savings goals do not count.",
+      "proportional": "<highlight>Month budget:</highlight> a monthly budget contributes its whole limit; a yearly one, its daily share (31/365 in December); one that starts or ends mid-month, only the days that overlap.",
+      "projection": "<highlight>Projected close:</highlight> spending is divided by the days elapsed and multiplied by the days in the month. It is a linear projection, not a forecast.",
+      "savings": "<highlight>Savings goals never count:</highlight> their progress is a target, not a spending limit.",
       "shared": "Only the budgets and movements you can see are added. What someone else keeps private stays out, and amounts in another currency are converted into yours.",
       "backToDashboard": "Back to the dashboard"
     },
