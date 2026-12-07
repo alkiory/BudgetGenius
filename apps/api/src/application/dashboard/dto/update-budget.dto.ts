@@ -56,11 +56,11 @@ export class UpdateBudgetCategoryDto {
 
   @IsOptional()
   @IsString()
-  name: string;
+  name?: string;
 
   @IsOptional()
   @IsNumber({ allowInfinity: false, allowNaN: false })
-  allocated: number;
+  allocated?: number;
 
   /**
    * New absolute manual baseline. When present this is authoritative and
@@ -72,5 +72,5 @@ export class UpdateBudgetCategoryDto {
 
   @IsOptional()
   @IsNumber({ allowInfinity: false, allowNaN: false })
-  spent: number;
+  spent?: number;
 }

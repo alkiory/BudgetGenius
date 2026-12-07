@@ -294,6 +294,9 @@
   },
   "budgets": {
     "sharedBy": "Compartido por {{name}}",
+    "ownerOnlyHint": "Solo {{owner}} puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
+    "ownerOnlyHintGeneric": "Solo el creador puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
+    "ownerOnlyAction": "No tienes permiso para editar o eliminar este presupuesto: solo lo puede hacer quien lo creó. Puedes seguir añadiendo gastos.",
     "title": "Presupuestos",
     "description": "Planifica tus gastos y tus metas de ahorro en un solo lugar.",
     "createBudget": "Crear Presupuesto",

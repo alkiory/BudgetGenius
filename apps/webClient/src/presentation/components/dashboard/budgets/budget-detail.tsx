@@ -7,6 +7,7 @@ import {
   BudgetType,
 } from "@domain/dashboard/budgets/budget.entity";
 import Loader from "@presentation/components/loader";
+import { Plus } from "@presentation/components/ui/animated-icons";
 import { Button } from "@presentation/components/ui/button";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import {
@@ -16,7 +17,6 @@ import {
   infoToast,
 } from "@presentation/utils/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "@presentation/components/ui/animated-icons";
 import { useState, useMemo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
@@ -46,6 +46,10 @@ export function BudgetDetail({
   const queryClient = useQueryClient();
 
   const activeBudget = selectedBudget?.id;
+  const isBudgetOwner =
+    !selectedBudget?.owner ||
+    selectedBudget.owner.userId == null ||
+    selectedBudget.owner.userId === user?.id;
 
   const [newCategory, setNewCategory] = useState<{
     name: string;
@@ -61,7 +65,9 @@ export function BudgetDetail({
     isLoading,
     refetch: refetchCategories,
   } = useFetchBudgetCategories({
-    budgetId: Number(activeBudget),
+    // Shared budgets already carry their categories in the family list; the
+    // owner-scoped categories endpoint would 404 for a member.
+    budgetId: isBudgetOwner ? Number(activeBudget) : 0,
     name: undefined,
   });
 
@@ -71,6 +77,7 @@ export function BudgetDetail({
       queryKey: ["budgetCategories", activeBudget],
     });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["budgets"] });
   }, [queryClient, activeBudget]);
 
   // Funciones de mutación optimizadas con useCallback
@@ -89,13 +96,18 @@ export function BudgetDetail({
   const handleMutationErrorDetailed = useCallback(
     (error: unknown, operation: string) => {
       const err = error as {
-        response?: { data?: { message?: string | string[] } };
+        response?: {
+          status?: number;
+          data?: { message?: string | string[] };
+        };
         message?: string;
       };
       const message =
-        err?.response?.data?.message ||
-        err?.message ||
-        t("budgets.categoryError");
+        err?.response?.status === 403
+          ? t("budgets.ownerOnlyAction")
+          : err?.response?.data?.message ||
+            err?.message ||
+            t("budgets.categoryError");
       const errorMsg = Array.isArray(message) ? message[0] : message;
       errorToast(errorMsg, 5000, `budget-category-${operation}`);
     },
@@ -154,6 +166,13 @@ export function BudgetDetail({
 
   const budgetType: BudgetType = selectedBudget?.type ?? "spending";
   const isSavings = budgetType === "savings";
+  // The categories endpoint is owner-scoped. A shared budget already carries
+  // its categories in the family list, so use those instead of showing an
+  // empty detail and hiding the contribution controls.
+  const displayedCategories =
+    !isBudgetOwner && selectedBudget?.categories?.length
+      ? selectedBudget.categories
+      : categoryBudgets;
   const targetCurrency = (userSettings?.settings?.currency ||
     "EUR") as Currency;
   const amountLabel = isSavings
@@ -169,7 +188,7 @@ export function BudgetDetail({
 
   const chartData = useMemo(
     () =>
-      categoryBudgets?.map((c) => ({
+      displayedCategories?.map((c) => ({
         name: t(`categories.${c.name.toLowerCase()}`, {
           defaultValue: c.name,
         }),
@@ -177,7 +196,7 @@ export function BudgetDetail({
         spent: c.spent,
         percentUsed: c.allocated > 0 ? (c.spent / c.allocated) * 100 : 0,
       })) || [],
-    [categoryBudgets, t],
+    [displayedCategories, t],
   );
 
   // Adds a manual amount on top of the existing manual baseline. For
@@ -186,7 +205,7 @@ export function BudgetDetail({
   // mutated here — the API layers it on top at read time.
   const onAddManualAmount = useCallback(
     (categoryId: number, amount: number) => {
-      const category = categoryBudgets?.find((c) => c.id === categoryId);
+      const category = displayedCategories?.find((c) => c.id === categoryId);
       if (!category) return;
 
       // Legacy API responses have no manualSpent: derive it from the
@@ -224,12 +243,13 @@ export function BudgetDetail({
       }
       updateBudgetCategory({ id: categoryId, manualSpent: newManual });
     },
-    [updateBudgetCategory, categoryBudgets, t, isSavings, targetCurrency],
+    [updateBudgetCategory, displayedCategories, t, isSavings, targetCurrency],
   );
 
   const handleAddCategoryClick = useCallback(() => {
+    if (!isBudgetOwner) return;
     setIsAddingCategory((prevState) => !prevState);
-  }, []);
+  }, [isBudgetOwner]);
 
   const handleNewCategoryChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -244,7 +264,7 @@ export function BudgetDetail({
   }, []);
 
   const handleAddCategorySubmit = useCallback(() => {
-    if (!user || !activeBudget) return;
+    if (!isBudgetOwner || !user || !activeBudget) return;
 
     const categoryName = newCategory.name.trim();
     if (categoryName === "") return;
@@ -265,13 +285,14 @@ export function BudgetDetail({
       manualSpent: 0,
       spent: 0,
     });
-  }, [user, activeBudget, newCategory, addBudgetCategory]);
+  }, [isBudgetOwner, user, activeBudget, newCategory, addBudgetCategory]);
 
   const onDeleteCategoryHandler = useCallback(
     (categoryToDelete: BudgetCategory) => {
+      if (!isBudgetOwner) return;
       deleteBudgetCategory(categoryToDelete.id as number);
     },
-    [deleteBudgetCategory],
+    [deleteBudgetCategory, isBudgetOwner],
   );
 
   const handleEditBudgetClick = useCallback(() => {
@@ -304,6 +325,8 @@ export function BudgetDetail({
         endDate={selectedBudget?.endDate ?? new Date()}
         period={selectedBudget?.period ?? ""}
         handleEditBudgetClick={handleEditBudgetClick}
+        canManage={isBudgetOwner}
+        ownerName={selectedBudget?.owner?.name}
       />
 
       {/* Budget Summary */}
@@ -324,20 +347,22 @@ export function BudgetDetail({
           <h3 className="text-lg font-medium">
             {t("common.budgetCategories")}
           </h3>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1"
-            onClick={handleAddCategoryClick}
-          >
-            <Plus className="h-4 w-4" />
-            {isSavings
-              ? t("budgets.addSavingsCategory")
-              : t("budgets.addCategory")}
-          </Button>
+          {isBudgetOwner && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1"
+              onClick={handleAddCategoryClick}
+            >
+              <Plus className="h-4 w-4" />
+              {isSavings
+                ? t("budgets.addSavingsCategory")
+                : t("budgets.addCategory")}
+            </Button>
+          )}
         </div>
 
-        {isAddingCategory && (
+        {isBudgetOwner && isAddingCategory && (
           <AddBudgetCategory
             name={newCategory.name}
             allocated={newCategory.allocatedText}
@@ -349,10 +374,11 @@ export function BudgetDetail({
         )}
 
         {/* list of categories */}
-        {categoryBudgets && categoryBudgets?.length > 0 ? (
+        {displayedCategories && displayedCategories.length > 0 ? (
           <BudgetCategoryList
-            categoryBudgets={categoryBudgets}
+            categoryBudgets={displayedCategories}
             budgetType={budgetType}
+            canManage={isBudgetOwner}
             onAddManualAmount={onAddManualAmount}
             onDeleteCategoryHandler={onDeleteCategoryHandler}
           />

@@ -84,8 +84,14 @@ export default function BudgetsPage() {
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       setIsModalOpen(false);
     },
-    onError: () => {
-      errorToast(t("budgets.deleteError"), 3000, "budget-delete");
+    onError: (error: unknown) => {
+      const forbidden =
+        (error as { response?: { status?: number } })?.response?.status === 403;
+      errorToast(
+        forbidden ? t("budgets.ownerOnlyAction") : t("budgets.deleteError"),
+        3000,
+        "budget-delete",
+      );
     },
   });
 

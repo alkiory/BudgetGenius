@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.34",
+    date: "2026-12-07",
+    highlight: true,
+    title: {
+      en: "Shared budgets respect who created them",
+      es: "Los presupuestos compartidos respetan a quien los creó",
+    },
+    description: {
+      en: "When a family member opens a budget someone else created, the app now explains who can edit or delete it, hides those actions, and keeps the contribution buttons available. If an edit is attempted anyway, the message says clearly that only the creator can change the structure, while you can still add expenses.",
+      es: "Cuando un miembro de la familia abre un presupuesto creado por otra persona, la app ahora explica quién puede editarlo o eliminarlo, oculta esas acciones y mantiene disponibles los botones para aportar. Si aun así se intenta editar, el mensaje dice claramente que solo el creador puede cambiar la estructura, mientras tú puedes seguir añadiendo gastos.",
+    },
+  },
+  {
     version: "1.33",
     date: "2026-12-06",
-    highlight: true,
     title: {
       en: "Your dashboard now follows the month",
       es: "Tu panel ahora sigue el mes",

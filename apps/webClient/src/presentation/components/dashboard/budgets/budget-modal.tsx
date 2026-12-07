@@ -11,7 +11,11 @@ const budgetErrorMessage = (
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   error: any,
   fallback: string,
+  forbiddenMessage?: string,
 ): string => {
+  if (error?.response?.status === 403 && forbiddenMessage) {
+    return forbiddenMessage;
+  }
   const data = error?.response?.data;
   const apiMessage = Array.isArray(data?.message)
     ? data.message[0]
@@ -87,7 +91,11 @@ export function BudgetModal({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     onError: (error: any) => {
       errorToast(
-        budgetErrorMessage(error, t("budgets.updateError")),
+        budgetErrorMessage(
+          error,
+          t("budgets.updateError"),
+          t("budgets.ownerOnlyAction"),
+        ),
         5000,
         "budget-update",
       );

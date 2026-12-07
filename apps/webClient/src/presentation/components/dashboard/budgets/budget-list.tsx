@@ -103,6 +103,13 @@ export function BudgetList({
             const isOverBudget =
               !isSavings && budget.totalSpent > budget.totalAllocated;
             const isActiveBudget = activeBudget?.id === budget.id;
+            // Shared budgets are read-only for their members: only the
+            // creator can edit or delete them, while contributions stay
+            // available from the detail view.
+            const canManage =
+              !budget.owner ||
+              budget.owner.userId == null ||
+              budget.owner.userId === currentUser?.id;
 
             let borderClasses =
               "border-slate-200/90 bg-white/85 shadow-[0_18px_45px_-30px_rgb(15_23_42_/_0.35)] backdrop-blur hover:border-teal-400/40 dark:border-white/[0.08] dark:bg-white/[0.03] dark:shadow-[0_24px_60px_-32px_rgb(0_0_0_/_0.95)] dark:hover:border-teal-400/30";
@@ -135,30 +142,32 @@ export function BudgetList({
                       {budget.name}
                     </h3>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditBudget(budget);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteBudget(budget.id);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  {canManage && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditBudget(budget);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteBudget(budget.id);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-slate-500 dark:text-slate-400">

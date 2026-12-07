@@ -303,6 +303,9 @@
   },
   "budgets": {
     "sharedBy": "Shared by {{name}}",
+    "ownerOnlyHint": "Only {{owner}} can edit or delete this budget. You can still add expenses.",
+    "ownerOnlyHintGeneric": "Only the creator can edit or delete this budget. You can still add expenses.",
+    "ownerOnlyAction": "You do not have permission to edit or delete this budget: only the person who created it can. You can still add expenses.",
     "title": "Budgets",
     "description": "Plan your spending and savings goals in one place.",
     "createBudget": "Create Budget",
