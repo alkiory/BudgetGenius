@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   BudgetRepository,
@@ -26,6 +27,7 @@ import { User } from '@domain/user/user.entity';
 import { Transaction } from '@domain/dashboard/transaction.entity';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { FamilyScopeService } from '@application/group/family-scope.service';
+import { GroupEventsService } from '@application/group/group-events.service';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { ContributeSavingsDto } from '../dto/contribute-savings.dto';
 
@@ -55,6 +57,10 @@ export class BudgetService {
     private readonly logger: LoggingService,
     private readonly dataSource: DataSource,
     private readonly family: FamilyScopeService,
+    // Optional only for the small unit tests that build this service by hand;
+    // the DashboardModule always provides it through the imported GroupModule.
+    @Optional()
+    private readonly familyEvents?: GroupEventsService,
   ) {}
 
   async createBudget(userId: number, dto: CreateBudgetDto): Promise<Budget> {
@@ -99,7 +105,7 @@ export class BudgetService {
       updatedAt: new Date(),
     });
 
-    return this.repo.createBudget({
+    const created = await this.repo.createBudget({
       ...dto,
       type: budgetType,
       goalKey: dto.goalKey ?? null,
@@ -109,6 +115,8 @@ export class BudgetService {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
+    await this.notifyFamilyBudgetChanged(userId);
+    return created;
   }
 
   /**
@@ -137,7 +145,7 @@ export class BudgetService {
       throw new BadRequestException('Date must be a calendar day');
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       // Explicit joins: the nested `where` on two relation levels does not
       // add the join reliably, and a missing join made every contribution
       // look like a foreign category (404).
@@ -230,6 +238,8 @@ export class BudgetService {
 
       return { transaction, category, budget };
     });
+    await this.notifyFamilyBudgetChanged(userId);
+    return result;
   }
 
   async createBudgetCategory({
@@ -287,6 +297,7 @@ export class BudgetService {
             `${(recalcErr as Error)?.message ?? recalcErr}`,
         );
       }
+      await this.notifyFamilyBudgetChanged(userId);
       return created;
     } catch (err) {
       if (
@@ -476,6 +487,7 @@ export class BudgetService {
         `Unassigned expense ${transactionId} not found`,
       );
     }
+    await this.notifyFamilyBudgetChanged(userId);
     return { id: transactionId, budgetCategoryId };
   }
 
@@ -710,7 +722,7 @@ export class BudgetService {
       };
     }) as BudgetCategory[];
 
-    return this.repo.updateBudget(
+    const updated = await this.repo.updateBudget(
       {
         ...dto,
         categories: updatedCategories,
@@ -718,6 +730,8 @@ export class BudgetService {
       },
       userId,
     );
+    await this.notifyFamilyBudgetChanged(userId);
+    return updated;
   }
 
   async updateBudgetCategory(
@@ -769,6 +783,7 @@ export class BudgetService {
 
     // Recalculate the parent budget's totalSpent after category update
     await this.recalculateBudgetTotalSpent(category.budget.id, userId);
+    await this.notifyFamilyBudgetChanged(userId);
 
     return updatedCategory;
   }
@@ -856,6 +871,7 @@ export class BudgetService {
         );
       }
     }
+    await this.notifyFamilyBudgetChanged(userId);
 
     return { message: 'Category deleted successfully' };
   }
@@ -869,6 +885,29 @@ export class BudgetService {
 
     // Repo scopes the DELETE statement by userId; same no-op semantics as
     // deleteBudgetCategory for foreign ids.
-    return this.repo.deleteBudget(id, userId);
+    await this.repo.deleteBudget(id, userId);
+    await this.notifyFamilyBudgetChanged(userId);
+  }
+
+  /**
+   * Wakes the other devices of a family after a budget write.
+   *
+   * Same contract as the ledger's nudge: a budget is listed for the family
+   * while its owner shares budgets, so the members watching it must refetch
+   * without a reload. The stream is an accelerator, never the source of truth
+   * — the sync revision already folds in the shared budgets and their
+   * categories — and a notification failure must not turn a committed budget
+   * into an error for its author.
+   */
+  private async notifyFamilyBudgetChanged(userId: number): Promise<void> {
+    if (!this.familyEvents) return;
+    try {
+      const groupId = await this.family.groupIdForSharing?.(userId, 'budgets');
+      if (groupId !== null && groupId !== undefined) {
+        this.familyEvents.publish(groupId, 'data');
+      }
+    } catch {
+      // Best effort: the revision poll is the safety net.
+    }
   }
 }
