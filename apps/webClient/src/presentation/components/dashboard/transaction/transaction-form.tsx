@@ -1,4 +1,5 @@
 import { useDecimalInput } from "@adapters/hooks/useDecimalInput";
+import { useFetchFamily } from "@adapters/query/family";
 import { RootState } from "@adapters/store/rootStore";
 import {
   DEFAULT_TRANSACTION_CATEGORIES,
@@ -8,6 +9,7 @@ import {
   TransactionPatch,
 } from "@domain/dashboard/transactions/transaction.entity";
 import { Button } from "@presentation/components/ui/button";
+import { Checkbox } from "@presentation/components/ui/checkbox";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
 import { Select } from "@presentation/components/ui/select";
@@ -57,7 +59,12 @@ export function TransactionForm({
     description: "",
     amount: undefined as unknown as number,
     recurrence: null,
+    isShared: false,
   });
+
+  // A movement is only shared when there is a family to share it with, so the
+  // switch stays hidden for everybody else.
+  const { data: family } = useFetchFamily();
 
   const amountInput = useDecimalInput({
     initial: undefined,
@@ -141,6 +148,7 @@ export function TransactionForm({
       description: formData.description,
       amount: signedAmount,
       recurrence,
+      isShared: formData.isShared ?? false,
     });
   };
 
@@ -157,6 +165,7 @@ export function TransactionForm({
       description: transaction.description,
       amount: currencyService.roundAmount(abs, targetCurrency),
       recurrence: transaction.recurrence ?? null,
+      isShared: transaction.isShared ?? false,
     });
     // Amounts are persisted without currency conversion, so seed the
     // editor with the stored magnitude, rounded to two decimals. Only
@@ -289,6 +298,29 @@ export function TransactionForm({
           {t("transactions.amountHint")}
         </p>
       </div>
+
+      {family && (
+        <div className="space-y-1 rounded-xl border border-slate-200/80 p-3 dark:border-white/10">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="isShared"
+              checked={formData.isShared ?? false}
+              onChange={(event) =>
+                setFormData((previous) => ({
+                  ...previous,
+                  isShared: event.target.checked,
+                }))
+              }
+            />
+            <Label htmlFor="isShared">
+              {t("transactions.shareWithGroup")}
+            </Label>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {t("transactions.shareWithGroupHint")}
+          </p>
+        </div>
+      )}
 
       {transactionType === "income" && (
         <div className="space-y-2">

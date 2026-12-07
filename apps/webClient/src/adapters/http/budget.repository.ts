@@ -9,8 +9,10 @@ import {
 import api from "@infrastructure/api.config";
 
 export const HttpBudgetRepository: BudgetRepository = {
-  async getAll() {
-    const response = await api.get("/budgets");
+  async getAll(scope) {
+    const response = await api.get("/budgets", {
+      params: scope === "group" ? { scope } : undefined,
+    });
     return response.data;
   },
 

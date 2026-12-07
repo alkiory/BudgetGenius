@@ -55,6 +55,7 @@ describe('OverviewService - recent summary', () => {
           provide: FamilyScopeService,
           useValue: {
             visibleUserIds: jest.fn(async (id: number) => [id]),
+            groupMemberIds: jest.fn(async () => [42]),
             ratesFor: jest.fn(),
           },
         },
@@ -95,6 +96,7 @@ describe('OverviewService - recent summary', () => {
       [42],
       expect.any(String),
       expect.any(String),
+      false,
     );
   });
 
@@ -106,7 +108,24 @@ describe('OverviewService - recent summary', () => {
       limit: 25,
       userId: 42,
       userIds: [42],
+      sharedOnly: false,
     });
+  });
+
+  it('should read only the published rows when the family panel asks for them', async () => {
+    (service as any).family.groupMemberIds.mockResolvedValue([42, 7]);
+
+    await service.getRecentSummary(42, 25, {}, 'group');
+
+    expect(txRepo.findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: [42, 7], sharedOnly: true }),
+    );
+    expect(repo.getAggregate).toHaveBeenCalledWith(
+      [42, 7],
+      expect.any(String),
+      expect.any(String),
+      true,
+    );
   });
 
   it('should pass caller-provided limit through unchanged', async () => {
@@ -116,6 +135,7 @@ describe('OverviewService - recent summary', () => {
       limit: 50,
       userId: 1,
       userIds: [1],
+      sharedOnly: false,
     });
   });
 

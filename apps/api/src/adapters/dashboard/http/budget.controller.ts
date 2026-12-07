@@ -42,10 +42,22 @@ export class BudgetController {
   constructor(private svc: BudgetService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all budgets for current user' })
+  @ApiOperation({
+    summary: 'List budgets for the caller or for their family panel',
+  })
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    enum: ['personal', 'group'],
+    description:
+      'personal (default) lists the caller\'s own budgets; group lists the budgets a family member published.',
+  })
   @ApiResponse({ status: 200, type: [Budget] })
-  getAll(@Req() req) {
-    return this.svc.getBudgets(req.user.userId);
+  getAll(@Req() req, @Query('scope') scope?: string) {
+    return this.svc.getBudgets(
+      req.user.userId,
+      scope === 'group' ? scope : 'personal',
+    );
   }
 
   @Get('categories')

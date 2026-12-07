@@ -63,6 +63,7 @@ import { SunIcon as SunGlyph } from "@animateicons/react/lucide/sun-icon";
 import { Trash2Icon as Trash2Glyph } from "@animateicons/react/lucide/trash-2-icon";
 import { TrendingUpIcon as TrendingUpGlyph } from "@animateicons/react/lucide/trending-up-icon";
 import { UserIcon as UserGlyph } from "@animateicons/react/lucide/user-icon";
+import { UsersIcon as UsersGlyph } from "@animateicons/react/lucide/users-icon";
 import { UtensilsIcon as UtensilsGlyph } from "@animateicons/react/lucide/utensils-icon";
 import { WalletIcon as WalletGlyph } from "@animateicons/react/lucide/wallet-icon";
 import { WifiIcon as WifiGlyph } from "@animateicons/react/lucide/wifi-icon";
@@ -137,6 +138,7 @@ const Sun = createAnimatedIcon(SunGlyph);
 const Trash2 = createAnimatedIcon(Trash2Glyph);
 const TrendingUp = createAnimatedIcon(TrendingUpGlyph);
 const User = createAnimatedIcon(UserGlyph);
+const Users = createAnimatedIcon(UsersGlyph);
 const Utensils = createAnimatedIcon(UtensilsGlyph);
 const Wallet = createAnimatedIcon(WalletGlyph);
 const Wifi = createAnimatedIcon(WifiGlyph);
@@ -216,6 +218,7 @@ export {
   Trash2,
   TrendingUp,
   User,
+  Users,
   Utensils,
   Wallet,
   Wifi,

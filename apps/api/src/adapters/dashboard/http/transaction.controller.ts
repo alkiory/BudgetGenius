@@ -192,6 +192,13 @@ export class TransactionController {
     enum: ['income', 'expense'],
     example: 'income',
   })
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    enum: ['personal', 'group'],
+    description:
+      'personal (default) lists the caller\'s own rows; group lists the rows a family member published.',
+  })
   @ApiResponse({
     status: 200,
     description: 'Transactions retrieved successfully',
@@ -223,6 +230,7 @@ export class TransactionController {
     @Query('offset') offset = 0,
     @Query('limit') limit = 50,
     @Query('type') type?: 'income' | 'expense',
+    @Query('scope') scope?: string,
   ) {
     const userId = req.user.userId;
     return this.transactionService.getTransactionsByUser({
@@ -230,6 +238,7 @@ export class TransactionController {
       offset,
       limit,
       type,
+      scope: scope === 'group' ? 'group' : 'personal',
     });
   }
   /**

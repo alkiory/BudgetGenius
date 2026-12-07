@@ -57,9 +57,14 @@ export class OverviewController {
     @Req() req,
     @Query('start') start?: string,
     @Query('end') end?: string,
+    @Query('scope') scope?: string,
   ) {
     const { userId } = req.user;
-    return this.overviewSvc.getOverview(userId, { start, end });
+    return this.overviewSvc.getOverview(
+      userId,
+      { start, end },
+      scope === 'group' ? 'group' : 'personal',
+    );
   }
 
   @Get('expense-breakdown')
@@ -119,6 +124,13 @@ export class OverviewController {
   })
   @ApiQuery({ name: 'start', required: false, example: '2026-12-01' })
   @ApiQuery({ name: 'end', required: false, example: '2026-12-31' })
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    enum: ['personal', 'group'],
+    description:
+      'personal (default) sums the caller\'s own rows; group sums the rows their family published.',
+  })
   @ApiResponse({
     status: 200,
     schema: {
@@ -146,10 +158,13 @@ export class OverviewController {
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
     @Query('start') start?: string,
     @Query('end') end?: string,
+    @Query('scope') scope?: string,
   ) {
-    return this.overviewSvc.getRecentSummary(req.user.userId, limit ?? 50, {
-      start,
-      end,
-    });
+    return this.overviewSvc.getRecentSummary(
+      req.user.userId,
+      limit ?? 50,
+      { start, end },
+      scope === 'group' ? 'group' : 'personal',
+    );
   }
 }

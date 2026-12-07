@@ -42,6 +42,7 @@ export enum RoutePaths {
   // Dashboard
   App = "/app",
   Dashboard = "dashboard",
+  GroupDashboard = "dashboard/group",
   Onboarding = "onboarding",
   Transactions = "dashboard/transactions",
   Reports = "dashboard/reports",
@@ -78,6 +79,7 @@ export enum RoutePaths {
  */
 export const APP_PATHS = {
   dashboard: `${RoutePaths.App}/${RoutePaths.Dashboard}`,
+  groupDashboard: `${RoutePaths.App}/${RoutePaths.GroupDashboard}`,
   transactions: `${RoutePaths.App}/${RoutePaths.Transactions}`,
   cards: `${RoutePaths.App}/${RoutePaths.Cards}`,
   payments: `${RoutePaths.App}/${RoutePaths.Payments}`,

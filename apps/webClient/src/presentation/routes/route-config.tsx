@@ -60,6 +60,9 @@ import SuperAdminGuard from "./superadmin-guard";
 const DashboardPage = lazy(
   () => import("@presentation/pages/dashboard/dashboardPage"),
 );
+const GroupDashboardPage = lazy(
+  () => import("@presentation/pages/dashboard/groupDashboardPage"),
+);
 const OnboardingPage = lazy(
   () => import("@presentation/pages/onboarding/onboardingPage"),
 );
@@ -200,6 +203,12 @@ const RouteConfig = () => {
               path={RoutePaths.Dashboard}
               loader={LoadingPage}
               element={<DashboardPage />}
+            />
+            {/* Only group members have anything to see here; the page
+                itself explains how to join one. */}
+            <Route
+              path={RoutePaths.GroupDashboard}
+              element={<GroupDashboardPage />}
             />
             <Route
               path={RoutePaths.Transactions}

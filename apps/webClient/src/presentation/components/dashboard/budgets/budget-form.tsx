@@ -1,3 +1,4 @@
+import { useFetchFamily } from "@adapters/query/family";
 import { RootState } from "@adapters/store/rootStore";
 import {
   Budget,
@@ -7,6 +8,7 @@ import {
   periodTranslationKey,
 } from "@domain/dashboard/budgets/budget.entity";
 import { Button } from "@presentation/components/ui/button";
+import { Checkbox } from "@presentation/components/ui/checkbox";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
 import { Select } from "@presentation/components/ui/select";
@@ -40,6 +42,10 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
   });
 
   const [categories, setCategories] = useState<BudgetCategory[]>([]);
+
+  // Only a group asks the question: with no family there is nowhere to share
+  // a budget, so the switch would be a dead control.
+  const { data: family } = useFetchFamily();
 
   const isSavings = formData.type === "savings";
   const amountLabel = isSavings
@@ -277,6 +283,29 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
             />
           </div>
         </div>
+
+        {family && (
+          <div className="space-y-1 rounded-lg border border-slate-200 p-3 dark:border-white/10">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="isShared"
+                checked={formData.isShared ?? false}
+                onChange={(event) =>
+                  setFormData((previous) => ({
+                    ...previous,
+                    isShared: event.target.checked,
+                  }))
+                }
+              />
+              <Label htmlFor="isShared">
+                {t("budgets.shareWithGroup")}
+              </Label>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t("budgets.shareWithGroupHint")}
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="space-y-4">

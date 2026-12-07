@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.37",
+    date: "2026-12-08",
+    highlight: true,
+    title: {
+      en: "Your family now has its own panel",
+      es: "Tu familia ya tiene su propio panel",
+    },
+    description: {
+      en: "Your panel shows your numbers and only your numbers again: joining a family no longer mixes anyone else's movements into your totals. When you belong to a family, a Group panel appears in the menu with what its members share: the budgets and movements they marked as shared. Tick Share with group when you create a budget or a movement and it appears there, and only there.",
+      es: "Tu panel vuelve a mostrar tus números y solo los tuyos: entrar en una familia ya no mezcla los movimientos de nadie más en tus totales. Cuando perteneces a una familia, aparece un Panel del grupo en el menú con lo que comparten sus miembros: los presupuestos y movimientos que marcaron para compartir. Marca «Compartir con el grupo» al crear un presupuesto o un movimiento y aparecerá ahí, y solo ahí.",
+    },
+  },
+  {
     version: "1.36",
     date: "2026-12-07",
-    highlight: true,
     title: {
       en: "Every movement says whether it is income or expense",
       es: "Cada movimiento dice si es ingreso o gasto",

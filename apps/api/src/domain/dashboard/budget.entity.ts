@@ -46,8 +46,10 @@ export class Budget {
   @Column({ type: 'varchar', length: 64, nullable: true })
   goalKey?: string | null;
 
-  @Column({ type: 'boolean', default: false })
-  isShared: boolean;
+  // Optional in the type so the many fixtures and partial reads that predate
+  // the column keep compiling; the column itself is NOT NULL with a default.
+  @Column({ type: 'boolean', default: false, nullable: false })
+  isShared?: boolean;
 
   @Column('numeric', {
     transformer: {

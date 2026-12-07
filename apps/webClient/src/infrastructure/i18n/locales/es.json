@@ -239,6 +239,8 @@
     "addMovement": "Registrar un movimiento"
   },
   "transactions": {
+    "shareWithGroup": "Compartir con el grupo",
+    "shareWithGroupHint": "Aparecerá en el panel del grupo. Tu panel personal no cambia.",
     "title": "Transacciones",
     "member": "Miembro",
     "description": "Descripción",
@@ -296,6 +298,8 @@
     }
   },
   "budgets": {
+    "shareWithGroup": "Compartir con el grupo",
+    "shareWithGroupHint": "El grupo podrá ver este presupuesto y sus gastos. Solo tú puedes editarlo.",
     "sharedBy": "Compartido por {{name}}",
     "ownerOnlyHint": "Solo {{owner}} puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
     "ownerOnlyHintGeneric": "Solo el creador puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
@@ -793,7 +797,16 @@
     "saving": "Guardando…",
     "cancel": "Cancelar"
   },
+  "groupDashboard": {
+    "title": "Panel del grupo",
+    "description": "Lo que comparten {{family}} y tú. Aquí solo aparecen los movimientos y presupuestos marcados para compartir.",
+    "notInGroupTitle": "Todavía no estás en un grupo",
+    "notInGroupBody": "Crea un grupo o únete con un código para ver aquí lo que compartan sus miembros.",
+    "notInGroupCta": "Ir a Familia",
+    "howToShare": "Marca «Compartir con el grupo» al crear un movimiento o un presupuesto para que aparezca en este panel. Tu panel personal sigue mostrando solo lo tuyo."
+  },
   "sidebar": {
+    "groupDashboard": "Panel del grupo",
     "family": "Familia",
     "investments": "Inversiones",
     "savings": "Ahorros",

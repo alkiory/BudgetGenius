@@ -28,6 +28,7 @@ import { User } from '@domain/user/user.entity';
 import { Transaction } from '@domain/dashboard/transaction.entity';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { FamilyScopeService } from '@application/group/family-scope.service';
+import { DashboardScope, isGroupScope } from './dashboard-scope';
 import { GroupEventsService } from '@application/group/group-events.service';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { ContributeSavingsDto } from '../dto/contribute-savings.dto';
@@ -318,22 +319,24 @@ export class BudgetService {
     }
   }
 
-  async getBudgets(userId: number): Promise<Array<OwnedRow<Budget>>> {
+  async getBudgets(
+    userId: number,
+    scope: DashboardScope = 'personal',
+  ): Promise<Array<OwnedRow<Budget>>> {
     const user = await this.userRepo.findById(userId);
 
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    // Two lists, because the flags are independent: which budgets are shown
-    // and whose ledger rows feed their progress. A member who publishes
-    // budgets but keeps transactions private shows their allocations and
-    // manual baselines, never the spending behind them.
-    const [budgetUserIds, transactionUserIds] = await Promise.all([
-      this.family.visibleUserIds(userId, 'budgets'),
-      this.family.visibleUserIds(userId, 'transactions'),
-    ]);
-    const budgets = await this.repo.findByUsers(budgetUserIds);
+    // The budgets page is the caller's own plan. The family panel lists the
+    // budgets a member published, and their progress is fed by the same
+    // members' entries — the two surfaces never mix again.
+    const group = isGroupScope(scope);
+    const groupIds = group ? await this.family.groupMemberIds(userId) : [];
+    const budgetUserIds = groupIds.length ? groupIds : [userId];
+    const transactionUserIds = budgetUserIds;
+    const budgets = await this.repo.findByUsers(budgetUserIds, group);
 
     if (budgets.length === 0) {
       return [];

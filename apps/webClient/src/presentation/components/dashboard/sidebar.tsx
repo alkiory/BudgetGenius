@@ -2,6 +2,7 @@ import { clearAuthAndStateForLogout } from "@adapters/auth/clearAuthAndStateForL
 import { useSidebar } from "@adapters/hooks/sidebarContext";
 import { useMobile } from "@adapters/hooks/useMobile";
 import { useCatalogEntries } from "@adapters/query/catalog";
+import { useFetchFamily } from "@adapters/query/family";
 import { RootState } from "@adapters/store/rootStore";
 import { logout } from "@application/auth/auth.service";
 import { AddTransactionModal } from "@presentation/components/dashboard/transaction/add-transaction-modal";
@@ -23,11 +24,12 @@ import {
   ChevronRight,
   Menu,
   User,
+  Users,
   Wallet,
 } from "@presentation/components/ui/animated-icons";
 import { catalogHref } from "@presentation/utils/catalog";
 import type { FeatureKey } from "@presentation/utils/featureSeen";
-import { RoutePaths } from "@presentation/utils/routes";
+import { APP_PATHS, RoutePaths } from "@presentation/utils/routes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -138,6 +140,10 @@ export function DashboardSidebar() {
   // entries (the route guard rejects them at `/app/catalog` too).
   const { data: catalogEntries } = useCatalogEntries();
 
+  // The family panel only exists for a member: with no family there is nothing
+  // shared to list, so the entry is not offered.
+  const { data: family } = useFetchFamily();
+
   const navItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const [activeIndicator, setActiveIndicator] = useState({
     top: 0,
@@ -178,8 +184,21 @@ export function DashboardSidebar() {
       : []),
   ];
 
+  const groupNavigation: NavItem[] = family
+    ? [
+        {
+          key: "group",
+          href: APP_PATHS.groupDashboard,
+          icon: Users,
+          i18nKey: "sidebar.groupDashboard",
+        },
+      ]
+    : [];
+
   const navigationItems: NavItem[] = [
-    ...navigation,
+    ...navigation.slice(0, 1),
+    ...groupNavigation,
+    ...navigation.slice(1),
     ...(isSuperAdmin ? catalogNavigation : []),
     ...(isSuperAdmin ? [superAdminNavigation] : []),
   ];

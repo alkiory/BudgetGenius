@@ -15,6 +15,7 @@ import { ImportTransactionItemDto } from '../dto/import-transactions.dto';
 import { FamilyScopeService } from '@application/group/family-scope.service';
 import { GroupEventsService } from '@application/group/group-events.service';
 import { TransactionExportFilters } from '@domain/dashboard/transaction-export-filters';
+import { DashboardScope, isGroupScope } from './dashboard-scope';
 
 /**
  * Money is stored with two decimals. Historical rows written by the
@@ -267,11 +268,13 @@ export class TransactionService {
     offset,
     limit,
     type,
+    scope = 'personal',
   }: {
     userId: number;
     offset: number;
     limit: number;
     type?: 'income' | 'expense';
+    scope?: DashboardScope;
   }) {
     // Verify user exists — `findById` returns null if not found
     const user = await this.userRepo.findById(userId);
@@ -279,9 +282,12 @@ export class TransactionService {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
-    // The ledger the caller is allowed to list: their own rows plus the ones
-    // their family published. Private members never enter the query.
-    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+    // The personal ledger is the caller's own rows. The family panel lists
+    // the members' rows, narrowed to the ones they published, so a private
+    // movement never shows up in somebody else's list.
+    const group = isGroupScope(scope);
+    const groupIds = group ? await this.family.groupMemberIds(userId) : [];
+    const userIds = groupIds.length ? groupIds : [userId];
 
     // Query the database directly instead of relying on an eager-loaded relation.
     // Phase 3 (T3.3): forward the optional `type` filter to the repository,
@@ -294,6 +300,7 @@ export class TransactionService {
       userId,
       userIds,
       type,
+      sharedOnly: group,
     });
 
     // The list can mix rows saved in other members' currencies. The reader
@@ -329,10 +336,11 @@ export class TransactionService {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
-    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+    // The export mirrors the table, and the table is the caller's own ledger.
+    const userIds = [userId];
 
     const rows = await this.transactionRepo.findForExport({
-      userIds: userIds.length ? userIds : [userId],
+      userIds,
       filters,
     });
 

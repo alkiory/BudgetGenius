@@ -239,6 +239,8 @@
     "addMovement": "Record a movement"
   },
   "transactions": {
+    "shareWithGroup": "Share with group",
+    "shareWithGroupHint": "It will appear in the group panel. Your personal panel is unchanged.",
     "title": "Transactions",
     "member": "Member",
     "description": "Description",
@@ -305,6 +307,8 @@
     "Annually": "Annually"
   },
   "budgets": {
+    "shareWithGroup": "Share with group",
+    "shareWithGroupHint": "The group can see this budget and its spending. Only you can edit it.",
     "sharedBy": "Shared by {{name}}",
     "ownerOnlyHint": "Only {{owner}} can edit or delete this budget. You can still add expenses.",
     "ownerOnlyHintGeneric": "Only the creator can edit or delete this budget. You can still add expenses.",
@@ -793,7 +797,16 @@
     "saving": "Saving…",
     "cancel": "Cancel"
   },
+  "groupDashboard": {
+    "title": "Group panel",
+    "description": "What you and {{family}} share. Only the movements and budgets marked as shared appear here.",
+    "notInGroupTitle": "You are not in a group yet",
+    "notInGroupBody": "Create a group or join one with a code to see what its members share here.",
+    "notInGroupCta": "Go to Family",
+    "howToShare": "Tick “Share with group” when you create a movement or a budget to list it here. Your personal panel keeps showing only your own."
+  },
   "sidebar": {
+    "groupDashboard": "Group panel",
     "family": "Family",
     "investments": "Investments",
     "savings": "Savings",

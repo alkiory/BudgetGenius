@@ -11,10 +11,17 @@ const settingsOf = () => ({
   getOrCreateSettings: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
 });
 
-const scopeOf = (overrides: Record<string, number[]> = {}) => ({
+/**
+ * The family a caller belongs to. `visibleUserIds` is kept because the shared
+ * budget contribution flow still resolves permissions through it; the
+ * dashboards use `groupMemberIds` and the per-row `isShared` flag instead.
+ */
+const familyOf = (members: number[] = [CALLER, SHARING_MEMBER]) => ({
   visibleUserIds: jest.fn(async (_userId: number, resource: string) =>
-    overrides[resource] ?? [CALLER, SHARING_MEMBER],
+    resource === 'budgets' ? [CALLER] : [CALLER, SHARING_MEMBER],
   ),
+  groupMemberIds: jest.fn(async () => members),
+  ratesFor: jest.fn().mockResolvedValue(new Map([[CALLER, 1]])),
 });
 
 function queryBuilder(result: unknown = {}) {
@@ -30,103 +37,119 @@ function queryBuilder(result: unknown = {}) {
   return builder;
 }
 
-describe('dashboard respects the sharing flags', () => {
-  it('sums only visible accounts in the overview', async () => {
-    const builder = queryBuilder({ income: '100', expenses: '-40' });
-    const dataSource = {
+const overviewService = (family: unknown, builder = queryBuilder(), repo = {}) =>
+  new OverviewService(
+    {
       getRepository: jest.fn(() => ({
         createQueryBuilder: jest.fn(() => builder),
       })),
-    };
-    const service = new OverviewService(
-      dataSource as never,
-      { getExpensesByCategory: jest.fn() } as never,
-      { findAndCount: jest.fn() } as never,
-      scopeOf() as never,
-      settingsOf() as never,
-    );
+    } as never,
+    {
+      getExpensesByCategory: jest.fn().mockResolvedValue([]),
+      getAggregate: jest.fn().mockResolvedValue({ income: 0, expense: 0, net: 0 }),
+      ...repo,
+    } as never,
+    { findAndCount: jest.fn().mockResolvedValue({ transactions: [], meta: {} }) } as never,
+    family as never,
+    settingsOf() as never,
+  );
+
+describe('the personal dashboard never mixes the family ledger', () => {
+  it('sums only the caller in the overview', async () => {
+    const builder = queryBuilder({ income: '100', expenses: '-40' });
+    const service = overviewService(familyOf(), builder);
 
     await service.getOverview(CALLER);
 
     const [, params] = builder.where.mock.calls[0];
-    expect(params.userIds).toEqual([CALLER, SHARING_MEMBER]);
-    // The private member never reaches the SQL.
+    expect(params.userIds).toEqual([CALLER]);
+    // Neither a sharing nor a private relative reaches the SQL.
+    expect(params.userIds).not.toContain(SHARING_MEMBER);
     expect(params.userIds).not.toContain(PRIVATE_MEMBER);
   });
 
-  it('keeps the expense breakdown on the same accounts', async () => {
-    const repo = {
-      getExpensesByCategory: jest.fn().mockResolvedValue([]),
-      getAggregate: jest.fn(),
-    };
-    const service = new OverviewService(
-      { getRepository: jest.fn() } as never,
-      repo as never,
-      { findAndCount: jest.fn() } as never,
-      scopeOf() as never,
-      settingsOf() as never,
-    );
+  it('keeps the expense breakdown on the caller', async () => {
+    const repo = { getExpensesByCategory: jest.fn().mockResolvedValue([]) };
+    const service = overviewService(familyOf(), queryBuilder(), repo);
 
     await service.getExpenseBreakdown(CALLER);
 
     expect(repo.getExpensesByCategory).toHaveBeenCalledWith(
-      [CALLER, SHARING_MEMBER],
+      [CALLER],
       expect.any(String),
       expect.any(String),
     );
   });
 
-  it('lists the recent slice from the visible accounts only', async () => {
+  it('lists the recent slice from the caller only', async () => {
     const repo = {
-      getExpensesByCategory: jest.fn(),
       getAggregate: jest.fn().mockResolvedValue({ income: 0, expense: 0, net: 0 }),
     };
-    const txRepo = {
-      findAndCount: jest.fn().mockResolvedValue({ transactions: [], meta: {} }),
-    };
-    const service = new OverviewService(
-      { getRepository: jest.fn() } as never,
-      repo as never,
-      txRepo as never,
-      scopeOf() as never,
-      settingsOf() as never,
-    );
+    const service = overviewService(familyOf(), queryBuilder(), repo);
+    const txRepo = (service as unknown as { txRepo: { findAndCount: jest.Mock } })
+      .txRepo;
 
     await service.getRecentSummary(CALLER, 20);
 
     expect(repo.getAggregate).toHaveBeenCalledWith(
-      [CALLER, SHARING_MEMBER],
+      [CALLER],
       expect.any(String),
       expect.any(String),
+      false,
     );
     expect(txRepo.findAndCount).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userIds: [CALLER, SHARING_MEMBER],
-      }),
+      expect.objectContaining({ userIds: [CALLER], sharedOnly: false }),
     );
   });
 });
 
-describe('lists respect the sharing flags', () => {
-  it('the transaction list asks for the visible accounts', async () => {
+describe('the family panel reads the published rows', () => {
+  it('covers every member and keeps only what they shared', async () => {
+    const builder = queryBuilder({ income: '100', expenses: '-40' });
+    const service = overviewService(
+      familyOf([CALLER, SHARING_MEMBER, PRIVATE_MEMBER]),
+      builder,
+    );
+
+    await service.getOverview(CALLER, {}, 'group');
+
+    const [, params] = builder.where.mock.calls[0];
+    expect(params.userIds).toEqual([CALLER, SHARING_MEMBER, PRIVATE_MEMBER]);
+    // The per-row flag is what narrows the panel, so a private movement of a
+    // member who is in the family still never shows up.
+    expect(
+      builder.andWhere.mock.calls.some(
+        ([clause]) => clause === 't."isShared" = true',
+      ),
+    ).toBe(true);
+  });
+
+  it('asks the transaction list for the shared rows only', async () => {
     const txRepo = {
       findAndCount: jest.fn().mockResolvedValue({ transactions: [], meta: {} }),
     };
     const service = new TransactionService(
       txRepo as never,
       { findById: jest.fn().mockResolvedValue({ id: CALLER }) } as never,
-      scopeOf() as never,
+      familyOf([CALLER, SHARING_MEMBER, PRIVATE_MEMBER]) as never,
     );
 
-    await service.getTransactionsByUser({ userId: CALLER, offset: 0, limit: 50 });
+    await service.getTransactionsByUser({
+      userId: CALLER,
+      offset: 0,
+      limit: 50,
+      scope: 'group',
+    });
 
     expect(txRepo.findAndCount).toHaveBeenCalledWith(
-      expect.objectContaining({ userIds: [CALLER, SHARING_MEMBER] }),
+      expect.objectContaining({
+        userIds: [CALLER, SHARING_MEMBER, PRIVATE_MEMBER],
+        sharedOnly: true,
+      }),
     );
-    expect(txRepo.findAndCount.mock.calls[0][0].userIds).not.toContain(PRIVATE_MEMBER);
   });
 
-  it('the budget list uses budgets visibility for rows and transactions visibility for progress', async () => {
+  it('lists the family budgets and feeds their progress from the members', async () => {
     const repo = {
       findByUsers: jest
         .fn()
@@ -136,10 +159,51 @@ describe('lists respect the sharing flags', () => {
       sumExpenseAmountsByBudget: jest.fn().mockResolvedValue([]),
       sumLinkedSavingsByCategory: jest.fn().mockResolvedValue([]),
     };
-    const family = {
-      visibleUserIds: jest.fn(async (_userId: number, resource: string) =>
-        resource === 'budgets' ? [CALLER] : [CALLER, SHARING_MEMBER],
-      ),
+    const service = new BudgetService(
+      repo as never,
+      repo as never,
+      { findById: jest.fn().mockResolvedValue({ id: CALLER }) } as never,
+      { log: jest.fn(), warn: jest.fn(), error: jest.fn() } as never,
+      {} as never,
+      familyOf([CALLER, SHARING_MEMBER]) as never,
+    );
+
+    await service.getBudgets(CALLER, 'group');
+
+    expect(repo.findByUsers).toHaveBeenCalledWith(
+      [CALLER, SHARING_MEMBER],
+      true,
+    );
+  });
+});
+
+describe('lists respect the personal scope by default', () => {
+  it('the transaction list asks for the caller only', async () => {
+    const txRepo = {
+      findAndCount: jest.fn().mockResolvedValue({ transactions: [], meta: {} }),
+    };
+    const service = new TransactionService(
+      txRepo as never,
+      { findById: jest.fn().mockResolvedValue({ id: CALLER }) } as never,
+      familyOf() as never,
+    );
+
+    await service.getTransactionsByUser({ userId: CALLER, offset: 0, limit: 50 });
+
+    expect(txRepo.findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: [CALLER], sharedOnly: false }),
+    );
+  });
+
+  it('the budget list lists only the caller’s budgets', async () => {
+    const repo = {
+      findByUsers: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 1, name: 'Casa', type: 'spending', categories: [] },
+        ]),
+      sumExpenseAmountsByBudget: jest.fn().mockResolvedValue([]),
+      sumLinkedSavingsByCategory: jest.fn().mockResolvedValue([]),
     };
     const service = new BudgetService(
       repo as never,
@@ -147,16 +211,13 @@ describe('lists respect the sharing flags', () => {
       { findById: jest.fn().mockResolvedValue({ id: CALLER }) } as never,
       { log: jest.fn(), warn: jest.fn(), error: jest.fn() } as never,
       {} as never,
-      family as never,
+      familyOf() as never,
     );
 
     await service.getBudgets(CALLER);
 
-    // Nobody else published budgets, so only the caller's rows are listed...
-    expect(repo.findByUsers).toHaveBeenCalledWith([CALLER]);
-    expect(repo.findByUsers.mock.calls[0][0]).not.toContain(PRIVATE_MEMBER);
-    // ...while the progress behind them follows the transaction flag.
-    expect(repo.sumExpenseAmountsByBudget).toHaveBeenCalledWith([CALLER, SHARING_MEMBER]);
-    expect(repo.sumLinkedSavingsByCategory).toHaveBeenCalledWith([CALLER, SHARING_MEMBER]);
+    expect(repo.findByUsers).toHaveBeenCalledWith([CALLER], false);
+    expect(repo.sumExpenseAmountsByBudget).toHaveBeenCalledWith([CALLER]);
+    expect(repo.sumLinkedSavingsByCategory).toHaveBeenCalledWith([CALLER]);
   });
 });

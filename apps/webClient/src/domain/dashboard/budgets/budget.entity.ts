@@ -92,6 +92,11 @@ export interface Budget {
   endDate: Date;
   totalAllocated: number;
   totalSpent: number;
+  /**
+   * Published to the family panel. Only checked offers the box, and only a
+   * group member is asked at all.
+   */
+  isShared?: boolean;
   categories: BudgetCategory[];
   /** Account the budget belongs to; relatives' rows carry their name. */
   owner?: {

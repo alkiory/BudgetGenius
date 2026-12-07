@@ -27,6 +27,7 @@ export class OverviewRepository {
     userIds: number[],
     start: string,
     end: string,
+    sharedOnly = false,
   ): Promise<{ name: string; value: number }[]> {
     return (
       this.ds
@@ -39,6 +40,7 @@ export class OverviewRepository {
         .where('tx.userId = ANY(:userIds)', { userIds })
         .andWhere('tx.date >= :start AND tx.date <= :end', { start, end })
         .andWhere('tx.amount < 0')
+        .andWhere(sharedOnly ? 'tx."isShared" = true' : 'TRUE')
         // Savings deposits are transfers: visible in the ledger, never spending.
         .andWhere(DEPOSIT_FILTER)
         .groupBy('tx.category')
@@ -58,6 +60,7 @@ export class OverviewRepository {
     userIds: number[],
     start: string,
     end: string,
+    sharedOnly = false,
   ): Promise<Array<TransactionAggregate & { userId: number }>> {
     const rows = await this.ds
       .getRepository(Transaction)
@@ -76,6 +79,7 @@ export class OverviewRepository {
       .where('tx.userId = ANY(:userIds)', { userIds })
       .andWhere('tx.date >= :start AND tx.date <= :end', { start, end })
       .andWhere(DEPOSIT_FILTER)
+      .andWhere(sharedOnly ? 'tx."isShared" = true' : 'TRUE')
       .groupBy('tx.userId')
       .getRawMany<{
         userId: string;
@@ -108,6 +112,7 @@ export class OverviewRepository {
     userIds: number[],
     start: string,
     end: string,
+    sharedOnly = false,
   ): Promise<TransactionAggregate> {
     const row = await this.ds
       .getRepository(Transaction)
@@ -127,6 +132,7 @@ export class OverviewRepository {
       // A deposit into a savings goal is still the user's money, so it must
       // not reduce the net total the dashboard shows.
       .andWhere(DEPOSIT_FILTER)
+      .andWhere(sharedOnly ? 'tx."isShared" = true' : 'TRUE')
       .getRawOne<{ income: string | null; expense: string | null }>();
 
     const income = Number(row?.income) || 0;

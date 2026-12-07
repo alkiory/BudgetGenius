@@ -13,7 +13,8 @@
  *   - `/dashboard/recent-summary`
  *   - `/reports/overview`
  *   - same currency and different currency (A in USD, B in EUR)
- *   - the publisher's sharing flag (A off hides A's rows from B)
+ *   - `scope=group` reads the published rows; the personal panel stays free
+ *     of the other account's ledger, which is why the family has its own panel
  *
  * `CurrencyService` is stubbed with a fixed 2:1 rate so the conversion path is
  * exercised deterministically; the assertion is about the sign surviving the
@@ -38,6 +39,8 @@ const FIXED_RATE = 2;
 type LedgerRow = {
   id: number;
   description: string;
+  date?: string;
+  category?: string;
   amount: number;
   owner?: { userId: number | null; name: string };
 };
@@ -220,6 +223,7 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
         description: 'A-income-eur',
         category: 'Salary',
         amount: 100,
+        isShared: true,
       })
       .expect(201);
 
@@ -231,13 +235,14 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
         description: 'A-expense-eur',
         category: 'Food',
         amount: -40,
+        isShared: true,
       })
       .expect(201);
   });
 
-  it('same currency — B sees +100 as income and −40 as expense in the ledger', async () => {
+  it('same currency — B sees +100 as income and −40 as expense in the family panel', async () => {
     const response = await request(server())
-      .get('/transactions?offset=0&limit=50')
+      .get('/transactions?offset=0&limit=50&scope=group')
       .set('Authorization', `Bearer ${tokenB}`)
       .expect(200);
 
@@ -255,11 +260,11 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
 
   it('same currency — the type filter agrees with the stored sign', async () => {
     const income = await request(server())
-      .get('/transactions?offset=0&limit=50&type=income')
+      .get('/transactions?offset=0&limit=50&type=income&scope=group')
       .set('Authorization', `Bearer ${tokenB}`)
       .expect(200);
     const expense = await request(server())
-      .get('/transactions?offset=0&limit=50&type=expense')
+      .get('/transactions?offset=0&limit=50&type=expense&scope=group')
       .set('Authorization', `Bearer ${tokenB}`)
       .expect(200);
 
@@ -278,7 +283,7 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
 
   it('same currency — overview, recent summary and reports agree', async () => {
     const overview = await request(server())
-      .get('/dashboard/overview?start=2026-12-01&end=2026-12-31')
+      .get('/dashboard/overview?start=2026-12-01&end=2026-12-31&scope=group')
       .set('Authorization', `Bearer ${tokenB}`)
       .expect(200);
 
@@ -288,7 +293,7 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
 
     const recent = await request(server())
       .get(
-        '/dashboard/recent-summary?limit=50&start=2026-12-01&end=2026-12-31',
+        '/dashboard/recent-summary?limit=50&start=2026-12-01&end=2026-12-31&scope=group',
       )
       .set('Authorization', `Bearer ${tokenB}`)
       .expect(200);
@@ -333,6 +338,7 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
         description: 'B-income-usd',
         category: 'Salary',
         amount: 100,
+        isShared: true,
       })
       .expect(201);
 
@@ -344,13 +350,14 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
         description: 'B-expense-usd',
         category: 'Food',
         amount: -40,
+        isShared: true,
       })
       .expect(201);
   });
 
   it('different currency — A sees USD amounts converted to EUR without a sign flip', async () => {
     const response = await request(server())
-      .get('/transactions?offset=0&limit=50')
+      .get('/transactions?offset=0&limit=50&scope=group')
       .set('Authorization', `Bearer ${tokenA}`)
       .expect(200);
 
@@ -363,7 +370,7 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
     expect(expense?.amount).toBe(-40 * FIXED_RATE);
 
     const overview = await request(server())
-      .get('/dashboard/overview?start=2027-01-01&end=2027-01-31')
+      .get('/dashboard/overview?start=2027-01-01&end=2027-01-31&scope=group')
       .set('Authorization', `Bearer ${tokenA}`)
       .expect(200);
 
@@ -398,30 +405,69 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
     ).toBe(-40);
   });
 
-  it('the publisher’s flag hides their rows: B stops sharing, A stops seeing them', async () => {
-    // Flag semantics are per publisher: a member hides what *they* publish;
-    // turning your own flag off never hides the other member from you.
-    await request(server())
-      .patch('/groups/membership/sharing')
-      .set('Authorization', `Bearer ${tokenB}`)
-      .send({ transactions: false })
-      .expect(200);
-
-    const response = await request(server())
+  it('the personal panel never mixes the family ledger', async () => {
+    const personal = await request(server())
       .get('/transactions?offset=0&limit=50')
       .set('Authorization', `Bearer ${tokenA}`)
       .expect(200);
 
-    const descriptions = (response.body.transactions as LedgerRow[]).map(
+    const descriptions = (personal.body.transactions as LedgerRow[]).map(
+      (row) => row.description,
+    );
+    // A's own rows are there; B's January rows are not, shared or not. This
+    // is the behaviour the family panel exists to add back deliberately.
+    expect(descriptions).toContain('A-income-eur');
+    expect(descriptions).not.toContain('B-income-usd');
+    expect(descriptions).not.toContain('B-expense-usd');
+
+    const overview = await request(server())
+      .get('/dashboard/overview?start=2027-01-01&end=2027-01-31')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .expect(200);
+
+    expect(overview.body.income).toBe(0);
+    expect(overview.body.expenses).toBe(0);
+  });
+
+  it('a row its owner stops sharing leaves the family panel', async () => {
+    const own = await request(server())
+      .get('/transactions?offset=0&limit=50')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(200);
+    const sharedRows = (own.body.transactions as LedgerRow[]).filter((row) =>
+      row.description.startsWith('B-'),
+    );
+
+    for (const row of sharedRows) {
+      await request(server())
+        .put('/transactions')
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({
+          id: row.id,
+          date: row.date,
+          description: row.description,
+          category: row.category,
+          amount: row.amount,
+          isShared: false,
+        })
+        .expect(200);
+    }
+
+    const group = await request(server())
+      .get('/transactions?offset=0&limit=50&scope=group')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .expect(200);
+
+    const descriptions = (group.body.transactions as LedgerRow[]).map(
       (row) => row.description,
     );
     expect(descriptions).not.toContain('B-income-usd');
     expect(descriptions).not.toContain('B-expense-usd');
-    // A's own December rows are untouched by B's choice.
+    // A's own shared December rows are untouched by B's choice.
     expect(descriptions).toContain('A-income-eur');
 
     const overview = await request(server())
-      .get('/dashboard/overview?start=2027-01-01&end=2027-01-31')
+      .get('/dashboard/overview?start=2027-01-01&end=2027-01-31&scope=group')
       .set('Authorization', `Bearer ${tokenA}`)
       .expect(200);
 
