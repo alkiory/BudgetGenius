@@ -2,6 +2,14 @@
 
 ---
 
+## [v1.20.1] — 2026-12-08
+
+### Fixed
+
+- compact public changelog to 1.20 and show profile photos in production (`d83e859`)
+
+---
+
 ## [v1.20.0] — 2026-12-08
 
 ### Added
