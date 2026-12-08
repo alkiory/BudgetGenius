@@ -1,4 +1,5 @@
 import { BrandDots } from "@presentation/components/loader";
+import { resolveMediaUrl } from "@infrastructure/media-url";
 import { Camera } from "@presentation/components/ui/animated-icons";
 import type React from "react";
 import { useEffect, useState } from "react";
@@ -65,7 +66,7 @@ export function FamilyPhoto({
     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl ring-1 ring-slate-200 dark:ring-white/10">
       {previewUrl ? (
         <img
-          src={previewUrl}
+          src={resolveMediaUrl(previewUrl)}
           alt={label}
           className="h-full w-full object-cover"
         />
