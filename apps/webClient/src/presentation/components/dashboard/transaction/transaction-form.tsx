@@ -9,10 +9,10 @@ import {
   TransactionPatch,
 } from "@domain/dashboard/transactions/transaction.entity";
 import { Button } from "@presentation/components/ui/button";
-import { Checkbox } from "@presentation/components/ui/checkbox";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
 import { Select } from "@presentation/components/ui/select";
+import { Switch } from "@presentation/components/ui/switch";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { errorToast } from "@presentation/utils/toast";
 import { useCallback, useState, useEffect } from "react";
@@ -305,25 +305,22 @@ export function TransactionForm({
       </div>
 
       {family && (
-        <div className="space-y-1 rounded-xl border border-slate-200/80 p-3 dark:border-white/10">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="isShared"
-              checked={formData.isShared ?? defaultShared}
-              onChange={(event) =>
-                setFormData((previous) => ({
-                  ...previous,
-                  isShared: event.target.checked,
-                }))
-              }
-            />
-            <Label htmlFor="isShared">
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200/80 p-3 dark:border-white/10">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">
               {t("transactions.shareWithGroup")}
-            </Label>
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t("transactions.shareWithGroupHint")}
+            </p>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {t("transactions.shareWithGroupHint")}
-          </p>
+          <Switch
+            checked={formData.isShared ?? defaultShared}
+            aria-label={t("transactions.shareWithGroup")}
+            onChange={(checked) =>
+              setFormData((previous) => ({ ...previous, isShared: checked }))
+            }
+          />
         </div>
       )}
 

@@ -807,7 +807,7 @@
     "sharedTransactions": "Shared movements",
     "sharedTransactionsHint": "Everything the group marked as shared, newest first.",
     "noSharedTransactions": "The group has no shared movements yet.",
-    "loadMore": "Load more ({{shown}} of {{total}})",
+    "showingRange": "Showing {{from}}–{{to}} of {{total}}",
     "sharedBudgets": "Shared budgets",
     "sharedBudgetsHint": "Open one to see its categories and add an expense. Only its creator can change its structure.",
     "noSharedBudgets": "The group has no shared budgets yet."

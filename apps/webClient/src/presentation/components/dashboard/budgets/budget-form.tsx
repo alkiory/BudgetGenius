@@ -8,10 +8,10 @@ import {
   periodTranslationKey,
 } from "@domain/dashboard/budgets/budget.entity";
 import { Button } from "@presentation/components/ui/button";
-import { Checkbox } from "@presentation/components/ui/checkbox";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
 import { Select } from "@presentation/components/ui/select";
+import { Switch } from "@presentation/components/ui/switch";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { errorToast } from "@presentation/utils/toast";
 import { PiggyBank, Wallet } from "@presentation/components/ui/animated-icons";
@@ -293,25 +293,22 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
         </div>
 
         {family && (
-          <div className="space-y-1 rounded-lg border border-slate-200 p-3 dark:border-white/10">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="isShared"
-                checked={formData.isShared ?? defaultShared}
-                onChange={(event) =>
-                  setFormData((previous) => ({
-                    ...previous,
-                    isShared: event.target.checked,
-                  }))
-                }
-              />
-              <Label htmlFor="isShared">
+          <div className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-3 dark:border-white/10">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
                 {t("budgets.shareWithGroup")}
-              </Label>
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t("budgets.shareWithGroupHint")}
+              </p>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {t("budgets.shareWithGroupHint")}
-            </p>
+            <Switch
+              checked={formData.isShared ?? defaultShared}
+              aria-label={t("budgets.shareWithGroup")}
+              onChange={(checked) =>
+                setFormData((previous) => ({ ...previous, isShared: checked }))
+              }
+            />
           </div>
         )}
       </div>

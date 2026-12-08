@@ -807,7 +807,7 @@
     "sharedTransactions": "Movimientos compartidos",
     "sharedTransactionsHint": "Todo lo que el grupo marcó para compartir, del más reciente al más antiguo.",
     "noSharedTransactions": "Todavía no hay movimientos compartidos en el grupo.",
-    "loadMore": "Ver más ({{shown}} de {{total}})",
+    "showingRange": "Mostrando {{from}}–{{to}} de {{total}}",
     "sharedBudgets": "Presupuestos compartidos",
     "sharedBudgetsHint": "Ábrelo para ver sus categorías y añadir un gasto. Solo quien lo creó puede editar su estructura.",
     "noSharedBudgets": "Todavía no hay presupuestos compartidos en el grupo."

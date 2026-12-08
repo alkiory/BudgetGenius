@@ -1,44 +1,56 @@
 import { useLocale } from "@adapters/hooks/useLocale";
+import { useUserSettings } from "@adapters/hooks/useUserSettings";
 import { useFetchTransactions } from "@adapters/query/dashboard";
 import { RootState } from "@adapters/store/rootStore";
 import Loader from "@presentation/components/loader";
 import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { Button } from "@presentation/components/ui/button";
 import { TransactionTypeBadge } from "@presentation/components/ui/transaction-type-badge";
-import { Currency, currencyService } from "@presentation/utils/currencyService";
-import { useState } from "react";
+import { currencyService, toCurrency } from "@presentation/utils/currencyService";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 
-const PAGE_SIZE = 20;
+/** One page of a card this size; the whole list never loads at once. */
+const PAGE_SIZE = 5;
 
 /**
- * Every movement the family published, newest first.
+ * Every movement the family published, newest first, in pages.
  *
  * The group panel used to show the same three-row slice as the dashboard card,
- * which made a shared ledger of forty entries look like three. This list reads
- * `scope=group` with a growing limit, so the panel can actually be the place
- * where the family's movements live.
+ * which made a shared ledger of forty entries look like three. It now reads
+ * `scope=group` one page at a time: the page the reader is on is the only slice
+ * the API returns, so a long family history costs the same as a short one.
  */
 export function SharedTransactions() {
   const { t } = useTranslation();
   const locale = useLocale();
   const user = useSelector((state: RootState) => state.auth.user);
-  const settings = useSelector((state: RootState) => state.userSettings)
-    ?.settings;
-  const currency = (settings?.currency || "EUR") as Currency;
 
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const settings = useUserSettings();
+  const currency = toCurrency(settings?.currency);
+
+  const [page, setPage] = useState(1);
   const { data, isLoading, isFetching } = useFetchTransactions(
-    0,
-    limit,
+    (page - 1) * PAGE_SIZE,
+    PAGE_SIZE,
     undefined,
     "group",
   );
 
   const rows = data?.transactions ?? [];
-  const total = Number(data?.meta?.total ?? rows.length);
-  const hasMore = rows.length < total;
+  const total = Number(data?.meta?.total ?? 0);
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // A deleted row can shrink the list under the reader's feet; walk back to the
+  // last real page instead of leaving them on an empty one.
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
+
+  const showLoader = rows.length === 0 && (isLoading || page > pageCount);
+  const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const to = Math.min(page * PAGE_SIZE, total);
 
   const money = (value: number) =>
     currencyService.formatCurrency(value, currency).formatted;
@@ -52,15 +64,19 @@ export function SharedTransactions() {
         {t("groupDashboard.sharedTransactionsHint")}
       </p>
 
-      {isLoading && rows.length === 0 && <Loader />}
+      {showLoader && <Loader />}
 
-      {!isLoading && rows.length === 0 && (
+      {!showLoader && rows.length === 0 && (
         <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
           {t("groupDashboard.noSharedTransactions")}
         </p>
       )}
 
-      <ul className="mt-4 space-y-2">
+      <ul
+        className={`mt-4 space-y-2 transition-opacity ${
+          isFetching ? "opacity-60" : "opacity-100"
+        }`}
+      >
         {rows.map((transaction) => {
           const isForeign = transaction.owner?.userId !== user?.id;
           return (
@@ -105,20 +121,42 @@ export function SharedTransactions() {
         })}
       </ul>
 
-      {hasMore && (
-        <div className="mt-4 flex justify-center">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setLimit((current) => current + PAGE_SIZE)}
-            disabled={isFetching}
+      {total > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/60 pt-3 dark:border-white/[0.06]">
+          <p
+            className="text-xs text-slate-500 dark:text-slate-400"
+            aria-live="polite"
           >
-            {t("groupDashboard.loadMore", {
-              shown: rows.length,
-              total,
-            })}
-          </Button>
+            {t("groupDashboard.showingRange", { from, to, total })}
+          </p>
+
+          {pageCount > 1 && (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1 || isFetching}
+              >
+                {t("common.previous")}
+              </Button>
+              <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                {t("common.page")} {page} {t("common.of")} {pageCount}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setPage((current) => Math.min(pageCount, current + 1))
+                }
+                disabled={page >= pageCount || isFetching}
+              >
+                {t("common.next")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </section>
