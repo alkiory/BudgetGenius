@@ -1,3 +1,4 @@
+import { useFetchFamily } from "@adapters/query/family";
 import { RootState } from "@adapters/store/rootStore";
 import {
   Budget,
@@ -10,6 +11,7 @@ import { Button } from "@presentation/components/ui/button";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
 import { Select } from "@presentation/components/ui/select";
+import { Switch } from "@presentation/components/ui/switch";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { errorToast } from "@presentation/utils/toast";
 import { PiggyBank, Wallet } from "@presentation/components/ui/animated-icons";
@@ -40,6 +42,17 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
   });
 
   const [categories, setCategories] = useState<BudgetCategory[]>([]);
+
+  // Only a group asks the question: with no family there is nowhere to share
+  // a budget, so the switch would be a dead control.
+  const { data: family } = useFetchFamily({ live: false });
+  const user = useSelector((state: RootState) => state.auth.user);
+
+  // "My budgets are shared" in the family panel is the default for a new
+  // budget; this box starts there and can be changed for this one.
+  const defaultShared =
+    family?.members?.find((member) => member.userId === user?.id)?.sharing
+      .budgets ?? false;
 
   const isSavings = formData.type === "savings";
   const amountLabel = isSavings
@@ -159,6 +172,7 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
     }));
     onSubmit({
       ...formData,
+      isShared: formData.isShared ?? defaultShared,
       totalAllocated: normalizedCategories.reduce(
         (sum, category) => sum + category.allocated,
         0,
@@ -277,6 +291,26 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
             />
           </div>
         </div>
+
+        {family && (
+          <div className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-3 dark:border-white/10">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {t("budgets.shareWithGroup")}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t("budgets.shareWithGroupHint")}
+              </p>
+            </div>
+            <Switch
+              checked={formData.isShared ?? defaultShared}
+              aria-label={t("budgets.shareWithGroup")}
+              onChange={(checked) =>
+                setFormData((previous) => ({ ...previous, isShared: checked }))
+              }
+            />
+          </div>
+        )}
       </div>
 
       <div className="space-y-4">

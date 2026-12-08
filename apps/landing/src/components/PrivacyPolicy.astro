@@ -1,0 +1,91 @@
+---
+import { getLegalCopy, type Lang } from "../i18n";
+import LegalPage from "./LegalPage.astro";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const legal = getLegalCopy(lang);
+
+const collect = legal.privacyInfoCollectList as string[];
+const use = legal.privacyHowWeUseList as string[];
+const ai = legal.privacyAIList as string[];
+const emails = legal.privacyEmailsList as string[];
+const recipients = legal.privacyRecipientsList as string[];
+const retention = legal.privacyDataRetentionList as string[];
+const rights = legal.privacyYourRightsList as string[];
+---
+
+<LegalPage
+  title={legal.privacyPolicy}
+  updated={legal.lastUpdated}
+  lead={legal.privacyPolicyLead}
+>
+  <h2>{legal.privacyController}</h2>
+  <p>{legal.privacyControllerBody}</p>
+
+  <h2>{legal.privacyInfoCollect}</h2>
+  <p>{legal.privacyInfoCollectIntro}</p>
+  <ul>
+    {collect.map((item) => <li>{item}</li>)}
+  </ul>
+
+  <h2>{legal.privacyHowWeUse}</h2>
+  <p>{legal.privacyHowWeUseIntro}</p>
+  <ul>
+    {use.map((item) => <li>{item}</li>)}
+  </ul>
+
+  <h2>{legal.privacyAI}</h2>
+  <p>{legal.privacyAIIntro}</p>
+  <ul>
+    {ai.map((item) => <li>{item}</li>)}
+  </ul>
+  <p>{legal.privacyAIClosing}</p>
+
+  <h2>{legal.privacyEmails}</h2>
+  <p>{legal.privacyEmailsIntro}</p>
+  <ul>
+    {emails.map((item) => <li>{item}</li>)}
+  </ul>
+  <p>{legal.privacyEmailsClosing}</p>
+
+  <h2>{legal.privacyRecipients}</h2>
+  <p>{legal.privacyRecipientsIntro}</p>
+  <ul>
+    {recipients.map((item) => <li>{item}</li>)}
+  </ul>
+
+  <h2>{legal.privacyDataSecurity}</h2>
+  <p>{legal.privacyDataSecurityBody}</p>
+
+  <h2>{legal.privacyDataRetention}</h2>
+  <p>{legal.privacyDataRetentionIntro}</p>
+  <ul>
+    {retention.map((item) => <li>{item}</li>)}
+  </ul>
+
+  <h2>{legal.privacyYourRights}</h2>
+  <p>{legal.privacyYourRightsIntro}</p>
+  <ul>
+    {rights.map((item) => <li>{item}</li>)}
+  </ul>
+  <p>{legal.privacyYourRightsClosing}</p>
+
+  <h2>{legal.privacyCookies}</h2>
+  <p>{legal.privacyCookiesBody}</p>
+
+  <h2>{legal.privacyChanges}</h2>
+  <p>{legal.privacyChangesBody}</p>
+
+  <h2>{legal.privacyContact}</h2>
+  <p>{legal.privacyContactBody}</p>
+  <p>
+    <strong>{legal.email}</strong>{" "}
+    <a href={`mailto:${legal.privacyContactEmail}`}>
+      {legal.privacyContactEmail}
+    </a>
+  </p>
+</LegalPage>

@@ -17,21 +17,12 @@ import {
 import type { Response } from 'express';
 import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 import {
-  ExportLocale,
   ReportExportService,
   ReportFormat,
 } from '@application/dashboard/services/report-export.service';
+import { resolveExportLocale } from '@application/dashboard/services/export/export-kit';
+import { ExportDeliveryService } from '@application/dashboard/services/export-delivery.service';
 import { ReportService } from '@application/dashboard/services/reports.service';
-
-/**
- * Locale coercion: only allow the canonical short-list we render labels
- * for. Anything else silently falls back to `en-US` to keep the contract
- * permissive (existing clients that omit `locale` keep working) and avoid
- * 400s on user-driven mistakes.
- */
-function resolveLocale(input: string | undefined): ExportLocale {
-  return input === 'es-CO' ? 'es-CO' : 'en-US';
-}
 
 @ApiTags('reports')
 @Controller('reports')
@@ -40,6 +31,7 @@ export class ReportsController {
   constructor(
     private svc: ReportService,
     private exportSvc: ReportExportService,
+    private exportDelivery: ExportDeliveryService,
   ) {}
 
   @Get('overview')
@@ -56,16 +48,29 @@ export class ReportsController {
     @Req() req,
   ) {
     if (start || end) {
-      if (!start || !end) throw new BadRequestException('Both start and end are required.');
+      if (!start || !end)
+        throw new BadRequestException('Both start and end are required.');
       const startDate = new Date(start);
       const endDate = new Date(end);
-      if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate >= endDate) {
+      if (
+        Number.isNaN(startDate.getTime()) ||
+        Number.isNaN(endDate.getTime()) ||
+        startDate >= endDate
+      ) {
         throw new BadRequestException('Invalid report date range.');
       }
-      return this.svc.getOverviewForRange({ start: startDate, end: endDate, userId: req.user.userId });
+      return this.svc.getOverviewForRange({
+        start: startDate,
+        end: endDate,
+        userId: req.user.userId,
+      });
     }
-    if (!year || !Number.isFinite(Number(year))) throw new BadRequestException('Provide a year or a date range.');
-    return this.svc.getOverview({ year: Number(year), userId: req.user.userId });
+    if (!year || !Number.isFinite(Number(year)))
+      throw new BadRequestException('Provide a year or a date range.');
+    return this.svc.getOverview({
+      year: Number(year),
+      userId: req.user.userId,
+    });
   }
 
   @Get('categories')
@@ -89,31 +94,59 @@ export class ReportsController {
   @ApiResponse({ status: 200 })
   @ApiQuery({ name: 'start', required: false })
   @ApiQuery({ name: 'end', required: false })
-  getWeekly(@Query('start') start: string, @Query('end') end: string, @Req() req) {
-    if (Boolean(start) !== Boolean(end)) throw new BadRequestException('Both start and end are required.');
+  getWeekly(
+    @Query('start') start: string,
+    @Query('end') end: string,
+    @Req() req,
+  ) {
+    if (Boolean(start) !== Boolean(end))
+      throw new BadRequestException('Both start and end are required.');
     const startDate = start ? new Date(start) : undefined;
     const endDate = end ? new Date(end) : undefined;
-    if (startDate && endDate && (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate >= endDate)) {
+    if (
+      startDate &&
+      endDate &&
+      (Number.isNaN(startDate.getTime()) ||
+        Number.isNaN(endDate.getTime()) ||
+        startDate >= endDate)
+    ) {
       throw new BadRequestException('Invalid report date range.');
     }
-    return this.svc.getWeekly({ userId: req.user.userId, start: startDate, end: endDate });
+    return this.svc.getWeekly({
+      userId: req.user.userId,
+      start: startDate,
+      end: endDate,
+    });
   }
 
   @Get('savings')
   @ApiOperation({ summary: 'Savings growth per month' })
   @ApiQuery({ name: 'year', required: true })
-  getSavings(@Query('year') year: number, @Req() req) {
-    return this.svc.getSavings({ year, userId: req.user.userId });
+  getSavings(@Query('year') year: string, @Req() req) {
+    return this.svc.getSavings({
+      year: this.parseYear(year),
+      userId: req.user.userId,
+    });
   }
 
   @Get('insights')
   @ApiOperation({ summary: 'Financial metrics calculated from transactions' })
   @ApiQuery({ name: 'year', required: true })
   @ApiResponse({ status: 200, description: 'Text insights' })
-  getInsights(@Query('year') year: number, @Req() req) {
+  getInsights(@Query('year') year: string, @Req() req) {
+    const yearNumber = this.parseYear(year);
     return this.svc
-      .getFinancialMetrics({ year: Number(year), userId: req.user.userId })
-      .then((data) => ({ data, year: Number(year) }));
+      .getFinancialMetrics({ year: yearNumber, userId: req.user.userId })
+      .then((data) => ({ data, year: yearNumber }));
+  }
+
+  /** Query parameters arrive as strings; never pass one into date math. */
+  private parseYear(year: string): number {
+    const value = Number(year);
+    if (!year?.trim() || !Number.isInteger(value) || value < 1900) {
+      throw new BadRequestException('Invalid report year.');
+    }
+    return value;
   }
 
   /**
@@ -193,7 +226,7 @@ export class ReportsController {
     // Locale is optional and validated at the coercion layer — anything
     // outside the supported set quietly falls back to en-US so the
     // report still renders.
-    const locale = resolveLocale(localeParam);
+    const locale = resolveExportLocale(localeParam);
     const payload = await this.exportSvc.export(
       userId,
       yearNumber,
@@ -209,5 +242,13 @@ export class ReportsController {
     res.setHeader('Content-Length', payload.buffer.length.toString());
     // Disable Nest's auto-content-length recomputation; we already set it.
     res.send(payload.buffer);
+
+    // Best-effort, como en la exportación de movimientos: el archivo ya se
+    // está enviando y el aviso respeta la preferencia de correo del usuario.
+    void this.exportDelivery.notifyReady({
+      userId,
+      email: req.user.email,
+      payload,
+    });
   }
 }

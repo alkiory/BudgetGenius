@@ -1,3 +1,4 @@
+import { useFinnyVisibility } from "@adapters/hooks/finnyVisibilityContext";
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
 import {
   useFetchBudgets,
@@ -9,6 +10,7 @@ import { BrandDots } from "@presentation/components/loader";
 import {
   AlertTriangle,
   ArrowUpRight,
+  EyeOff,
   KeyRound,
   Moon,
   PanelRightClose,
@@ -19,12 +21,35 @@ import {
   X,
 } from "@presentation/components/ui/animated-icons";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
+import {
+  FINNY_OPEN_EVENT,
+  type FinnyOpenDetail,
+} from "@presentation/utils/finny-events";
+import { RoutePaths } from "@presentation/utils/routes";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  FormEvent,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { FinnyAvatar, FinnyMood } from "./finny-avatar";
-import { FinnyMarkdown } from "./finny-markdown";
+
+// The Markdown renderer (react-markdown + micromark, ~50 KB gzipped) is only
+// needed once Finny has an answer to show, so it travels in its own chunk
+// instead of the entry the dashboard loads on every visit.
+const FinnyMarkdown = lazy(() =>
+  import("./finny-markdown").then((module) => ({
+    default: module.FinnyMarkdown,
+  })),
+);
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -43,6 +68,9 @@ type FinnyStatus = {
     | "FINNY_INVALID_KEY"
     | "FINNY_PROVIDER_ERROR"
     | null;
+  /** Explicit permission to send the prompt and its context to the provider. */
+  consent: boolean;
+  consentAt: string | null;
   checkedAt: string;
 };
 
@@ -65,7 +93,28 @@ const LAUNCHER_MIN_VISIBLE = 96;
 /** Movement below this is a click, not a drag. */
 const DRAG_THRESHOLD = 4;
 
+/**
+ * The first nudge waits until the dashboard has settled; later ones rotate
+ * slowly. A visible bubble rests for a few seconds, then leaves the launcher
+ * quiet for a while: insight without a carousel or a permanent card.
+ */
+const INSIGHT_FIRST_DELAY_MS = 10_000;
+const INSIGHT_INTERVAL_MS = 18_000;
+const INSIGHT_VISIBLE_MS = 7_000;
+const INSIGHT_COOLDOWN_MS = 15_000;
+const WAKE_DURATION_MS = 500;
+const BUBBLE_EXIT_MS = 180;
+
 type LauncherOffset = { right: number; bottom: number };
+type BubblePhase = "hidden" | "visible" | "leaving";
+
+type FinnyInsight = {
+  tone: FinnyMood;
+  icon: React.ElementType;
+  title: string;
+  description: string;
+  hasData: boolean;
+};
 
 type DragState = {
   pointerId: number;
@@ -156,14 +205,34 @@ export function FinnyRail() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [setupIssue, setSetupIssue] = useState<SetupIssue | null>(null);
   const [serviceUnavailable, setServiceUnavailable] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(true);
-  const [isLaunching, setIsLaunching] = useState(false);
-  const [activeInsightIndex, setActiveInsightIndex] = useState(0);
-  const [isHoveringCollapsed, setIsHoveringCollapsed] = useState(false);
+  const {
+    visibility,
+    open: openFinny,
+    minimize: minimizeFinny,
+    hide: hideFinny,
+    wakeNonce,
+  } = useFinnyVisibility();
+  const isOpen = visibility === "open";
+  const isMinimized = visibility === "minimized";
+  const isHidden = visibility === "hidden";
+  const [isWaking, setIsWaking] = useState(false);
+  const [bubblePhase, setBubblePhase] = useState<BubblePhase>("hidden");
+  const [bubbleIndex, setBubbleIndex] = useState<number | null>(null);
+  const [isHoveringLauncher, setIsHoveringLauncher] = useState(false);
+  const [isHoveringBubble, setIsHoveringBubble] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isComposerFocused, setIsComposerFocused] = useState(false);
+  const [isPageVisible, setIsPageVisible] = useState(
+    () =>
+      typeof document === "undefined" || document.visibilityState === "visible",
+  );
+  const [cooldownUntil, setCooldownUntil] = useState(0);
   const isDesktop = useIsDesktop();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const launchTimerRef = useRef<number | null>(null);
+  const launcherButtonRef = useRef<HTMLButtonElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const wakeTimerRef = useRef<number | null>(null);
+  const bubbleIndexRef = useRef(-1);
   const [launcherOffset, setLauncherOffset] =
     useState<LauncherOffset>(readLauncherOffset);
   const dragRef = useRef<DragState | null>(null);
@@ -191,8 +260,10 @@ export function FinnyRail() {
   });
 
   const statusOffline = aiStatus ? !aiStatus.available : false;
+  const consentMissing = aiStatus ? aiStatus.consent === false : false;
   const isOffline = setupIssue !== null || serviceUnavailable || statusOffline;
-  const composerDisabled = setupIssue !== null || statusOffline;
+  const composerDisabled =
+    setupIssue !== null || statusOffline || consentMissing;
 
   const overBudget = useMemo(
     () =>
@@ -218,10 +289,10 @@ export function FinnyRail() {
     false,
   ).formatted;
 
-  const insights = useMemo(
+  const insights: FinnyInsight[] = useMemo(
     () => [
       {
-        tone: (overBudget.length > 0 ? "amber" : "teal") as FinnyMood,
+        tone: overBudget.length > 0 ? "amber" : "teal",
         icon: overBudget.length > 0 ? AlertTriangle : TrendingUp,
         title:
           overBudget.length > 0
@@ -234,9 +305,11 @@ export function FinnyRail() {
                 .map((budget) => budget.name)
                 .join(" · ")
             : t("finny.onTrackDesc"),
+        // "On track" is only a real insight once there is a budget to compare.
+        hasData: (budgets ?? []).length > 0,
       },
       {
-        tone: "cyan" as FinnyMood,
+        tone: "cyan",
         icon: ArrowUpRight,
         title: t("finny.topCategory", {
           category: topCategory?.name ?? t("common.noData"),
@@ -244,31 +317,43 @@ export function FinnyRail() {
         description: t("finny.topCategoryDesc", {
           amount: topCategoryAmount,
         }),
+        hasData: Boolean(topCategory?.name && topCategory?.value),
       },
       {
-        tone: (savingsRate >= 0 ? "teal" : "rose") as FinnyMood,
+        tone: savingsRate >= 0 ? "teal" : "rose",
         icon: PiggyBank,
         title: t("finny.savings", { rate: savingsRate }),
         description: t("finny.savingsDesc"),
+        hasData: (overview?.income ?? 0) > 0,
       },
     ],
-    [overBudget, savingsRate, t, topCategory?.name, topCategoryAmount],
+    [
+      budgets,
+      overBudget,
+      overview?.income,
+      savingsRate,
+      t,
+      topCategory?.name,
+      topCategory?.value,
+      topCategoryAmount,
+    ],
   );
 
-  useEffect(() => {
-    if (!isDesktop || !isCollapsed || isHoveringCollapsed) return;
-    const timer = window.setInterval(() => {
-      setActiveInsightIndex((previous) => (previous + 1) % insights.length);
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [isDesktop, isCollapsed, isHoveringCollapsed, insights.length]);
-
-  const activeInsight = insights[activeInsightIndex] ?? insights[0];
+  const bubbleInsights = useMemo(
+    () => insights.filter((insight) => insight.hasData),
+    [insights],
+  );
+  const bubbleInsight =
+    bubbleIndex === null ? null : bubbleInsights[bubbleIndex] ?? null;
   const avatarMood: FinnyMood = isOffline
     ? "rose"
-    : isDesktop && isCollapsed
-    ? activeInsight.tone
-    : "cyan";
+    : bubbleInsight?.tone ?? "cyan";
+
+  const pauseInsights = useCallback(() => {
+    setCooldownUntil(Date.now() + INSIGHT_COOLDOWN_MS);
+    setBubblePhase("hidden");
+    setBubbleIndex(null);
+  }, []);
 
   const mutation = useMutation({
     mutationFn: async (text: string) => {
@@ -313,6 +398,12 @@ export function FinnyRail() {
     onError: (error: unknown) => {
       const code = (error as { response?: { data?: { code?: string } } })
         .response?.data?.code;
+      if (code === "AI_CONSENT_REQUIRED") {
+        // Consent was withdrawn in another tab or device: re-read the status
+        // so the rail turns into the permission prompt instead of retrying.
+        void refetchStatus();
+        return;
+      }
       if (code === "FINNY_NOT_CONFIGURED" || code === "FINNY_INVALID_KEY") {
         if (CAN_VIEW_FINNY_SETUP) {
           setSetupIssue(
@@ -342,37 +433,199 @@ export function FinnyRail() {
       top: scrollRef.current.scrollHeight,
       behavior: "smooth",
     });
-  }, [messages, mutation.isPending, panelOpen]);
+  }, [messages, mutation.isPending, isOpen]);
+
+  const handleMinimize = useCallback(() => {
+    pauseInsights();
+    setIsComposerFocused(false);
+    setIsHoveringLauncher(false);
+    setIsHoveringBubble(false);
+    minimizeFinny();
+    window.requestAnimationFrame(
+      () => launcherButtonRef.current?.focus({ preventScroll: true }),
+    );
+  }, [minimizeFinny, pauseInsights]);
+
+  const handleHide = () => {
+    pauseInsights();
+    setIsComposerFocused(false);
+    setIsHoveringLauncher(false);
+    setIsHoveringBubble(false);
+    hideFinny();
+  };
+
+  // A hidden tab has no business scheduling visible UI. Hiding the bubble on
+  // the way out also avoids it appearing stale when the user comes back.
+  useEffect(() => {
+    const handleVisibility = () => {
+      const visible = document.visibilityState === "visible";
+      setIsPageVisible(visible);
+      if (!visible) {
+        setBubblePhase("hidden");
+        setBubbleIndex(null);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", handleVisibility);
+  }, []);
+
+  // Header "Call Finny" bumps wakeNonce. Focus the launcher right away and
+  // wake her briefly; reduced-motion users get the jump without the animation.
+  useEffect(() => {
+    if (wakeNonce === 0) return;
+    launcherButtonRef.current?.focus();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setIsWaking(false);
+      return;
+    }
+    setIsWaking(true);
+    wakeTimerRef.current = window.setTimeout(() => {
+      wakeTimerRef.current = null;
+      setIsWaking(false);
+    }, WAKE_DURATION_MS);
+    return () => {
+      if (wakeTimerRef.current !== null) {
+        window.clearTimeout(wakeTimerRef.current);
+        wakeTimerRef.current = null;
+      }
+    };
+  }, [wakeNonce]);
+
+  // Opening the panel is the end of the invitation: put the caret where the
+  // user can act on it, including when another surface opened Finny by event.
+  useEffect(() => {
+    if (!isOpen) return;
+    const frame = window.requestAnimationFrame(
+      () => textareaRef.current?.focus(),
+    );
+    return () => window.cancelAnimationFrame(frame);
+  }, [isOpen]);
+
+  // One bubble at a time, after the dashboard has settled. Every condition here
+  // either means the user is busy or the page cannot be seen: in those cases no
+  // new nudge is scheduled. Existing bubbles are removed by the effect below.
+  useEffect(() => {
+    if (
+      !isMinimized ||
+      isOpen ||
+      isHoveringLauncher ||
+      isHoveringBubble ||
+      isDragging ||
+      isComposerFocused ||
+      mutation.isPending ||
+      !isPageVisible ||
+      isWaking ||
+      bubblePhase !== "hidden" ||
+      bubbleInsights.length === 0
+    ) {
+      return;
+    }
+    const baseDelay =
+      bubbleIndexRef.current < 0 ? INSIGHT_FIRST_DELAY_MS : INSIGHT_INTERVAL_MS;
+    const delay = Math.max(baseDelay, cooldownUntil - Date.now(), 0);
+    const timer = window.setTimeout(() => {
+      const nextIndex = (bubbleIndexRef.current + 1) % bubbleInsights.length;
+      bubbleIndexRef.current = nextIndex;
+      setBubbleIndex(nextIndex);
+      setBubblePhase("visible");
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [
+    bubbleInsights,
+    bubblePhase,
+    cooldownUntil,
+    isComposerFocused,
+    isDragging,
+    isHoveringBubble,
+    isHoveringLauncher,
+    isMinimized,
+    isOpen,
+    isPageVisible,
+    isWaking,
+    mutation.isPending,
+  ]);
+
+  useEffect(() => {
+    if (bubblePhase === "hidden") return;
+    if (bubblePhase === "visible") {
+      // Reading the bubble keeps it on screen: hovering pauses the exit timer
+      // and leaving it starts a fresh reading window.
+      if (isHoveringBubble || isHoveringLauncher) return;
+      const timer = window.setTimeout(
+        () => setBubblePhase("leaving"),
+        INSIGHT_VISIBLE_MS,
+      );
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => {
+      setBubblePhase("hidden");
+      setBubbleIndex(null);
+    }, BUBBLE_EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [bubblePhase, isHoveringBubble, isHoveringLauncher]);
+
+  // Hard interruptions remove a bubble instead of merely pausing the timer.
+  // Hover is deliberately absent: it must not pull the bubble out from under
+  // the pointer that is trying to click it.
+  useEffect(() => {
+    if (
+      !isMinimized ||
+      isOpen ||
+      isDragging ||
+      !isPageVisible ||
+      mutation.isPending ||
+      isWaking
+    ) {
+      setBubblePhase("hidden");
+      setBubbleIndex(null);
+    }
+  }, [
+    isDragging,
+    isMinimized,
+    isOpen,
+    isPageVisible,
+    isWaking,
+    mutation.isPending,
+  ]);
+
+  // Other surfaces (the month pace card, for instance) hand Finny a question
+  // through a DOM event: the rail owns its open state, so the sender never
+  // reaches into it. The prompt stays in the composer for the user to review
+  // before anything is sent to the provider.
+  useEffect(() => {
+    const handleOpen = (event: Event) => {
+      const detail = (event as CustomEvent<FinnyOpenDetail>).detail;
+      openFinny();
+      if (detail?.prompt) setPrompt(detail.prompt);
+    };
+    window.addEventListener(FINNY_OPEN_EVENT, handleOpen);
+    return () => window.removeEventListener(FINNY_OPEN_EVENT, handleOpen);
+  }, [openFinny]);
 
   // The mobile sheet behaves like a modal: Escape and backdrop close it and
   // the page behind must not scroll. On desktop, Escape folds the floating
   // chat back into the floating Finny launcher.
   useEffect(() => {
-    if (isDesktop) {
-      if (isCollapsed) return;
-      const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Escape") setIsCollapsed(true);
-      };
-      document.addEventListener("keydown", handleKeyDown);
-      return () => document.removeEventListener("keydown", handleKeyDown);
-    }
-    if (!panelOpen) return;
+    if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPanelOpen(false);
+      if (event.key === "Escape") handleMinimize();
     };
-    const previousOverflow = document.body.style.overflow;
+    const previousOverflow = isDesktop ? null : document.body.style.overflow;
     document.addEventListener("keydown", handleKeyDown);
-    document.body.style.overflow = "hidden";
+    if (previousOverflow !== null) document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      if (previousOverflow !== null) {
+        document.body.style.overflow = previousOverflow;
+      }
     };
-  }, [panelOpen, isDesktop, isCollapsed]);
+  }, [isOpen, isDesktop, handleMinimize]);
 
   useEffect(() => {
     return () => {
-      if (launchTimerRef.current !== null) {
-        window.clearTimeout(launchTimerRef.current);
+      if (wakeTimerRef.current !== null) {
+        window.clearTimeout(wakeTimerRef.current);
       }
     };
   }, []);
@@ -404,6 +657,8 @@ export function FinnyRail() {
       bottom: launcherOffset.bottom,
       moved: false,
     };
+    pauseInsights();
+    setIsDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
@@ -423,8 +678,12 @@ export function FinnyRail() {
 
   const handleLauncherPointerUp = (event: React.PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      setIsDragging(false);
+      return;
+    }
     dragRef.current = null;
+    setIsDragging(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -441,8 +700,7 @@ export function FinnyRail() {
     writeLauncherOffset(next);
   };
 
-  // Shared by the avatar and the insight card so the whole launcher can be
-  // dragged from either handle.
+  // The avatar is the launcher handle; the bubble stays a clickable insight.
   const launcherDragHandlers = {
     onPointerDown: handleLauncherPointerDown,
     onPointerMove: handleLauncherPointerMove,
@@ -450,19 +708,31 @@ export function FinnyRail() {
     onPointerCancel: handleLauncherPointerUp,
   };
 
+  const openAfterWake = () => {
+    if (isWaking || wakeTimerRef.current !== null) return;
+    pauseInsights();
+    setIsHoveringLauncher(false);
+    setIsHoveringBubble(false);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      openFinny();
+      return;
+    }
+    setIsWaking(true);
+    wakeTimerRef.current = window.setTimeout(() => {
+      wakeTimerRef.current = null;
+      setIsWaking(false);
+      openFinny();
+    }, WAKE_DURATION_MS);
+  };
+
   const handleLaunch = () => {
     if (performance.now() < suppressLaunchUntilRef.current) return;
-    if (isLaunching) return;
-    setIsLaunching(true);
-    launchTimerRef.current = window.setTimeout(() => {
-      setIsLaunching(false);
-      if (isDesktop) {
-        setIsCollapsed(false);
-      } else {
-        setPanelOpen(true);
-      }
-    }, 280);
+    openAfterWake();
   };
+
+  // The bubble is not the drag handle: a click here must not be swallowed by
+  // the guard that ignores the click trailing a drag.
+  const handleBubbleClick = openAfterWake;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -494,100 +764,107 @@ export function FinnyRail() {
     void refetchStatus();
   };
 
-  const collapsedDesktop = isDesktop && isCollapsed;
-  const ActiveInsightIcon = activeInsight.icon;
+  const BubbleIcon = bubbleInsight?.icon;
 
-  const floatingLauncher = (
-    <div
-      onMouseEnter={() => setIsHoveringCollapsed(true)}
-      onMouseLeave={() => setIsHoveringCollapsed(false)}
-      style={{ right: launcherOffset.right, bottom: launcherOffset.bottom }}
-      className="pointer-events-none fixed z-40 flex touch-none select-none items-end gap-3"
-    >
-      <div className="pointer-events-auto flex flex-col items-end gap-2">
-        <button
-          type="button"
-          onClick={handleLaunch}
-          {...launcherDragHandlers}
-          className={`group max-w-[16.5rem] touch-none rounded-2xl border bg-white/90 px-3.5 py-2.5 text-left shadow-xl backdrop-blur-xl transition dark:bg-[#070d18]/90 ${
-            isOffline
-              ? "border-rose-300/70 hover:border-rose-400/60 dark:border-rose-400/25"
-              : "border-slate-200/80 hover:border-teal-400/50 dark:border-white/10"
-          }`}
-        >
-          <div
-            key={activeInsightIndex}
-            className="flex items-start gap-2.5 animate-finny-insight"
-          >
-            <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-teal-500/25 bg-teal-500/10 text-teal-600 dark:text-teal-300">
-              <ActiveInsightIcon className="h-3.5 w-3.5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[13px] font-semibold leading-snug text-slate-800 dark:text-slate-100">
-                {activeInsight.title}
-              </p>
-              <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                {activeInsight.description}
-              </p>
-            </div>
-          </div>
-        </button>
-
-        <div
-          className="flex items-center gap-1.5 pr-1"
-          role="tablist"
-          aria-label={t("finny.insightsTitle")}
-        >
-          {insights.map((insight, index) => (
-            <button
-              key={insight.title}
-              type="button"
-              role="tab"
-              aria-selected={index === activeInsightIndex}
-              aria-label={insight.title}
-              onClick={() => setActiveInsightIndex(index)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                index === activeInsightIndex
-                  ? "w-4 bg-teal-400"
-                  : "w-1.5 bg-slate-300 hover:bg-slate-400 dark:bg-slate-600 dark:hover:bg-slate-500"
-              }`}
-            />
-          ))}
-        </div>
-      </div>
-
+  const bubble =
+    bubbleInsight && bubblePhase !== "hidden" ? (
       <button
         type="button"
-        data-tour="finny"
-        onClick={handleLaunch}
-        aria-label={t("finny.open")}
-        title={
-          isDesktop
-            ? `${t("finny.open")} · ${t("finny.dragHint")}`
-            : t("finny.open")
-        }
-        {...launcherDragHandlers}
-        className={`pointer-events-auto relative shrink-0 cursor-grab touch-none rounded-full active:cursor-grabbing focus:outline-none ${
-          isLaunching
-            ? "animate-finny-fly"
-            : "transition-transform duration-200 hover:scale-105 active:scale-95"
+        data-testid="finny-insight-bubble"
+        onClick={handleBubbleClick}
+        onMouseEnter={() => setIsHoveringBubble(true)}
+        onMouseLeave={() => setIsHoveringBubble(false)}
+        aria-label={bubbleInsight.title}
+        className={`pointer-events-auto relative w-max max-w-[16rem] rounded-2xl border bg-white/95 px-3.5 py-2.5 text-left shadow-xl backdrop-blur-xl dark:bg-[#070d18]/95 ${
+          isOffline
+            ? "border-rose-300/70 dark:border-rose-400/25"
+            : "border-teal-500/25 dark:border-teal-400/25"
+        } ${
+          bubblePhase === "leaving"
+            ? "animate-finny-bubble-out"
+            : "animate-finny-bubble-in"
         }`}
       >
-        <FinnyAvatar
-          mood={avatarMood}
-          asleep={isOffline}
-          className={`h-14 w-14 ${
-            isOffline
-              ? "drop-shadow-[0_10px_24px_rgb(251_113_133_/_0.45)]"
-              : "drop-shadow-[0_12px_28px_rgb(34_211_238_/_0.45)]"
-          }`}
-        />
+        <div className="flex items-start gap-2.5">
+          <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-teal-500/25 bg-teal-500/10 text-teal-600 dark:text-teal-300">
+            {BubbleIcon && <BubbleIcon className="h-3.5 w-3.5" />}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold leading-snug text-slate-800 dark:text-slate-100">
+              {bubbleInsight.title}
+            </p>
+            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              {bubbleInsight.description}
+            </p>
+          </div>
+        </div>
         <span
-          className={`absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#070d18] ${
-            isOffline ? "bg-rose-400" : "bg-emerald-400"
-          }`}
+          aria-hidden="true"
+          className="absolute -bottom-1.5 right-5 h-3 w-3 rotate-45 border-b border-r border-teal-500/25 bg-white/95 dark:border-teal-400/25 dark:bg-[#070d18]/95"
         />
       </button>
+    ) : null;
+
+  const launcherAvatar = (
+    <button
+      ref={launcherButtonRef}
+      type="button"
+      data-tour="finny"
+      onClick={handleLaunch}
+      onMouseEnter={() => setIsHoveringLauncher(true)}
+      onMouseLeave={() => setIsHoveringLauncher(false)}
+      aria-label={t("finny.open")}
+      aria-haspopup="dialog"
+      aria-expanded={isOpen}
+      title={
+        isDesktop
+          ? `${t("finny.open")} · ${t("finny.dragHint")}`
+          : t("finny.open")
+      }
+      {...launcherDragHandlers}
+      className={`pointer-events-auto relative shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#070d18] ${
+        isDesktop
+          ? "cursor-grab touch-none active:cursor-grabbing"
+          : "cursor-pointer"
+      } ${
+        isWaking
+          ? "animate-finny-wake"
+          : "transition-transform duration-200 hover:scale-105 active:scale-95"
+      }`}
+    >
+      <FinnyAvatar
+        mood={avatarMood}
+        asleep={isOffline}
+        resting={!isWaking && !isOffline}
+        className={`h-14 w-14 ${
+          isOffline
+            ? "drop-shadow-[0_10px_24px_rgb(251_113_133_/_0.45)]"
+            : "drop-shadow-[0_12px_28px_rgb(34_211_238_/_0.45)]"
+        }`}
+      />
+      <span
+        className={`absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#070d18] ${
+          isOffline ? "bg-rose-400" : "bg-emerald-400"
+        }`}
+      />
+    </button>
+  );
+
+  const launcher = (
+    <div
+      style={
+        isDesktop
+          ? { right: launcherOffset.right, bottom: launcherOffset.bottom }
+          : undefined
+      }
+      className={
+        isDesktop
+          ? "pointer-events-none fixed z-40 flex touch-none select-none flex-col items-end gap-2"
+          : "pointer-events-none fixed bottom-[var(--floating-finny-bottom)] right-4 z-40 flex flex-col items-end gap-2 md:bottom-6 md:right-6"
+      }
+    >
+      {bubble}
+      {launcherAvatar}
     </div>
   );
 
@@ -595,13 +872,13 @@ export function FinnyRail() {
     <aside
       role="dialog"
       aria-modal={!isDesktop}
-      aria-hidden={isDesktop ? collapsedDesktop : !panelOpen}
+      aria-hidden={!isOpen}
       aria-label={t("finny.title")}
       className={
         isDesktop
           ? "finny-rail fixed bottom-5 right-5 top-5 z-50 flex w-[22rem] flex-col overflow-hidden rounded-2xl border shadow-2xl animate-finny-insight"
           : `finny-rail fixed right-0 top-0 z-[70] flex h-[100dvh] max-h-[100dvh] w-full max-w-md flex-col overflow-hidden border-l shadow-2xl transition-[transform,opacity,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-              panelOpen
+              isOpen
                 ? "visible translate-y-0 opacity-100"
                 : "invisible pointer-events-none translate-y-full opacity-0"
             }`
@@ -638,6 +915,8 @@ export function FinnyRail() {
             >
               {setupIssue !== null
                 ? t("finny.setup.badge")
+                : consentMissing
+                ? t("finny.consent.badge")
                 : statusOffline
                 ? t("finny.sleep.badge")
                 : serviceUnavailable
@@ -650,21 +929,33 @@ export function FinnyRail() {
           </p>
         </div>
         {isDesktop ? (
-          <button
-            type="button"
-            onClick={() => setIsCollapsed(true)}
-            aria-label={t("finny.collapse")}
-            title={t("finny.collapse")}
-            className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
-          >
-            <PanelRightClose className="h-4 w-4" />
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={handleHide}
+              aria-label={t("finny.hide")}
+              title={t("finny.hide")}
+              className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+              <span>{t("finny.hide")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleMinimize}
+              aria-label={t("finny.collapse")}
+              title={t("finny.collapse")}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
+            >
+              <PanelRightClose className="h-4 w-4" />
+            </button>
+          </>
         ) : (
           <button
             type="button"
-            onClick={() => setPanelOpen(false)}
+            onClick={handleMinimize}
             aria-label={t("finny.close")}
-            className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
+            className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
           >
             <X className="h-4 w-4" />
           </button>
@@ -698,6 +989,31 @@ export function FinnyRail() {
                   )}
                   {t("finny.setup.retry")}
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!setupIssue && consentMissing && (
+        <div className="mx-4 mt-4 rounded-xl border border-teal-500/30 bg-teal-500/10 p-3">
+          <div className="flex items-start gap-2.5">
+            <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-semibold text-teal-800 dark:text-teal-200">
+                {t("finny.consent.title")}
+              </p>
+              <p className="text-[11px] leading-relaxed text-teal-700 dark:text-teal-200/80">
+                {t("finny.consent.body")}
+              </p>
+              <div className="pt-1">
+                <Link
+                  to={`${RoutePaths.App}/${RoutePaths.Profile}?tab=privacy`}
+                  onClick={handleMinimize}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-500/40 bg-teal-500/10 px-2 py-1 text-[11px] font-semibold text-teal-800 transition hover:bg-teal-500/20 dark:text-teal-200"
+                >
+                  {t("finny.consent.cta")}
+                </Link>
               </div>
             </div>
           </div>
@@ -794,7 +1110,13 @@ export function FinnyRail() {
                 }
               >
                 {message.role === "assistant" ? (
-                  <FinnyMarkdown content={message.content} />
+                  <Suspense
+                    fallback={
+                      <p className="whitespace-pre-line">{message.content}</p>
+                    }
+                  >
+                    <FinnyMarkdown content={message.content} />
+                  </Suspense>
                 ) : (
                   message.content
                 )}
@@ -819,10 +1141,26 @@ export function FinnyRail() {
           isDesktop ? "py-4" : "pb-[max(env(safe-area-inset-bottom),1rem)] pt-4"
         }`}
       >
+        {!isDesktop && (
+          <div className="mb-2 flex justify-end">
+            <button
+              type="button"
+              onClick={handleHide}
+              aria-label={t("finny.hide")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+              {t("finny.hide")}
+            </button>
+          </div>
+        )}
         <div className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white/80 p-2 transition focus-within:border-teal-400/50 focus-within:shadow-[0_0_0_3px_rgb(45_212_191_/_0.1)] dark:border-white/10 dark:bg-white/[0.035]">
           <textarea
+            ref={textareaRef}
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
+            onFocus={() => setIsComposerFocused(true)}
+            onBlur={() => setIsComposerFocused(false)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
@@ -834,6 +1172,8 @@ export function FinnyRail() {
             placeholder={
               setupIssue
                 ? t("finny.setup.placeholder")
+                : consentMissing
+                ? t("finny.consent.placeholder")
                 : statusOffline
                 ? t("finny.sleep.placeholder")
                 : t("finny.ask")
@@ -865,52 +1205,24 @@ export function FinnyRail() {
 
   return (
     <>
-      {!isDesktop && !panelOpen && (
-        <button
-          type="button"
-          data-tour="finny"
-          onClick={handleLaunch}
-          aria-label={t("finny.open")}
-          className={`fixed bottom-[calc(max(env(safe-area-inset-bottom),1rem)+9rem)] right-4 z-40 rounded-full focus:outline-none md:bottom-6 md:right-6 ${
-            isLaunching
-              ? "animate-finny-fly"
-              : "transition-transform duration-200 hover:scale-105 active:scale-95"
-          }`}
-        >
-          <FinnyAvatar
-            mood={avatarMood}
-            asleep={isOffline}
-            className={`h-12 w-12 md:h-14 md:w-14 ${
-              isOffline
-                ? "drop-shadow-[0_10px_24px_rgb(251_113_133_/_0.45)]"
-                : "drop-shadow-[0_10px_24px_rgb(34_211_238_/_0.45)]"
-            }`}
-          />
-          <span
-            className={`absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#070d18] ${
-              isOffline ? "bg-rose-400" : "bg-emerald-400"
-            }`}
-          />
-        </button>
-      )}
-
       {typeof document !== "undefined" &&
         createPortal(
           isDesktop ? (
-            collapsedDesktop ? (
-              floatingLauncher
-            ) : (
+            isMinimized ? (
+              launcher
+            ) : isOpen ? (
               panel
-            )
-          ) : (
+            ) : null
+          ) : isHidden ? null : (
             <>
+              {isMinimized && launcher}
               <div
                 className={`fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 motion-reduce:transition-none ${
-                  panelOpen
+                  isOpen
                     ? "visible opacity-100"
                     : "invisible pointer-events-none opacity-0"
                 }`}
-                onClick={() => setPanelOpen(false)}
+                onClick={handleMinimize}
                 aria-hidden="true"
               />
               {panel}

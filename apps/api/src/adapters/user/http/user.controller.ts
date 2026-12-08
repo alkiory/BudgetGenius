@@ -11,7 +11,10 @@ import {
   Req,
   Delete,
   Put,
+  Post,
+  BadRequestException,
 } from '@nestjs/common';
+import { IsString, MaxLength } from 'class-validator';
 import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 import {
   profilePatch,
@@ -22,6 +25,13 @@ import { UserService } from '@application/user/user.service';
 import { User } from '@domain/user/user.entity';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { PublicUser, toPublicUser } from '@application/user/public-user';
+
+class UploadAvatarDto {
+  /** `data:image/png;base64,…` produced by the avatar picker. */
+  @IsString()
+  @MaxLength(8_000_000)
+  dataUrl: string;
+}
 
 @Controller('user')
 @UseGuards(JwtAuthGuard)
@@ -45,6 +55,25 @@ export class UserController {
    * Declared before `PUT :id`: Nest matches routes in declaration order, and
    * `password` would otherwise bind to the id parameter.
    */
+  /**
+   * Stores the profile photo of the caller. No id in the path: an account
+   * only ever changes its own avatar.
+   */
+  @Post('avatar')
+  async uploadAvatar(
+    @Body() dto: UploadAvatarDto,
+    @Req() req,
+  ): Promise<PublicUser | null> {
+    if (!dto?.dataUrl) {
+      throw new BadRequestException('Expected an image as a data URL');
+    }
+    const updated = await this.userService.setAvatar(
+      req.user.userId,
+      dto.dataUrl,
+    );
+    return toPublicUser(updated);
+  }
+
   @Put('password')
   async changePassword(@Body() dto: ChangePasswordDto, @Req() req) {
     return this.userService.changePassword(

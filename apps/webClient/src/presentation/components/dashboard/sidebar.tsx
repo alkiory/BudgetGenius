@@ -2,12 +2,14 @@ import { clearAuthAndStateForLogout } from "@adapters/auth/clearAuthAndStateForL
 import { useSidebar } from "@adapters/hooks/sidebarContext";
 import { useMobile } from "@adapters/hooks/useMobile";
 import { useCatalogEntries } from "@adapters/query/catalog";
+import { useFetchFamily } from "@adapters/query/family";
 import { RootState } from "@adapters/store/rootStore";
 import { logout } from "@application/auth/auth.service";
 import { AddTransactionModal } from "@presentation/components/dashboard/transaction/add-transaction-modal";
 import {
   BarChart3,
   Building,
+  Calendar,
   CreditCard,
   DollarSign,
   FileText,
@@ -21,15 +23,20 @@ import {
   ChevronLeft,
   ChevronRight,
   Menu,
+  User,
+  Users,
+  Wallet,
 } from "@presentation/components/ui/animated-icons";
 import { catalogHref } from "@presentation/utils/catalog";
-import { RoutePaths } from "@presentation/utils/routes";
+import type { FeatureKey } from "@presentation/utils/featureSeen";
+import { APP_PATHS, RoutePaths } from "@presentation/utils/routes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Logo } from "../logo";
+import { NewFeatureBadge } from "../ui/new-feature-badge";
 import { VersionBadge } from "../version-badge";
 
 type NavItem = {
@@ -38,6 +45,7 @@ type NavItem = {
   icon: typeof Home;
   i18nKey?: string;
   label?: string;
+  featureKey?: FeatureKey;
   badge?: string | null;
   badgeTone?: string;
 };
@@ -72,6 +80,27 @@ const navigation: NavItem[] = [
     href: RoutePaths.App + "/" + RoutePaths.Income,
     icon: DollarSign,
     i18nKey: "routes.app.dashboard.income",
+  },
+  {
+    key: "cards",
+    href: RoutePaths.App + "/" + RoutePaths.Cards,
+    icon: Wallet,
+    i18nKey: "routes.app.dashboard.cards",
+    featureKey: "cards",
+  },
+  {
+    key: "payments",
+    href: RoutePaths.App + "/" + RoutePaths.Payments,
+    icon: Calendar,
+    i18nKey: "routes.app.dashboard.payments",
+    featureKey: "payments",
+  },
+  {
+    key: "family",
+    href: RoutePaths.App + "/" + RoutePaths.Family,
+    icon: User,
+    i18nKey: "sidebar.family",
+    featureKey: "family",
   },
   {
     key: "settings",
@@ -110,6 +139,10 @@ export function DashboardSidebar() {
   // The catalogue is a superadmin surface, so another role never sees the
   // entries (the route guard rejects them at `/app/catalog` too).
   const { data: catalogEntries } = useCatalogEntries();
+
+  // The family panel only exists for a member: with no family there is nothing
+  // shared to list, so the entry is not offered.
+  const { data: family } = useFetchFamily({ live: false });
 
   const navItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const [activeIndicator, setActiveIndicator] = useState({
@@ -151,8 +184,21 @@ export function DashboardSidebar() {
       : []),
   ];
 
+  const groupNavigation: NavItem[] = family
+    ? [
+        {
+          key: "group",
+          href: APP_PATHS.groupDashboard,
+          icon: Users,
+          i18nKey: "sidebar.groupDashboard",
+        },
+      ]
+    : [];
+
   const navigationItems: NavItem[] = [
-    ...navigation,
+    ...navigation.slice(0, 1),
+    ...groupNavigation,
+    ...navigation.slice(1),
     ...(isSuperAdmin ? catalogNavigation : []),
     ...(isSuperAdmin ? [superAdminNavigation] : []),
   ];
@@ -235,7 +281,7 @@ export function DashboardSidebar() {
     <>
       {/* FAB — botón flotante "+" para agregar transacción (solo móvil) */}
       {isMobile && (
-        <div className="fixed bottom-[calc(max(env(safe-area-inset-bottom),1rem)+4.5rem)] right-4 z-40 md:hidden">
+        <div className="fixed bottom-[var(--floating-quick-add-bottom)] right-4 z-40 md:hidden">
           <AddTransactionModal
             trigger={
               <button className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-cyan-500 text-slate-950 shadow-[0_12px_40px_-10px_rgb(45_212_191_/_0.8)] transition-all duration-200 hover:scale-105 hover:brightness-110 active:scale-95">
@@ -250,7 +296,7 @@ export function DashboardSidebar() {
       <button
         onClick={toggleSidebar}
         className={`
-          fixed bottom-[max(env(safe-area-inset-bottom),1rem)] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-500 text-slate-950 shadow-[0_10px_35px_-8px_rgb(45_212_191_/_0.8)] transition-all duration-300 md:hidden
+          fixed bottom-[var(--floating-menu-bottom)] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-teal-500 text-slate-950 shadow-[0_10px_35px_-8px_rgb(45_212_191_/_0.8)] transition-all duration-300 md:hidden
           ${isOpen ? "rotate-90" : "rotate-0"}
           `}
       >
@@ -285,7 +331,7 @@ export function DashboardSidebar() {
           <button
             onClick={toggleSidebar}
             className={`
-              hidden rounded-full p-1 text-slate-400 hover:bg-teal-500/10 hover:text-teal-600 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-teal-300 md:block
+              hidden shrink-0 rounded-full p-1 text-slate-400 hover:bg-teal-500/10 hover:text-teal-600 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-teal-300 md:block
               ${
                 isCollapsed &&
                 "absolute right-0 top-5 -mr-3 bg-white dark:bg-[#060b14]"
@@ -352,6 +398,9 @@ export function DashboardSidebar() {
                           {label}
                         </span>
                       )}
+                      {!isCollapsed && item.featureKey && (
+                        <NewFeatureBadge featureKey={item.featureKey} />
+                      )}
                       {!isCollapsed && item.badge && (
                         <span
                           className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${item.badgeTone}`}
@@ -378,7 +427,7 @@ export function DashboardSidebar() {
             onClick={handleLogout}
           >
             <div className="flex items-center">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-500/15 font-medium text-teal-700 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-500/15 font-medium text-teal-700 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
                 {(user?.name?.charAt(0).toUpperCase() ?? "") +
                   (user?.surname?.charAt(0).toUpperCase() ?? "")}
               </div>

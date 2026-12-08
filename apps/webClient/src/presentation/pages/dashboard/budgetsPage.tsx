@@ -9,17 +9,16 @@ import { BudgetList } from "@presentation/components/dashboard/budgets/budget-li
 import { BudgetModal } from "@presentation/components/dashboard/budgets/budget-modal";
 import { BudgetReconciliationModal } from "@presentation/components/dashboard/budgets/budget-reconciliation-modal";
 import BudgetsLoading from "@presentation/components/dashboard/budgets/budgets-loading";
+import { ConfirmModal } from "@presentation/components/modal/confirm-modal";
+import { ListChecks, Plus } from "@presentation/components/ui/animated-icons";
 import { Button } from "@presentation/components/ui/button";
 import { PageHeader } from "@presentation/components/ui/page-header";
-import {
-  confirmToast,
-  errorToast,
-  successToast,
-} from "@presentation/utils/toast";
+import { RoutePaths } from "@presentation/utils/routes";
+import { errorToast, successToast } from "@presentation/utils/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ListChecks, Plus } from "@presentation/components/ui/animated-icons";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 export default function BudgetsPage() {
   const { t } = useTranslation();
@@ -31,6 +30,7 @@ export default function BudgetsPage() {
   const [selectedBudget, setSelectedBudget] = useState<Budget | undefined>(
     undefined,
   );
+  const [budgetToDelete, setBudgetToDelete] = useState<number | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -73,10 +73,11 @@ export default function BudgetsPage() {
     setSelectedBudget(budgets?.find((b) => b.id === budget.id));
   };
 
-  const { mutate: deleteBudget } = useMutation({
+  const { mutate: deleteBudget, isPending: isDeletingBudget } = useMutation({
     mutationKey: ["delete-budget"],
     mutationFn: HttpBudgetRepository.deleteBudget,
     onSuccess: (budgetId) => {
+      setBudgetToDelete(null);
       if (selectedBudget?.id === budgetId) {
         setSelectedBudget(undefined);
       }
@@ -85,17 +86,19 @@ export default function BudgetsPage() {
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       setIsModalOpen(false);
     },
-    onError: () => {
-      errorToast(t("budgets.deleteError"), 3000, "budget-delete");
+    onError: (error: unknown) => {
+      const forbidden =
+        (error as { response?: { status?: number } })?.response?.status === 403;
+      errorToast(
+        forbidden ? t("budgets.ownerOnlyAction") : t("budgets.deleteError"),
+        3000,
+        "budget-delete",
+      );
     },
   });
 
   const handleDeleteBudget = (budgetId: string | number) => {
-    confirmToast(t("budgets.deleteConfirm"), {
-      onConfirm: () => deleteBudget(Number(budgetId)),
-      labelCancel: t("common.cancel"),
-      labelConfirm: t("common.delete"),
-    });
+    setBudgetToDelete(Number(budgetId));
   };
 
   if (isLoading) {
@@ -154,6 +157,51 @@ export default function BudgetsPage() {
         </div>
       </div>
 
+      {/*
+        The dashboard card gives the hint; the whole rule lives here so the
+        card can stay short and the reader can audit the number in one place.
+        `scroll-mt` keeps the heading visible when a bubble links to the anchor.
+      */}
+      <section
+        id="ritmo-del-mes"
+        className="glass-panel scroll-mt-24 rounded-xl p-6"
+      >
+        <h2 className="text-lg font-semibold">
+          {t("budgets.monthPaceDetail.title")}
+        </h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {t("budgets.monthPaceDetail.intro")}
+        </p>
+        <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          {(
+            [
+              "spent",
+              "proportional",
+              "projection",
+              "savings",
+              "shared",
+            ] as const
+          ).map((key) => (
+            <li key={key}>
+              <Trans
+                i18nKey={`budgets.monthPaceDetail.${key}`}
+                components={{
+                  highlight: (
+                    <strong className="font-semibold text-slate-900 dark:text-slate-100" />
+                  ),
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+        <Link
+          to={`${RoutePaths.App}/${RoutePaths.Dashboard}`}
+          className="mt-4 inline-flex text-sm font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
+        >
+          {t("budgets.monthPaceDetail.backToDashboard")}
+        </Link>
+      </section>
+
       <BudgetModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -164,6 +212,19 @@ export default function BudgetsPage() {
       <BudgetReconciliationModal
         isOpen={isReconcileOpen}
         onClose={() => setIsReconcileOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={budgetToDelete !== null}
+        onClose={() => setBudgetToDelete(null)}
+        title={t("budgets.deleteTitle")}
+        description={t("budgets.deleteConfirm")}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("common.delete")}
+        isPending={isDeletingBudget}
+        onConfirm={() => {
+          if (budgetToDelete !== null) deleteBudget(budgetToDelete);
+        }}
       />
     </div>
   );

@@ -1,7 +1,5 @@
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
 import { useFetchRecentSummary } from "@adapters/query/dashboard";
-import { Currency, currencyService } from "@presentation/utils/currencyService";
-import { RoutePaths } from "@presentation/utils/routes";
 import {
   DollarSign,
   ShoppingBag,
@@ -20,6 +18,10 @@ import {
   Wifi,
   Activity,
 } from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
+import { TransactionTypeBadge } from "@presentation/components/ui/transaction-type-badge";
+import { Currency, currencyService } from "@presentation/utils/currencyService";
+import { RoutePaths } from "@presentation/utils/routes";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -45,7 +47,10 @@ const CATEGORY_ICONS: Record<string, React.FC<{ className?: string }>> = {
 
 // Colores y fondos para los iconos
 const CATEGORY_STYLES: Record<string, { color: string; bg: string }> = {
-  Income: { color: "text-emerald-500", bg: "bg-emerald-100 dark:bg-emerald-900" },
+  Income: {
+    color: "text-emerald-500",
+    bg: "bg-emerald-100 dark:bg-emerald-900",
+  },
   Shopping: { color: "text-blue-500", bg: "bg-blue-100 dark:bg-blue-900" },
   Food: { color: "text-amber-500", bg: "bg-amber-100 dark:bg-amber-900" },
   Housing: { color: "text-teal-400", bg: "bg-teal-500/10 dark:bg-teal-400/15" },
@@ -109,19 +114,22 @@ export function RecentTransactions() {
               const { IconComponent, color, bg } = getTransactionIcon(
                 transaction.category,
               );
-              const formatted = renderAmount(transaction.amount);
-
               return (
                 <div
                   key={transaction.id}
                   className="glow-row group flex items-center justify-between rounded-xl border border-slate-200/60 bg-white/40 p-3 dark:border-white/[0.06] dark:bg-white/[0.02]"
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`rounded-full p-2 ${bg}`}>
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${bg}`}
+                    >
                       <IconComponent className={`h-5 w-5 ${color}`} />
                     </div>
                     <div>
-                      <p className="font-medium">{transaction.description}</p>
+                      <div className="flex items-center gap-2">
+                        <TransactionTypeBadge amount={transaction.amount} />
+                        <p className="font-medium">{transaction.description}</p>
+                      </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {transaction.category} •{" "}
                         {new Date(transaction.date).toLocaleDateString(locale, {
@@ -133,13 +141,17 @@ export function RecentTransactions() {
                     </div>
                   </div>
                   <span
-                    className={`font-medium ${
+                    className={`font-medium tabular-nums ${
                       transaction.amount >= 0
                         ? "text-emerald-600 dark:text-emerald-400"
                         : "text-rose-600 dark:text-rose-400"
                     }`}
                   >
-                    {formatted.formatted}
+                    <AnimatedNumber
+                      value={transaction.amount}
+                      format={(value) => renderAmount(value).formatted}
+                      duration={700}
+                    />
                   </span>
                 </div>
               );
@@ -148,7 +160,9 @@ export function RecentTransactions() {
         ) : (
           <div className="glow-row flex items-center justify-between rounded-xl border border-slate-200/60 bg-white/40 p-3 dark:border-white/[0.06] dark:bg-white/[0.02]">
             <div className="flex items-center gap-3">
-              <div className={`rounded-full p-2 ${CATEGORY_STYLES.default.bg}`}>
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${CATEGORY_STYLES.default.bg}`}
+              >
                 <Plus className={`h-5 w-5 ${CATEGORY_STYLES.default.color}`} />
               </div>
               <div className="flex items-center justify-center">

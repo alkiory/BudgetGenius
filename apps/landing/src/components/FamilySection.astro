@@ -1,0 +1,61 @@
+---
+/**
+ * FamilySection (10.5) — the family module needs its own story: sharing and
+ * privacy are not part of the "two screens" pitch in Showcase. The section
+ * pairs the copy with the live panel; the panel has no poster, so without JS it
+ * renders its initial state as static HTML (see `InteractiveModule`).
+ */
+import { appHref, getCopy } from "../i18n";
+import FamilyModule from "./modules/FamilyModule.astro";
+import InteractiveModule from "./modules/InteractiveModule.astro";
+
+interface Props {
+  t: ReturnType<typeof getCopy>;
+}
+
+const { t } = Astro.props;
+const copy = t.familySection;
+const modules = t.interactiveModules;
+
+const points = [
+  { icon: "users", text: copy.point1 },
+  { icon: "sliders-horizontal", text: copy.point2 },
+  { icon: "key-round", text: copy.point3 },
+] as const;
+---
+
+<section class="section" id="family">
+  <div class="container family-grid">
+    <div class="family-copy" data-reveal>
+      <span class="section-eyebrow">{copy.eyebrow}</span>
+      <h2>{copy.title}</h2>
+      <p class="family-lead">{copy.description}</p>
+
+      <ul class="family-points">
+        {points.map((point) => (
+          <li>
+            <span class="family-point-icon" aria-hidden="true">
+              <animate-icons name={point.icon} size="16" is-animated="false" />
+            </span>
+            {point.text}
+          </li>
+        ))}
+      </ul>
+
+      <a class="btn btn-primary" href={appHref("/auth/signup")}>{copy.cta}</a>
+    </div>
+
+    <div class="family-art" data-reveal style="--reveal-delay: 120ms">
+      <div class="module-hover">
+        <InteractiveModule
+          summary={modules.family.summary}
+          pauseLabel={modules.pause}
+          resumeLabel={modules.resume}
+          ratio="16 / 10"
+        >
+          <FamilyModule t={t} />
+        </InteractiveModule>
+      </div>
+    </div>
+  </div>
+</section>

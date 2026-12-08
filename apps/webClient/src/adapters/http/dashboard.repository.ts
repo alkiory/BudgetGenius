@@ -3,9 +3,16 @@ import api from "@infrastructure/api.config";
 
 const DEFAULT_RECENT_SUMMARY_LIMIT = 50;
 
+// The API reads `scope=group` as "the rows my family published"; omitting it
+// keeps the caller's own ledger, which is what every existing call gets.
+const scopeParams = (scope?: "personal" | "group") =>
+  scope === "group" ? { scope } : undefined;
+
 export const HttpDashboardRepository: DashboardRepository = {
-  async getAll() {
-    const response = await api.get("/dashboard/overview");
+  async getAll(scope) {
+    const response = await api.get("/dashboard/overview", {
+      params: scopeParams(scope),
+    });
     return response.data;
   },
 
@@ -15,7 +22,9 @@ export const HttpDashboardRepository: DashboardRepository = {
   },
 
   async getRecentSummary(limit = DEFAULT_RECENT_SUMMARY_LIMIT) {
-    const response = await api.get(`/dashboard/recent-summary?limit=${limit}`);
+    const response = await api.get("/dashboard/recent-summary", {
+      params: { limit },
+    });
     return response.data;
   },
 };

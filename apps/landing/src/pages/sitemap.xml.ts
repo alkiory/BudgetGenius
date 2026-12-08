@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { BRAND_ORIGIN } from "../brand";
 
 interface Entry {
   /** English path; the Spanish one is derived by prefixing /es. */
@@ -13,15 +14,15 @@ const ENTRIES: Entry[] = [
   { path: "/", priority: "1.0", changefreq: "weekly" },
   { path: "/cookie-policy/", priority: "0.4", changefreq: "yearly" },
   { path: "/changelog/", priority: "0.6", changefreq: "weekly" },
-  { path: "/privacy-policy", priority: "0.4", changefreq: "yearly", singleLocale: true },
-  { path: "/terms-and-conditions", priority: "0.4", changefreq: "yearly", singleLocale: true },
+  { path: "/privacy-policy", priority: "0.4", changefreq: "yearly" },
+  { path: "/terms-and-conditions", priority: "0.4", changefreq: "yearly" },
 ];
 
 const escapeXml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export const GET: APIRoute = ({ site }) => {
-  const base = site ?? new URL("https://budgetgenius.com");
+  const base = site ?? BRAND_ORIGIN;
   const href = (path: string) => escapeXml(new URL(path, base).href);
   const spanish = (path: string) => (path === "/" ? "/es/" : `/es${path}`);
 

@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { CreateTransactionDto } from '../dto/create-transaction.dto';
@@ -11,6 +12,10 @@ import { UpdateTransactionDto } from '../dto/update-transaction.dto';
 import { User } from '@domain/user/user.entity';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { ImportTransactionItemDto } from '../dto/import-transactions.dto';
+import { FamilyScopeService } from '@application/group/family-scope.service';
+import { GroupEventsService } from '@application/group/group-events.service';
+import { TransactionExportFilters } from '@domain/dashboard/transaction-export-filters';
+import { DashboardScope, isGroupScope } from './dashboard-scope';
 
 /**
  * Money is stored with two decimals. Historical rows written by the
@@ -57,6 +62,11 @@ export class TransactionService {
   constructor(
     private readonly transactionRepo: TransactionRepository,
     private readonly userRepo: UserRepositoryImpl,
+    private readonly family: FamilyScopeService,
+    // Optional only for the small unit tests that build this service by hand;
+    // the DashboardModule always provides it through the imported GroupModule.
+    @Optional()
+    private readonly familyEvents?: GroupEventsService,
   ) {}
 
   async createTransaction(
@@ -73,11 +83,20 @@ export class TransactionService {
       explicitId: dto.budgetCategoryId,
     });
 
+    // The family panel is driven by this per-row flag. When the caller did not
+    // decide in the form, their "share my transactions" switch answers for
+    // them — the switch seeds new rows, it never rewrites old ones.
+    const isShared =
+      dto.isShared ??
+      (await this.family.sharesNewItemsByDefault?.(userId, 'transactions')) ??
+      false;
+
     // Normalize `recurrence` so the built object fully satisfies the entity's
     // nullable column contract — `Omit<Transaction, 'id'>` requires the field
     // (it can be `null`, but not `undefined`).
     const transaction = {
       ...dto,
+      isShared,
       budgetCategoryId,
       amount: roundToCents(dto.amount),
       recurrence: dto.recurrence ?? null,
@@ -86,7 +105,9 @@ export class TransactionService {
       updatedAt: new Date(),
     };
 
-    return this.transactionRepo.create(transaction);
+    const created = await this.transactionRepo.create(transaction);
+    await this.notifyFamilyDataChanged(userId);
+    return created;
   }
 
   /**
@@ -154,7 +175,9 @@ export class TransactionService {
       // rows alone, so a retry of an older import still matches while a reused
       // key with a changed category batch is a conflict instead of a silent
       // "already imported".
-      const payloadHash = createHash('sha256').update(rowsPayload).digest('hex');
+      const payloadHash = createHash('sha256')
+        .update(rowsPayload)
+        .digest('hex');
       const payloadFingerprint = createHash('sha256')
         .update(`${rowsPayload}\n${canonicalCategories(categories ?? [])}`)
         .digest('hex');
@@ -166,7 +189,9 @@ export class TransactionService {
         key,
       );
       if (existing) {
-        if (existing.payloadHash !== expectedHash(existing.fingerprintVersion)) {
+        if (
+          existing.payloadHash !== expectedHash(existing.fingerprintVersion)
+        ) {
           throw new ConflictException(
             'Idempotency-Key reused with a different payload',
           );
@@ -183,6 +208,7 @@ export class TransactionService {
         });
         if (restored > 0) {
           await this.transactionRepo.linkBudgetCategories(userId);
+          await this.notifyFamilyDataChanged(userId);
         }
         return {
           created: restored,
@@ -231,6 +257,7 @@ export class TransactionService {
       // D2.2: one set-based UPDATE links every inserted row that has a
       // spending candidate (best window wins).
       await this.transactionRepo.linkBudgetCategories(userId);
+      if (deduped.length > 0) await this.notifyFamilyDataChanged(userId);
       return {
         created: deduped.length,
         skippedDuplicates,
@@ -241,6 +268,7 @@ export class TransactionService {
     await this.transactionRepo.createMany(deduped, userId);
     await this.transactionRepo.insertCategories(userId, categories ?? []);
     await this.transactionRepo.linkBudgetCategories(userId);
+    if (deduped.length > 0) await this.notifyFamilyDataChanged(userId);
     return { created: deduped.length, skippedDuplicates, replayed: false };
   }
 
@@ -249,11 +277,13 @@ export class TransactionService {
     offset,
     limit,
     type,
+    scope = 'personal',
   }: {
     userId: number;
     offset: number;
     limit: number;
     type?: 'income' | 'expense';
+    scope?: DashboardScope;
   }) {
     // Verify user exists — `findById` returns null if not found
     const user = await this.userRepo.findById(userId);
@@ -261,16 +291,96 @@ export class TransactionService {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
+    // The personal ledger is the caller's own rows. The family panel reads
+    // the members' rows, narrowed to the ones they published, so a private
+    // movement never shows up in somebody else's list.
+    const group = isGroupScope(scope);
+    const userIds = await this.readScopeUserIds(userId, scope);
+
     // Query the database directly instead of relying on an eager-loaded relation.
     // Phase 3 (T3.3): forward the optional `type` filter to the repository,
     // which applies a sign-convention where-clause (MoreThan(0) / LessThan(0))
     // when present. Omitted type returns all transactions — preserves
     // existing callers (transactionPage) unchanged.
-    return this.transactionRepo.findAndCount({
+    const result = await this.transactionRepo.findAndCount({
       offset,
       limit,
       userId,
+      userIds,
       type,
+      sharedOnly: group,
+    });
+
+    // The list can mix rows saved in other members' currencies. The reader
+    // sees their own unit, so foreign rows are converted before they leave
+    // the API; the stored amount is untouched.
+    const rates = await this.family.ratesFor?.(userId, userIds);
+    if (!rates || ![...rates.values()].some((rate) => rate !== 1)) {
+      return result;
+    }
+
+    return {
+      ...result,
+      transactions: result.transactions.map((row) => {
+        const rate = rates.get(row.owner.userId) ?? 1;
+        return rate === 1
+          ? row
+          : { ...row, amount: roundToCents(row.amount * rate) };
+      }),
+    };
+  }
+
+  /**
+   * Every row the requesting account may read, narrowed by the filters the
+   * transactions page applies in the browser. Used by the export so the file
+   * matches the table on screen (same family visibility, same criteria).
+   */
+  /**
+   * The accounts a read covers: the family's when asking for the group panel,
+   * the caller alone otherwise (and when the family cannot be resolved).
+   */
+  private async readScopeUserIds(
+    userId: number,
+    scope: DashboardScope,
+  ): Promise<number[]> {
+    if (!isGroupScope(scope)) return [userId];
+    const groupIds = await this.family.groupMemberIds(userId);
+    return groupIds.length ? groupIds : [userId];
+  }
+
+  async getTransactionsForExport(
+    userId: number,
+    filters: TransactionExportFilters,
+    scope: DashboardScope = 'personal',
+  ) {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    // The file mirrors the surface that asked for it: a personal export is
+    // the caller's own ledger, a family one is the members' published rows.
+    const group = isGroupScope(scope);
+    const userIds = await this.readScopeUserIds(userId, scope);
+
+    const rows = await this.transactionRepo.findForExport({
+      userIds,
+      filters,
+      sharedOnly: group,
+    });
+
+    // Keep the exported file in the same unit as the table. Otherwise a
+    // relative's amount would be labelled with the caller's currency while
+    // its number still belonged to the relative's.
+    const rates = await this.family.ratesFor?.(userId, userIds);
+    if (!rates || ![...rates.values()].some((rate) => rate !== 1)) {
+      return rows;
+    }
+    return rows.map((row) => {
+      const rate = rates.get(row.owner.userId) ?? 1;
+      return rate === 1
+        ? row
+        : { ...row, amount: roundToCents(row.amount * rate) };
     });
   }
 
@@ -338,7 +448,9 @@ export class TransactionService {
       user: { id: userId } as User,
       updatedAt: new Date(),
     };
-    return this.transactionRepo.update(transaction, userId);
+    const updated = await this.transactionRepo.update(transaction, userId);
+    await this.notifyFamilyDataChanged(userId);
+    return updated;
   }
   /**
    * D2.2: decides the `budgetCategoryId` frozen with the row.
@@ -392,7 +504,9 @@ export class TransactionService {
     // affected row count, so a foreign-id attempt is a no-op (returns
     // false). No need for an explicit `findOne + ownership` round-trip
     // here.
-    return this.transactionRepo.delete(transactionId, userId);
+    const deleted = await this.transactionRepo.delete(transactionId, userId);
+    if (deleted) await this.notifyFamilyDataChanged(userId);
+    return deleted;
   }
 
   /**
@@ -412,6 +526,7 @@ export class TransactionService {
 
     if (coversAllOwned) {
       await this.transactionRepo.deleteAllTransactions(userId);
+      await this.notifyFamilyDataChanged(userId);
       return {
         message: 'All transactions deleted successfully',
       };
@@ -436,9 +551,34 @@ export class TransactionService {
         this.transactionRepo.delete(transaction.id, userId),
       ),
     );
+    await this.notifyFamilyDataChanged(userId);
 
     return {
       message: 'Selected transactions deleted successfully',
     };
+  }
+
+  /**
+   * Wakes the other devices of a family after a ledger write.
+   *
+   * The stream is an accelerator, not the source of truth: the sync revision
+   * also includes shared rows, so a missed nudge (native WebView, a second API
+   * replica, a temporarily closed connection) is still picked up by the poll.
+   * A notification failure must never turn a committed transaction into an
+   * error for its author.
+   */
+  private async notifyFamilyDataChanged(userId: number): Promise<void> {
+    if (!this.familyEvents) return;
+    try {
+      const groupId = await this.family.groupIdForSharing?.(
+        userId,
+        'transactions',
+      );
+      if (groupId !== null && groupId !== undefined) {
+        this.familyEvents.publish(groupId, 'data');
+      }
+    } catch {
+      // Best effort: the revision poll is the safety net.
+    }
   }
 }

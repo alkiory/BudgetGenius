@@ -8,31 +8,33 @@ import type {
   ExportFormat,
   ExportLocale,
 } from "@domain/dashboard/reports/reports.repository";
-import CategoryTab from "@presentation/components/dashboard/reports/categories-tab";
-import IncomeExpensesTab from "@presentation/components/dashboard/reports/income-expenses-tab";
-import OverviewTab from "@presentation/components/dashboard/reports/overview-tab";
-import ReportsLoading from "@presentation/components/dashboard/reports/reports-loading";
-import TrendsTab from "@presentation/components/dashboard/reports/trends-tab";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@presentation/components/ui/dropdown-menu";
-import { BrandDots } from "@presentation/components/loader";
+import ReportsLoading, {
+  ReportsTabLoading,
+} from "@presentation/components/dashboard/reports/reports-loading";
+import { ExportMenu } from "@presentation/components/dashboard/export-menu";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import { Select } from "@presentation/components/ui/select";
-import { downloadBlob } from "@infrastructure/downloadService";
-import {
-  Calendar,
-  ChevronDown,
-  Download,
-  FileSpreadsheet,
-  FileText,
-} from "@presentation/components/ui/animated-icons";
-import { useState } from "react";
+import { useFileDownload } from "@presentation/hooks/useFileDownload";
+import { Calendar } from "@presentation/components/ui/animated-icons";
+import { lazy, Suspense, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
+
+// Each tab carries its own charts, so only the selected tab's chunk is fetched.
+const OverviewTab = lazy(
+  () => import("@presentation/components/dashboard/reports/overview-tab"),
+);
+const IncomeExpensesTab = lazy(
+  () =>
+    import("@presentation/components/dashboard/reports/income-expenses-tab"),
+);
+const CategoryTab = lazy(
+  () => import("@presentation/components/dashboard/reports/categories-tab"),
+);
+const TrendsTab = lazy(
+  () => import("@presentation/components/dashboard/reports/trends-tab"),
+);
 
 const FILENAME_BY_FORMAT: Record<ExportFormat, string> = {
   pdf: "budget-report-{year}.pdf",
@@ -64,8 +66,14 @@ export default function ReportsPage() {
   // to the export endpoint and let the server localize month labels in
   // PDF / Excel accordingly.
   const { t, i18n } = useTranslation();
+  const downloadFile = useFileDownload();
   const [activeTab, setActiveTab] = useState("overview");
-  const [timeframe, setTimeframe] = useState("year");
+  // Dashboard's "View historical" link lands here with ?rango=all. Coming
+  // from the menu keeps the existing default (current year).
+  const [searchParams] = useSearchParams();
+  const [timeframe, setTimeframe] = useState(
+    searchParams.get("rango") === "all" ? "all" : "year",
+  );
   const [isExporting, setIsExporting] = useState<ExportFormat | null>(null);
   const currentYear = new Date().getFullYear();
   const dateRange = getDateRange(timeframe);
@@ -118,7 +126,7 @@ export default function ReportsPage() {
     (acc, row) => acc + row.expenses,
     0,
   );
-  const savingsAmount = totalIncome - totalExpenses;
+  const netAmount = totalIncome - totalExpenses;
   let monthsElapsed = countMonthsInclusive(dateRange.start, dateRange.end);
   if (timeframe === "all" && safeMonthly.length) {
     const keys = safeMonthly.map((row) => row.monthKey).filter((key): key is string => Boolean(key)).sort();
@@ -134,8 +142,9 @@ export default function ReportsPage() {
   const isLoadingInsights = false;
   const savingsRate =
     totalIncome > 0
-      ? Math.round((savingsAmount / totalIncome) * 100)
+      ? Math.round((netAmount / totalIncome) * 100)
       : 0;
+  const hasData = safeMonthly.length > 0 || categories.length > 0;
 
   const topCategory =
     categories.length > 0
@@ -174,18 +183,10 @@ export default function ReportsPage() {
         String(currentYear),
       );
 
-      const result = await downloadBlob(blob, filename, {
-        dialogTitle: t("reports.exportNativeDialogTitle"),
-        dialogSubtitle: t("reports.exportNativeDialogSubtitle"),
-      });
-      toast.success(
-        result.uri
-          ? t("reports.exportSavedNative")
-          : t("reports.exportSuccess"),
-      );
+      await downloadFile(blob, filename);
     } catch (err) {
       console.error("Report export failed:", err);
-      toast.error(t("reports.exportError"));
+      toast.error(t("common.exportError"));
     } finally {
       setIsExporting(null);
     }
@@ -211,41 +212,7 @@ export default function ReportsPage() {
             }))}
           />
 
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={isExporting !== null}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm font-medium text-slate-600 backdrop-blur transition hover:border-teal-400/40 hover:bg-teal-500/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-teal-400/10"
-            >
-              {isExporting ? (
-                <BrandDots size="sm" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              {t("reports.export")}
-              <ChevronDown
-                className="ml-1 h-3 w-3 opacity-70"
-                aria-hidden="true"
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={6} className="w-48">
-              <DropdownMenuItem
-                onClick={() => handleExport("pdf")}
-                disabled={isExporting !== null}
-                className="flex items-center gap-2"
-              >
-                <FileText className="h-4 w-4 text-rose-500" />
-                <span>{t("reports.exportPdf")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleExport("excel")}
-                disabled={isExporting !== null}
-                className="flex items-center gap-2"
-              >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                <span>{t("reports.exportExcel")}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ExportMenu isExporting={isExporting} onExport={handleExport} />
         </div>
       </PageHeader>
 
@@ -275,58 +242,61 @@ export default function ReportsPage() {
         </nav>
       </div>
 
-      {/* Overview tabs */}
-      {activeTab === "overview" && (
-        <OverviewTab
-          timeframe={timeframe}
-          overview={overview}
-          isLoadingOverview={isLoadingOverview}
-          topCategory={topCategory}
-          highestSpendingMonth={highestSpendingMonth}
-          totalIncome={totalIncome}
-          totalExpenses={totalExpenses}
-          savingsRate={savingsRate}
-          categories={categories}
-          insights={insights}
-          isLoadingInsights={isLoadingInsights}
-          savingsAmount={savingsAmount}
-          timeframeText={timeframeText}
-        />
-      )}
+      <Suspense fallback={<ReportsTabLoading />}>
+        {/* Overview tabs */}
+        {activeTab === "overview" && (
+          <OverviewTab
+            timeframe={timeframe}
+            overview={overview}
+            isLoadingOverview={isLoadingOverview}
+            topCategory={topCategory}
+            highestSpendingMonth={highestSpendingMonth}
+            totalIncome={totalIncome}
+            totalExpenses={totalExpenses}
+            balanceAmount={netAmount}
+            savingsRate={savingsRate}
+            hasData={hasData}
+            categories={categories}
+            insights={insights}
+            isLoadingInsights={isLoadingInsights}
+            timeframeText={timeframeText}
+          />
+        )}
 
-      {/* Income vs Expenses Tab */}
-      {activeTab === "income-expenses" && (
-        <IncomeExpensesTab
-          isLoadingInsights={isLoadingInsights}
-          overview={overview}
-          insights={insights}
-          totalIncome={totalIncome}
-          totalExpenses={totalExpenses}
-          savingsRate={savingsRate}
-          savings={savings}
-        />
-      )}
+        {/* Income vs Expenses Tab */}
+        {activeTab === "income-expenses" && (
+          <IncomeExpensesTab
+            isLoadingInsights={isLoadingInsights}
+            overview={overview}
+            insights={insights}
+            totalIncome={totalIncome}
+            totalExpenses={totalExpenses}
+            savingsRate={savingsRate}
+            savings={savings}
+          />
+        )}
 
-      {/* Categories Tab */}
-      {activeTab === "categories" && (
-        <CategoryTab
-          insights={insights}
-          weeklyTrend={weeklyTrend}
-          categories={categories}
-          isLoadingInsights={isLoadingInsights}
-          totalExpenses={totalExpenses}
-        />
-      )}
+        {/* Categories Tab */}
+        {activeTab === "categories" && (
+          <CategoryTab
+            insights={insights}
+            weeklyTrend={weeklyTrend}
+            categories={categories}
+            isLoadingInsights={isLoadingInsights}
+            totalExpenses={totalExpenses}
+          />
+        )}
 
-      {/* Trends Tab */}
-      {activeTab === "trends" && (
-        <TrendsTab
-          insights={insights}
-          weeklyTrend={weeklyTrend}
-          overview={overview}
-          isLoadingTrend={isLoadingTrend}
-        />
-      )}
+        {/* Trends Tab */}
+        {activeTab === "trends" && (
+          <TrendsTab
+            insights={insights}
+            weeklyTrend={weeklyTrend}
+            overview={overview}
+            isLoadingTrend={isLoadingTrend}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

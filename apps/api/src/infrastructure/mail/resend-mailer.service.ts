@@ -2,12 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import { LoggingService } from '@infrastructure/log/logger.service';
+import {
+  renderCampaignEmail,
+  renderTransactionalEmail,
+  type TransactionalEmails,
+  type TransactionalTemplate,
+} from './email-templates';
 
 /**
- * Resend-based transactional mailer for BudgetGenius.
+ * Resend-based transactional mailer for My Kinyuu.
  *
- * Used by `AuthService.requestPasswordReset` to deliver the password
- * recovery link via Resend's HTTP API (no SMTP setup required).
+ * Delivers the password recovery link through Resend's HTTP API (no SMTP
+ * setup required) and is the single transport for every outbound message.
+ * Templates are rendered by `email-templates.ts`; this service only owns the
+ * client, the sender, the counters and the failure path.
  *
  * Provider resolution: RESEND_API_KEY env var. Resend's free tier ships
  * from `onboarding@resend.dev` until a custom domain is verified in
@@ -77,7 +85,7 @@ export class ResendMailerService {
     this.client = new Resend(apiKey);
     this.from =
       configService.get<string>('MAIL_FROM') ??
-      'BudgetGenius <onboarding@resend.dev>';
+      'My Kinyuu <onboarding@resend.dev>';
 
     // Resend's sandbox sender only delivers to the address that owns the
     // Resend account (see https://resend.com/docs/send-with-nodejs): using it
@@ -108,45 +116,69 @@ export class ResendMailerService {
   }
 
   /**
+   * Whether outbound mail is still going through Resend's sandbox sender.
+   *
+   * `@resend.dev` only delivers to the Resend account owner, so campaign mail
+   * sent from it silently reaches nobody else. Callers that fan out to real
+   * accounts check this and refuse instead of reporting a successful send.
+   */
+  usesTestSender(): boolean {
+    return /@resend\.dev/i.test(this.from);
+  }
+
+  /**
+   * Send a registered transactional template. The template name and its data
+   * are typed by `TransactionalEmails`, so a missing field is a compile error
+   * instead of a broken email at send time.
+   */
+  async sendTransactional<K extends TransactionalTemplate>(
+    to: string,
+    template: K,
+    data: TransactionalEmails[K],
+  ): Promise<string> {
+    const { subject, html, label } = renderTransactionalEmail(template, data);
+    return this.deliver(to, subject, html, label);
+  }
+
+  /**
    * Send a password-reset email. The reset URL must be fully qualified
    * (https://…). Returns the Resend message id; throws on transport
    * error so the caller (AuthService) can surface a 5xx.
-   *
-   * Counter semantics:
-   *  - `mailerAttempts` increments on every call (success OR failure).
-   *  - `mailerSuccesses` increments exclusively on confirmed send.
-   *  - `mailerFailures` increments on either a Resend API error or an
-   *    SDK/network exception.
-   * The same call NEVER lands in both successes and failures — the
-   * early-return guards enforce this.
    */
   async sendPasswordReset(to: string, resetUrl: string): Promise<string> {
-    // Counter increment at every call site, as the original task spec
-    // required. The success / failure branches below roll this single
-    // attempt into exactly one of the outcome bins.
-    this.mailerAttempts++;
+    return this.sendTransactional(to, 'password-reset', { resetUrl });
+  }
 
-    const subject = '🔐 Restablece tu contraseña de BudgetGenius';
-    const html = `
-      <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: auto;">
-        <h2 style="color: #1a73e8;">Restablece tu contraseña</h2>
-        <p>Hola,</p>
-        <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta en BudgetGenius.
-           Si no fuiste tú, puedes ignorar este mensaje — tu contraseña seguirá siendo la misma.</p>
-        <p style="margin: 32px 0; text-align: center;">
-          <a href="${resetUrl}"
-             style="background-color: #1a73e8; color: white; padding: 12px 24px;
-                    text-decoration: none; border-radius: 6px; display: inline-block;">
-            Restablecer contraseña
-          </a>
-        </p>
-        <p>O copia y pega este enlace en tu navegador:</p>
-        <p style="word-break: break-all; color: #555;">${resetUrl}</p>
-        <p style="color: #999; font-size: 12px; margin-top: 32px;">
-          Este enlace expira en 1 hora. Por tu seguridad, después de usarlo ya no servirá.
-        </p>
-      </div>
-    `;
+  /**
+   * Marketing / campaign email authored in the backoffice.
+   *
+   * The campaign body is plain text: it is escaped and wrapped in the branded
+   * template here, so an operator cannot inject markup into an email from the
+   * campaign form. Counters and failure logging are shared with the password
+   * reset so one cap-pressure alert covers every outbound email.
+   */
+  async sendCampaign(
+    to: string,
+    subject: string,
+    text: string,
+    locale: 'es' | 'en' = 'es',
+  ): Promise<string> {
+    const rendered = renderCampaignEmail(subject, text, locale);
+    return this.deliver(to, rendered.subject, rendered.html, rendered.label);
+  }
+
+  /**
+   * Shared transport path: one attempt counted, exactly one outcome bin
+   * incremented, failure logged before throwing so ops see the alert even if
+   * the caller swallows the error.
+   */
+  private async deliver(
+    to: string,
+    subject: string,
+    html: string,
+    label: string,
+  ): Promise<string> {
+    this.mailerAttempts++;
 
     let messageId: string | undefined;
     let failureReason: string | undefined;
@@ -167,11 +199,6 @@ export class ResendMailerService {
     }
 
     if (failureReason) {
-      // Failure branch — single increment, single log line. Failure
-      // logs are always emitted (level: error) so they show up in
-      // standard log streams immediately, BEFORE the throw — so ops
-      // dashboards see the cap-pressure alert even if the controller's
-      // 5xx response handling strips it from the user.
       this.mailerFailures++;
       this.logger.error(
         `🚨 Mailer send failed (${failureReason}) [to=${to}] — counters: attempts=${this.mailerAttempts}, successes=${this.mailerSuccesses}, failures=${this.mailerFailures}`,
@@ -179,14 +206,9 @@ export class ResendMailerService {
       throw new Error(`Resend transport error: ${failureReason}`);
     }
 
-    // Success branch — increment then emit the standard "sent" log,
-    // then check the milestone. Per-call success logs are at `info`
-    // level (default: ✅ visible). If log noise becomes a problem
-    // during traffic spikes, drop these to `debug` and keep the
-    // milestone line.
     this.mailerSuccesses++;
     this.logger.log(
-      `📨 Password reset email sent to ${to} (id: ${messageId ?? 'unknown'})`,
+      `📨 ${label} sent to ${to} (id: ${messageId ?? 'unknown'})`,
     );
 
     if (this.mailerSuccesses % this.counterMilestone === 0) {

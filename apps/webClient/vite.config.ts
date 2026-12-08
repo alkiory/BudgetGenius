@@ -145,6 +145,20 @@ export default defineConfig({
           ],
       output: {
         manualChunks(id) {
+          // React and its scheduler must live in their own chunk. When they
+          // were left to the default grouping, Rollup placed them inside
+          // `vendor-recharts`, so the entry imported that chunk at startup and
+          // the whole charting library loaded with the first screen even after
+          // the charts became lazy.
+          if (
+            id.includes("/react-dom/") ||
+            id.includes("/scheduler/") ||
+            /node_modules\/react\/(?:index|cjs|jsx-runtime|jsx-dev-runtime)/.test(
+              id,
+            )
+          ) {
+            return "vendor-react";
+          }
           if (id.includes("/recharts/")) {
             return "vendor-recharts";
           }

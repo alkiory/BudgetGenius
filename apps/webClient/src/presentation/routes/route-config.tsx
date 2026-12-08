@@ -8,6 +8,7 @@ import { RoutePaths } from "@presentation/utils/routes";
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router";
 
+import LegalRedirect from "@presentation/pages/legal-redirect";
 import AuthGuard from "./auth-guard";
 import OnboardingGuard from "./onboarding-guard";
 import SuperAdminGuard from "./superadmin-guard";
@@ -59,6 +60,9 @@ import SuperAdminGuard from "./superadmin-guard";
 const DashboardPage = lazy(
   () => import("@presentation/pages/dashboard/dashboardPage"),
 );
+const GroupDashboardPage = lazy(
+  () => import("@presentation/pages/dashboard/groupDashboardPage"),
+);
 const OnboardingPage = lazy(
   () => import("@presentation/pages/onboarding/onboardingPage"),
 );
@@ -71,9 +75,20 @@ const BudgetsPage = lazy(
 const TransactionsPage = lazy(
   () => import("@presentation/pages/dashboard/transactionPage"),
 );
+const CardsPage = lazy(
+  () => import("@presentation/pages/dashboard/cardsPage"),
+);
+const PaymentsPage = lazy(
+  () => import("@presentation/pages/dashboard/paymentsPage"),
+);
 const IncomePage = lazy(
   () => import("@presentation/pages/dashboard/incomePage"),
 );
+const FamilyPage = lazy(
+  () => import("@presentation/pages/dashboard/familyPage"),
+);
+// Public landing of an invitation link/QR (`/join/<code>`).
+const JoinInvitePage = lazy(() => import("@presentation/pages/auth/join"));
 const CatalogPage = lazy(
   () => import("@presentation/pages/catalog/catalogPage"),
 );
@@ -101,16 +116,15 @@ const ForgotPasswordConfirmationPage = lazy(
 const ResetPasswordPage = lazy(
   () => import("@presentation/pages/auth/reset-password"),
 );
+const VerifyEmailPage = lazy(
+  () => import("@presentation/pages/auth/verify-email"),
+);
 
 // Public chrome pages
 // How-it-works lives as a section on the landing page (no standalone route
 // since the v1.4+ redesign). See presentation/components/landing/how-it-works.tsx.
-const PrivacyPolicyPage = lazy(
-  () => import("@presentation/pages/contact/privacy-policy-page"),
-);
-const TermsOfServicePage = lazy(
-  () => import("@presentation/pages/contact/terms-of-service-page"),
-);
+// Privacy and terms are static landing documents; these routes only forward
+// old in-app bookmarks to them.
 const ContactSalesPage = lazy(
   () => import("@presentation/pages/contact/contact-sales-page"),
 );
@@ -127,14 +141,15 @@ const RouteConfig = () => {
           (Capacitor native cold start) or the marketing CTAPage (web + every
           subsequent visit inside the same session). */}
         <Route path={RoutePaths.Home} element={<RootRoute />} />
+        <Route path={`${RoutePaths.Join}/:code`} element={<JoinInvitePage />} />
         <Route element={<LandingLayout />}>
           <Route
             path={RoutePaths.PrivacyPolicy}
-            element={<PrivacyPolicyPage />}
+            element={<LegalRedirect path="/privacy-policy" />}
           />
           <Route
             path={RoutePaths.TersmsAndConditions}
-            element={<TermsOfServicePage />}
+            element={<LegalRedirect path="/terms-and-conditions" />}
           />
           <Route
             path={RoutePaths.ContactSales}
@@ -156,6 +171,7 @@ const RouteConfig = () => {
             path={RoutePaths.ResetPassword}
             element={<ResetPasswordPage />}
           />
+          <Route path={RoutePaths.VerifyEmail} element={<VerifyEmailPage />} />
         </Route>
         {/* Rutas protegidas. Android APK audit, 2026-06: TWO-GUARD
             split. The /app parent only checks authentication
@@ -188,12 +204,21 @@ const RouteConfig = () => {
               loader={LoadingPage}
               element={<DashboardPage />}
             />
+            {/* Only group members have anything to see here; the page
+                itself explains how to join one. */}
+            <Route
+              path={RoutePaths.GroupDashboard}
+              element={<GroupDashboardPage />}
+            />
             <Route
               path={RoutePaths.Transactions}
               element={<TransactionsPage />}
             />
             <Route path={RoutePaths.Income} element={<IncomePage />} />
             <Route path={RoutePaths.Budgets} element={<BudgetsPage />} />
+            <Route path={RoutePaths.Cards} element={<CardsPage />} />
+            <Route path={RoutePaths.Payments} element={<PaymentsPage />} />
+            <Route path={RoutePaths.Family} element={<FamilyPage />} />
             <Route path={RoutePaths.Reports} element={<ReportsPage />} />
             {/* Catalogue screens authored in the backoffice, and the
                 backoffice itself — both superadmin-only. The API enforces

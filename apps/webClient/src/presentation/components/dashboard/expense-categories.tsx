@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useLocale } from "@adapters/hooks/useLocale";
 import { ExpenseBreakdown } from "@domain/dashboard/dashboard.entity";
 import { CategoryViewToggle } from "@presentation/components/ui/category-view-toggle";
 import { chartTooltipProps } from "@presentation/utils/chart-theme";
@@ -37,6 +38,19 @@ export function ExpenseCategories({
   period,
 }: Props) {
   const { t } = useTranslation();
+  const locale = useLocale();
+  const periodDate = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(period) ? `${period}T00:00:00` : period,
+  );
+  const periodLabel = Number.isNaN(periodDate.getTime())
+    ? ""
+    : periodDate.toLocaleDateString(locale, {
+        year: "numeric",
+        month: "long",
+      });
+  const capitalizedPeriod = periodLabel
+    ? periodLabel.charAt(0).toUpperCase() + periodLabel.slice(1)
+    : periodLabel;
   const [grouped, setGrouped] = useState(true);
 
   // One normalised slice per category (largest first, stable colours). The
@@ -146,7 +160,7 @@ export function ExpenseCategories({
         </h2>
         <div className="flex items-center gap-2">
           <span className="text-xs text-slate-400 dark:text-slate-500">
-            {period}
+            {capitalizedPeriod}
           </span>
           <CategoryViewToggle
             grouped={grouped}

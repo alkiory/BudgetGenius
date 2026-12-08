@@ -13,6 +13,23 @@ export type UserSettings = {
    * in a re-prompt loop on a hot-swap recovery.
    */
   hasCompletedOnboarding?: boolean;
+  /**
+   * Persisted notification preferences (migration 1800000000036).
+   * Optional so a slice hydrated before the migration still typechecks;
+   * the profile card falls back to the same server defaults.
+   */
+  emailNotifications?: boolean;
+  budgetAlerts?: boolean;
+  transactionAlerts?: boolean;
+  marketingEmails?: boolean;
+  /**
+   * Explicit permission for Finny (migration 1800000000043). Off unless the
+   * user turns it on in Profile → Privacy and consent.
+   */
+  aiConsent?: boolean;
+  /** When the current state was recorded; the server stamps it. */
+  aiConsentAt?: string | null;
+  aiConsentVersion?: string | null;
 };
 
 export function UserSettings({
@@ -21,6 +38,13 @@ export function UserSettings({
   currency,
   locale,
   hasCompletedOnboarding,
+  emailNotifications,
+  budgetAlerts,
+  transactionAlerts,
+  marketingEmails,
+  aiConsent,
+  aiConsentAt,
+  aiConsentVersion,
 }: UserSettings) {
   return {
     id,
@@ -28,5 +52,12 @@ export function UserSettings({
     currency,
     locale,
     hasCompletedOnboarding,
+    emailNotifications,
+    budgetAlerts,
+    transactionAlerts,
+    marketingEmails,
+    aiConsent,
+    aiConsentAt,
+    aiConsentVersion,
   };
 }

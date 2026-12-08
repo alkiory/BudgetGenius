@@ -5,7 +5,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { accessLogMiddleware } from '@infrastructure/log/access-log.middleware';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import cookieParser from 'cookie-parser';
-import { json, urlencoded } from 'express';
+import { json, urlencoded, type Request } from 'express';
 import helmet from 'helmet';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { buildAllowedOrigins, buildCorsOptions } from './cors';
@@ -44,7 +44,26 @@ async function bootstrap() {
   // and bulk spreadsheet imports can carry up to 1,000 rows. Everything else
   // keeps Express's small default so oversized payloads cannot exhaust memory.
   app.use('/api/media', json({ limit: '8mb' }));
+  // Profile photos travel the same way (a base64 data URL), so the avatar
+  // route gets the same ceiling instead of the global 100 kB one.
+  app.use('/api/user/avatar', json({ limit: '8mb' }));
+  // The family photo travels the same way, so it needs the same ceiling.
+  app.use('/api/groups/image', json({ limit: '8mb' }));
   app.use('/api/transactions/import', json({ limit: '2mb' }));
+  // Resend signs the exact bytes it sent with Svix, so this route keeps them:
+  // parsing to JSON first and re-serialising would change key order and
+  // escaping, and the HMAC would never match.
+  app.use(
+    '/api/mail/resend/webhook',
+    json({
+      limit: '100kb',
+      verify: (req, _res, buffer) => {
+        (
+          req as unknown as Request & { rawBody?: Buffer }
+        ).rawBody = Buffer.from(buffer);
+      },
+    }),
+  );
   app.use(json({ limit: '100kb' }));
   app.use(urlencoded({ extended: true, limit: '100kb' }));
 
@@ -116,12 +135,19 @@ async function bootstrap() {
     SwaggerModule.setup('docs', app, document);
   }
 
-  // Start server
-  await app.listen(process.env.PORT || 5000, '0.0.0.0');
-
-  // Logging
+  // Logging first: Nest's bootstrap messages then go through the same logger
+  // as the application, instead of the default console logger.
   const loggerService = app.get(LoggingService);
   app.useLogger(loggerService);
+
+  // Start server
+  const server = await app.listen(process.env.PORT || 5000, '0.0.0.0');
+  // Nginx Proxy Manager keeps client connections alive for 60s by default.
+  // Node's 5s default closes them first, so the proxy reuses a socket the API
+  // has already dropped and the next request pays for a new connection (or
+  // fails as a 502 on a race). Keep the API's window above the proxy's.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   logger.log(
     `🚂 App is in ${isProduction ? 'production' : 'development'} mode`,

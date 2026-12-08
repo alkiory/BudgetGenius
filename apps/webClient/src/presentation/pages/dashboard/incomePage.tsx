@@ -5,12 +5,20 @@ import {
   FilterCriteria,
   FilterModal,
 } from "@presentation/components/dashboard/transaction/filter-transaction-modal";
+import IncomeLoading from "@presentation/components/dashboard/transactions/income-loading";
+import {
+  Plus,
+  Filter,
+  ArrowUpRight,
+  Wallet,
+  DollarSign,
+} from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { Button } from "@presentation/components/ui/button";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import Table from "@presentation/components/ui/table";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { translateCategory } from "@presentation/utils/display-translations";
-import { Plus, Filter, ArrowUpRight, Wallet, DollarSign } from "@presentation/components/ui/animated-icons";
 import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
@@ -20,7 +28,7 @@ export default function IncomePage() {
   const [offset] = useState(0);
   const limit = 50;
 
-  const { data, isLoading } = useFetchTransactions(offset, limit, "income");
+  const { data } = useFetchTransactions(offset, limit, "income");
   const incomes = useMemo(() => data?.transactions ?? [], [data]);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [filters, setFilters] = useState<FilterCriteria>({
@@ -118,11 +126,6 @@ export default function IncomePage() {
   }, [filters]);
 
   const targetCurrency = (settings?.currency || "EUR") as Currency;
-  const formattedIncome = currencyService.formatCurrency(
-    totalIncome,
-    targetCurrency,
-    false,
-  );
 
   const averageIncome =
     filteredIncomeTransactions.length > 0
@@ -130,17 +133,9 @@ export default function IncomePage() {
       : null;
   const averageIncomeIsFinite =
     averageIncome !== null && Number.isFinite(averageIncome);
-  const totalIncomeToDisplay = averageIncomeIsFinite
-    ? currencyService.formatCurrency(averageIncome, targetCurrency, false)
-        .formatted
-    : t("common.noData");
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center p-12 text-sm text-slate-500 dark:text-slate-400">
-        {t("common.loading")}
-      </div>
-    );
+  if (!data) {
+    return <IncomeLoading />;
   }
 
   return (
@@ -162,8 +157,14 @@ export default function IncomePage() {
               {t("transactions.heading.totalIncome")}
             </span>
           </div>
-          <p className="mt-2 text-xl font-bold sm:text-2xl">
-            {formattedIncome.formatted}
+          <p className="mt-2 text-xl font-bold tabular-nums sm:text-2xl">
+            <AnimatedNumber
+              value={totalIncome}
+              format={(value) =>
+                currencyService.formatCurrency(value, targetCurrency, false)
+                  .formatted
+              }
+            />
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {t("transactions.heading.fromIncomeCount", {
@@ -182,17 +183,18 @@ export default function IncomePage() {
               {t("transactions.heading.primaryCategory")}
             </span>
           </div>
-          <p className="mt-2 text-xl font-bold sm:text-2xl">
-            {incomeByCategory.length > 0
-              ? `${
-                  currencyService.formatCurrency(
-                    incomeByCategory[0].amount,
-                    targetCurrency,
-                    false,
-                  ).formatted
+          <p className="mt-2 text-xl font-bold tabular-nums sm:text-2xl">
+            {incomeByCategory.length > 0 ? (
+              <AnimatedNumber
+                value={incomeByCategory[0].amount}
+                format={(value) =>
+                  currencyService.formatCurrency(value, targetCurrency, false)
+                    .formatted
                 }
-              `
-              : t("common.noData")}
+              />
+            ) : (
+              t("common.noData")
+            )}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {incomeByCategory.length > 0
@@ -215,8 +217,18 @@ export default function IncomePage() {
               {t("transactions.heading.averageIncome")}
             </span>
           </div>
-          <p className="mt-2 text-xl font-bold sm:text-2xl">
-            {totalIncomeToDisplay}
+          <p className="mt-2 text-xl font-bold tabular-nums sm:text-2xl">
+            {averageIncomeIsFinite ? (
+              <AnimatedNumber
+                value={averageIncome as number}
+                format={(value) =>
+                  currencyService.formatCurrency(value, targetCurrency, false)
+                    .formatted
+                }
+              />
+            ) : (
+              t("common.noData")
+            )}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {t("transactions.heading.averageIncomeHint")}

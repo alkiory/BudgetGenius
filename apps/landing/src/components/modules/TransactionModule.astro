@@ -1,0 +1,466 @@
+---
+/**
+ * TransactionModule (10.3) — the visitor watches a cursor log a transaction
+ * inside a miniature of the real dashboard, so the demo reads like the app
+ * instead of a generic form.
+ *
+ * The panel mirrors `apps/webClient` dashboard structure: window chrome, side
+ * nav, overview with three stat cards, recent transactions and budget progress.
+ * The stat numbers animate through the reimplemented `AnimatedNumber`.
+ *
+ * Vanilla by decision (see docs/epica-10-landing-interactiva.md §4): no React.
+ * The panel is decorative, so it is hidden from assistive tech; the wrapper
+ * carries a text summary and the pause button. The backdrop is a hand-written
+ * WebGL shader (`src/lib/aurora-shader.ts`) that falls back to the CSS gradient
+ * when WebGL is missing.
+ *
+ * Cursor icon: "cursor" by Icons8 (https://icons8.com/icon/BG7R3C9bJpCt/cursor),
+ * used under the Icons8 free licence with attribution. The mark is inlined as
+ * SVG so it costs no request and no raster bytes.
+ */
+import { getCopy, type Lang } from "../../i18n";
+import DashboardSurface from "./DashboardSurface.astro";
+
+interface Props {
+  t: ReturnType<typeof getCopy>;
+  lang: Lang;
+}
+
+const { t, lang } = Astro.props;
+const copy = t.interactiveModules;
+const app = copy.app;
+
+const locale = lang === "es" ? "es-ES" : "en-US";
+
+const initialBalance = 5151;
+const initialExpenses = 4899;
+// The copy carries the amount the way the locale writes it ("42.50" / "42,50").
+const amount = Number(app.amount.replace(",", "."));
+
+const rows = [
+  {
+    icon: "receipt-text",
+    tone: "housing",
+    title: app.rows.rent,
+    meta: app.rows.rentMeta,
+    amount: app.rows.rentAmount,
+    direction: "out",
+  },
+  {
+    icon: "trending-up",
+    tone: "income",
+    title: app.rows.salary,
+    meta: app.rows.salaryMeta,
+    amount: app.rows.salaryAmount,
+    direction: "in",
+  },
+  {
+    icon: "coffee",
+    tone: "food",
+    title: app.rows.groceries,
+    meta: app.rows.groceriesMeta,
+    amount: app.rows.groceriesAmount,
+    direction: "out",
+  },
+  {
+    icon: "database",
+    tone: "transport",
+    title: app.rows.transport,
+    meta: app.rows.transportMeta,
+    amount: app.rows.transportAmount,
+    direction: "out",
+  },
+  {
+    icon: "sun",
+    tone: "leisure",
+    title: app.rows.cinema,
+    meta: app.rows.cinemaMeta,
+    amount: app.rows.cinemaAmount,
+    direction: "out",
+  },
+] as const;
+
+const budgets = [
+  { label: app.budgetMonthly, meta: "€1,588 / €2,000", percent: 79 },
+  { label: app.budgetVacation, meta: "€650 / €1,000", percent: 65 },
+];
+---
+
+<div
+  class="tx"
+  data-transaction-module
+  aria-hidden="true"
+  data-tx-locale={locale}
+  data-tx-initial={initialBalance}
+  data-tx-initial-expenses={initialExpenses}
+  data-tx-amount-value={amount}
+  data-tx-value-concept={app.concept}
+  data-tx-value-amount={app.amount}
+  data-tx-value-category={app.category}
+>
+  <canvas class="tx__canvas" data-tx-canvas></canvas>
+
+  <DashboardSurface
+    brand={app.brand}
+    nav={app.nav}
+    title={app.title}
+    welcome={app.welcome}
+    period={app.period}
+    stats={app.stats}
+    numbers={{
+      balance: initialBalance,
+      income: 10050,
+      expenses: initialExpenses,
+    }}
+    locale={locale}
+    recent={app.recent}
+    viewAll={app.viewAll}
+    rows={[...rows]}
+    budgetLabel={app.budget}
+    budgets={budgets}
+  >
+    <div slot="footer" class="tx__quickadd">
+      <span class="tx__qa-field">
+        <span data-tx-concept></span>
+        <i class="tx__caret"></i>
+      </span>
+      <span class="tx__qa-amount">
+        €<span data-tx-amount></span>
+      </span>
+      <span class="tx__qa-cat" data-tx-category>{app.category}</span>
+      <span class="tx__qa-save" data-tx-save data-tx-saved={app.saved}>
+        {app.save}
+      </span>
+    </div>
+
+    <div slot="overlay" class="tx__toast" data-tx-toast>
+      <span class="tx__toast-check" aria-hidden="true">✓</span>{app.toast}
+    </div>
+  </DashboardSurface>
+
+  <svg
+    class="tx__cursor"
+    data-tx-cursor
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <defs>
+      <linearGradient
+        id="tx-cursor-gradient"
+        x1="13.42"
+        x2="13.42"
+        y1="1"
+        y2="22.997"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop offset="0" stop-color="#6ab9ff"></stop>
+        <stop offset="1" stop-color="#3a3dff"></stop>
+      </linearGradient>
+    </defs>
+    <path
+      fill="url(#tx-cursor-gradient)"
+      d="M20.509 14.055 8.057 1.362c-.751-.766-2.054-.235-2.055.838L5.987 19.981c-.001.968 1.086 1.538 1.882.986l3.136-2.137c.522-.356 1.239-.144 1.485.438l1.299 3.086c.223.529.83.781 1.362.564l.71-.29c.54-.22.796-.84.57-1.377l-1.312-3.116c-.25-.593.118-1.264.752-1.373l3.984-.687c.948-.152 1.326-1.32.648-2.011z"
+    ></path>
+  </svg>
+</div>
+
+<script>
+  import { animateNumber } from "../../lib/animate-number";
+  import { createAurora, type Aurora } from "../../lib/aurora-shader";
+
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+
+  class TransactionDemo {
+    private root: HTMLElement;
+    private wrapper: HTMLElement | null;
+    private conceptEl: HTMLElement;
+    private amountEl: HTMLElement;
+    private categoryEl: HTMLElement;
+    private saveEl: HTMLElement;
+    private listEl: HTMLElement;
+    private balanceEl: HTMLElement;
+    private expensesEl: HTMLElement;
+    private toastEl: HTMLElement | null;
+    private cursor: HTMLElement;
+    private aurora: Aurora | null;
+    private locale: string;
+    private currency: Intl.NumberFormat;
+    private initialBalance: number;
+    private initialExpenses: number;
+    private amountValue: number;
+    private concept: string;
+    private amountText: string;
+    private category: string;
+    private running: boolean;
+    private waiters: Array<() => void> = [];
+    private saveLabel: string;
+    private toastTimer = 0;
+
+    constructor(root: HTMLElement) {
+      this.root = root;
+      this.wrapper = root.closest("[data-interactive-module]");
+      this.conceptEl = root.querySelector("[data-tx-concept]")!;
+      this.amountEl = root.querySelector("[data-tx-amount]")!;
+      this.categoryEl = root.querySelector("[data-tx-category]")!;
+      this.saveEl = root.querySelector("[data-tx-save]")!;
+      this.listEl = root.querySelector("[data-tx-list]")!;
+      this.balanceEl = root.querySelector("[data-tx-balance]")!;
+      this.expensesEl = root.querySelector("[data-tx-expenses]")!;
+      this.toastEl = root.querySelector("[data-tx-toast]");
+      this.cursor = root.querySelector("[data-tx-cursor]")!;
+
+      this.initialBalance = Number(root.dataset.txInitial ?? 0);
+      this.initialExpenses = Number(root.dataset.txInitialExpenses ?? 0);
+      this.amountValue = Number(root.dataset.txAmountValue ?? 0);
+      this.concept = root.dataset.txValueConcept ?? "";
+      this.amountText = root.dataset.txValueAmount ?? "";
+      this.category = root.dataset.txValueCategory ?? "";
+      this.saveLabel = this.saveEl.textContent?.trim() ?? "";
+      this.locale = root.dataset.txLocale ?? "en-US";
+      this.currency = new Intl.NumberFormat(this.locale, {
+        style: "currency",
+        currency: "EUR",
+      });
+
+      // Without a wrapper there is no pause contract to honour. The wrapper
+      // publishes its current state as an attribute, because its observer can
+      // resolve before this script runs.
+      this.running = this.wrapper
+        ? this.wrapper.dataset.moduleRunning === "true"
+        : true;
+      this.wrapper?.classList.add("is-live");
+
+      const canvas = root.querySelector<HTMLCanvasElement>("[data-tx-canvas]");
+      this.aurora = canvas ? createAurora(canvas) : null;
+
+      // Wait one frame so the module has its final size before placing the
+      // cursor; the constructor can run before the showcase grid settles.
+      requestAnimationFrame(() => this.placeCursor(0.16, 0.9));
+
+      if (reducedMotion) {
+        this.aurora?.render();
+        this.renderFinal();
+        return;
+      }
+
+      if (this.running) this.aurora?.start();
+
+      this.wrapper?.addEventListener("module:state", (event) => {
+        const detail = (event as CustomEvent<{ running: boolean }>).detail;
+        if (detail.running) this.resume();
+        else this.pause();
+      });
+
+      window.addEventListener("resize", this.onResize, { passive: true });
+
+      void this.run();
+    }
+
+    private placeCursor(xRatio: number, yRatio: number) {
+      const x = this.root.clientWidth * xRatio;
+      const y = this.root.clientHeight * yRatio;
+      this.cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }
+
+    private onResize = () => {
+      const box = this.root.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      this.placeCursor(0.16, 0.9);
+    };
+
+    private pause() {
+      this.running = false;
+      this.aurora?.stop();
+    }
+
+    private resume() {
+      this.running = true;
+      this.aurora?.start();
+      const waiters = this.waiters;
+      this.waiters = [];
+      waiters.forEach((resolve) => resolve());
+    }
+
+    private gate(): Promise<void> {
+      if (this.running) return Promise.resolve();
+      return new Promise((resolve) => this.waiters.push(resolve));
+    }
+
+    private wait(ms: number): Promise<void> {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    private async moveTo(target: Element) {
+      const rootBox = this.root.getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+
+      // Some steps hide their target on narrow screens (the category chip),
+      // and a zero-size box would park the cursor far outside the panel.
+      if (!box.width || !box.height) return;
+
+      const clamp = (value: number, max: number) =>
+        Math.min(Math.max(value, 0), Math.max(max - 12, 0));
+      const from = this.cursor.style.transform || "translate3d(0px, 0px, 0)";
+      const to = `translate3d(${clamp(
+        box.left - rootBox.left + box.width * 0.55,
+        rootBox.width,
+      )}px, ${clamp(
+        box.top - rootBox.top + box.height * 0.62,
+        rootBox.height,
+      )}px, 0)`;
+
+      const animation = this.cursor.animate(
+        [{ transform: from }, { transform: to }],
+        {
+          duration: 680,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "forwards",
+        },
+      );
+
+      await animation.finished.catch(() => undefined);
+      this.cursor.style.transform = to;
+      animation.cancel();
+    }
+
+    private async click(target: Element) {
+      target.animate(
+        [{ transform: "scale(1)" }, { transform: "scale(0.94)" }, { transform: "scale(1)" }],
+        { duration: 260, easing: "ease-out" },
+      );
+      await this.wait(180);
+    }
+
+    private async type(element: HTMLElement, text: string) {
+      element.textContent = "";
+      element.classList.add("is-typing");
+
+      for (const char of text) {
+        await this.gate();
+        element.textContent += char;
+        await this.wait(42);
+      }
+
+      element.classList.remove("is-typing");
+    }
+
+    private async run() {
+      for (;;) {
+        await this.gate();
+        this.reset();
+        await this.wait(500);
+
+        await this.moveTo(this.conceptEl);
+        await this.type(this.conceptEl, this.concept);
+        await this.wait(240);
+
+        await this.moveTo(this.amountEl);
+        await this.type(this.amountEl, this.amountText);
+        await this.wait(240);
+
+        await this.moveTo(this.categoryEl);
+        await this.click(this.categoryEl);
+        this.categoryEl.classList.add("is-picked");
+        await this.wait(340);
+
+        await this.moveTo(this.saveEl);
+        await this.click(this.saveEl);
+        this.commit(false);
+        await this.wait(3400);
+      }
+    }
+
+    private reset() {
+      this.conceptEl.textContent = "";
+      this.amountEl.textContent = "";
+      this.categoryEl.classList.remove("is-picked");
+      this.root.querySelector(".tx__row--new")?.remove();
+      this.balanceEl.textContent = this.currency.format(this.initialBalance);
+      this.expensesEl.textContent = this.currency.format(this.initialExpenses);
+      this.saveEl.textContent = this.saveLabel;
+      this.toastEl?.classList.remove("is-visible");
+      this.root.classList.remove("is-done");
+      this.placeCursor(0.16, 0.9);
+    }
+
+    private renderFinal() {
+      this.conceptEl.textContent = this.concept;
+      this.amountEl.textContent = this.amountText;
+      this.categoryEl.classList.add("is-picked");
+      this.commit(true);
+    }
+
+    private commit(instant: boolean) {
+      const row = document.createElement("li");
+      row.className = "tx__row tx__row--new";
+
+      const icon = document.createElement("span");
+      icon.className = "tx__row-icon tx__row-icon--food";
+      icon.textContent = "•";
+
+      const text = document.createElement("span");
+      const title = document.createElement("span");
+      title.className = "tx__row-title";
+      title.textContent = this.concept;
+      const meta = document.createElement("span");
+      meta.className = "tx__row-meta";
+      meta.textContent = `${this.category} · ${this.today()}`;
+      text.append(title, meta);
+
+      const value = document.createElement("span");
+      value.className = "tx__row-amount tx__row-amount--out";
+      value.textContent = `-${this.currency.format(this.amountValue)}`;
+
+      row.append(icon, text, value);
+      this.listEl.prepend(row);
+
+      const format = (amount: number) => this.currency.format(amount);
+      const nextBalance = this.initialBalance - this.amountValue;
+      const nextExpenses = this.initialExpenses + this.amountValue;
+
+      if (instant) {
+        this.balanceEl.textContent = format(nextBalance);
+        this.expensesEl.textContent = format(nextExpenses);
+      } else {
+        animateNumber(this.balanceEl, nextBalance, {
+          from: this.initialBalance,
+          duration: 900,
+          format,
+        });
+        animateNumber(this.expensesEl, nextExpenses, {
+          from: this.initialExpenses,
+          duration: 900,
+          format,
+        });
+      }
+
+      this.saveEl.textContent = this.saveEl.dataset.txSaved ?? this.saveLabel;
+      this.root.classList.add("is-done");
+      this.showToast();
+    }
+
+    private today() {
+      return new Date().toLocaleDateString(this.locale, {
+        month: "short",
+        day: "numeric",
+      });
+    }
+
+    private showToast() {
+      if (!this.toastEl || reducedMotion) return;
+      this.toastEl.classList.add("is-visible");
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = window.setTimeout(() => {
+        this.toastEl?.classList.remove("is-visible");
+      }, 2200);
+    }
+  }
+
+  document
+    .querySelectorAll<HTMLElement>("[data-transaction-module]")
+    .forEach((root) => new TransactionDemo(root));
+</script>

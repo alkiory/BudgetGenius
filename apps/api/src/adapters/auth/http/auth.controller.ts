@@ -23,6 +23,7 @@ import { SkipThrottle, Throttle, hours } from '@nestjs/throttler';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { ForgotPasswordDto } from '../../../application/auth/dto/forgot-password.dto';
 import { ResetPasswordDto } from '../../../application/auth/dto/reset-password.dto';
+import { VerifyEmailDto } from '../../../application/auth/dto/verify-email.dto';
 import { ConfigService } from '@nestjs/config';
 import * as admin from 'firebase-admin';
 import {
@@ -34,6 +35,7 @@ import {
 } from '@nestjs/swagger';
 import { LoginDto } from '@application/auth/dto/login.dto';
 import { CookieService } from '@infrastructure/config/cookie.service';
+import { DEFAULT_PUBLIC_SITE_URL } from '../../../config/brand';
 import { AuthGuard } from '@nestjs/passport';
 import { User } from '@domain/user/user.entity';
 import { toPublicUser } from '@application/user/public-user';
@@ -123,7 +125,7 @@ export class AuthController {
       this.logger.error(`🚨 Falló el OAuth de Google: ${error.message}`);
       const fallbackUrl =
         this.configService.get<string>('NODE_ENV') === 'production'
-          ? 'https://budgetgeniusia.web.app'
+          ? DEFAULT_PUBLIC_SITE_URL
           : 'http://localhost:5173';
       const frontendUrl =
         this.configService.get<string>('FRONTEND_URL')?.split(',')[0]?.trim() ||
@@ -310,6 +312,22 @@ export class AuthController {
         ? '🪪 Successfully signed up and logged in'
         : '🔓 Login successful (existing account)',
     };
+  }
+
+  @Post('verify-email')
+  @ApiOperation({
+    summary: 'Confirmar el correo desde el enlace del email de bienvenida',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Correo confirmado (idempotente dentro de las 24 h)',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Enlace inválido o expirado',
+  })
+  async verifyEmail(@Body() verifyEmailDto: VerifyEmailDto) {
+    return this.authService.verifyEmail(verifyEmailDto.token);
   }
 
   /**

@@ -25,7 +25,8 @@ export default function SummaryCard({
   subtitle,
 }: {
   title: string;
-  value: string;
+  /** Text, or an `AnimatedNumber` node for the money cards. */
+  value: React.ReactNode;
   icon: React.ElementType;
   color: string;
   subtitle?: string;
@@ -40,7 +41,7 @@ export default function SummaryCard({
         >
           <Icon className="h-[1.1rem] w-[1.1rem]" />
         </span>
-        <span className="mt-1 text-right text-[10px] font-medium uppercase tracking-[0.13em] text-slate-400 dark:text-slate-500">
+        <span className="mt-1 text-right text-[10px] font-medium uppercase tracking-[0.13em] text-slate-600 dark:text-slate-300">
           {title}
         </span>
       </div>

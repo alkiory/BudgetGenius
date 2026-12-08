@@ -2,13 +2,19 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
+  Patch,
   Post,
   Request,
   ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
-import { AiService, FinnyConfigError } from '@application/ai/ai.service';
+import {
+  AiConsentRequiredError,
+  AiService,
+  FinnyConfigError,
+} from '@application/ai/ai.service';
 import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 
 @Controller('ai')
@@ -19,8 +25,21 @@ export class AiController {
   /** Cheap readiness check: no provider call, so the rail can show Finny
    * asleep (and explain why) before the user types anything. */
   @Get('status')
-  status() {
-    return this.aiService.getStatus();
+  status(@Request() req) {
+    return this.aiService.getStatus(req.user.userId);
+  }
+
+  /**
+   * Finny's permission switch (12.4). The server stamps the date and text
+   * version; the client only chooses on or off. Withdrawal also deletes the
+   * conversation and cached answers for this account.
+   */
+  @Patch('consent')
+  setConsent(@Request() req, @Body() body: { granted?: boolean }) {
+    if (typeof body?.granted !== 'boolean') {
+      throw new BadRequestException('granted must be a boolean');
+    }
+    return this.aiService.setConsent(req.user.userId, body.granted);
   }
 
   @Post('analysis')
@@ -55,6 +74,12 @@ export class AiController {
         context,
       );
     } catch (error) {
+      if (error instanceof AiConsentRequiredError) {
+        throw new ForbiddenException({
+          code: 'AI_CONSENT_REQUIRED',
+          message: error.message,
+        });
+      }
       if (error instanceof FinnyConfigError) {
         throw new ServiceUnavailableException({
           code: error.code,

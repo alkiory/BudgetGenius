@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Budget } from '@domain/dashboard/budget.entity';
 import { BudgetCategory } from '@domain/dashboard/budget-category.entity';
 import { Transaction } from '@domain/dashboard/transaction.entity';
@@ -62,21 +62,30 @@ export class BudgetRepository {
    * merges the result with each category's manual baseline.
    */
   async sumExpenseAmountsByBudget(
-    userId: number,
-  ): Promise<Array<{ budgetId: number; category: string; total: number }>> {
+    userIds: number[],
+  ): Promise<
+    Array<{ budgetId: number; category: string; userId: number; total: number }>
+  > {
     const linked = await this.transactionRepo
       .createQueryBuilder('t')
       .innerJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
       .innerJoin(Budget, 'b', 'b.id = bc."budgetId"')
       .select('b.id', 'budgetId')
+      .addSelect('t."userId"', 'userId')
       .addSelect('LOWER(bc.name)', 'category')
       .addSelect('SUM(ABS(t.amount))', 'total')
-      .where('t."userId" = :userId', { userId })
+      .where('t."userId" = ANY(:userIds)', { userIds })
       .andWhere('t.amount < 0')
       .andWhere("b.type = 'spending'")
       .groupBy('b.id')
+      .addGroupBy('t."userId"')
       .addGroupBy('LOWER(bc.name)')
-      .getRawMany<{ budgetId: string; category: string; total: string }>();
+      .getRawMany<{
+        budgetId: string;
+        userId: string;
+        category: string;
+        total: string;
+      }>();
 
     // Overlapping spending budgets are allowed since D2.2. An unlinked row
     // must still belong to exactly one of them, otherwise the legacy branch
@@ -88,6 +97,7 @@ export class BudgetRepository {
       `WITH attributed AS (
          SELECT DISTINCT ON (t."id", lower(t.category))
                 t."id" AS transaction_id,
+                t."userId" AS user_id,
                 b."id" AS budget_id,
                 lower(t.category) AS category,
                 t.amount
@@ -96,7 +106,7 @@ export class BudgetRepository {
              ON b."userId" = t."userId"
             AND b."type" = 'spending'
             AND t."date" BETWEEN b."startDate" AND b."endDate"
-          WHERE t."userId" = $1
+          WHERE t."userId" = ANY($1)
             AND t."amount" < 0
             AND t."budgetCategoryId" IS NULL
           ORDER BY t."id", lower(t.category),
@@ -104,20 +114,29 @@ export class BudgetRepository {
                    b."startDate" DESC,
                    b."id" ASC
        )
-       SELECT budget_id AS "budgetId", category, SUM(ABS(amount)) AS total
+       SELECT budget_id AS "budgetId",
+              user_id AS "userId",
+              category,
+              SUM(ABS(amount)) AS total
          FROM attributed
-        GROUP BY budget_id, category`,
-      [userId],
-    )) as Array<{ budgetId: string; category: string; total: string }>;
+        GROUP BY budget_id, user_id, category`,
+      [userIds],
+    )) as Array<{
+      budgetId: string;
+      userId: string;
+      category: string;
+      total: string;
+    }>;
 
     const totals = new Map<
       string,
-      { budgetId: number; category: string; total: number }
+      { budgetId: number; category: string; userId: number; total: number }
     >();
     for (const row of [...linked, ...legacy]) {
       const budgetId = Number(row.budgetId);
+      const userId = Number(row.userId) || 0;
       const category = (row.category ?? '').toLowerCase();
-      const key = `${budgetId}|${category}`;
+      const key = `${budgetId}|${category}|${userId}`;
       const current = totals.get(key);
       if (current) {
         current.total += Number(row.total) || 0;
@@ -125,6 +144,7 @@ export class BudgetRepository {
         totals.set(key, {
           budgetId,
           category,
+          userId,
           total: Number(row.total) || 0,
         });
       }
@@ -142,22 +162,25 @@ export class BudgetRepository {
    * move the goal on the next read, with no second write to forget.
    */
   async sumLinkedSavingsByCategory(
-    userId: number,
-  ): Promise<Array<{ categoryId: number; total: number }>> {
+    userIds: number[],
+  ): Promise<Array<{ categoryId: number; userId: number; total: number }>> {
     const rows = await this.transactionRepo
       .createQueryBuilder('t')
       .innerJoin(BudgetCategory, 'bc', 'bc.id = t."budgetCategoryId"')
       .innerJoin(Budget, 'b', 'b.id = bc."budgetId"')
       .select('bc.id', 'categoryId')
+      .addSelect('t."userId"', 'userId')
       .addSelect('SUM(ABS(t.amount))', 'total')
-      .where('t."userId" = :userId', { userId })
+      .where('t."userId" = ANY(:userIds)', { userIds })
       .andWhere('t.amount < 0')
       .andWhere("b.type = 'savings'")
       .groupBy('bc.id')
-      .getRawMany<{ categoryId: string; total: string }>();
+      .addGroupBy('t."userId"')
+      .getRawMany<{ categoryId: string; userId: string; total: string }>();
 
     return rows.map((row) => ({
       categoryId: Number(row.categoryId),
+      userId: Number(row.userId) || 0,
       total: Number(row.total) || 0,
     }));
   }
@@ -166,6 +189,43 @@ export class BudgetRepository {
     return this.repo.find({
       where: { user: { id: userId } },
       relations: ['categories'],
+    });
+  }
+
+  /**
+   * The family view of budgets: the caller's plus the ones their relatives
+   * chose to publish. The ids come from `FamilyScopeService`, so a member who
+   * kept budgets private is simply not in this list.
+   */
+  async findByUsers(
+    userIds: number[],
+    sharedOnly = false,
+  ): Promise<Budget[]> {
+    return this.repo.find({
+      where: {
+        user: { id: In(userIds) },
+        ...(sharedOnly ? { isShared: true } : {}),
+      },
+      // `user` is loaded for the label only, and the select limits it to the
+      // name: the owner's password hash and refresh token must not reach the
+      // family list response.
+      relations: { categories: true, user: true },
+      select: {
+        id: true,
+        name: true,
+        period: true,
+        startDate: true,
+        endDate: true,
+        type: true,
+        goalKey: true,
+        isShared: true,
+        totalAllocated: true,
+        totalSpent: true,
+        createdAt: true,
+        updatedAt: true,
+        categories: true,
+        user: { id: true, name: true, surname: true },
+      },
     });
   }
 
@@ -254,6 +314,63 @@ export class BudgetRepository {
       }
     }
     return this.categoryRepo.save(category);
+  }
+
+  /**
+   * Adds an expense/saving to a category of a budget shared by one of the
+   * visible accounts. Only the manual baseline is written: name and
+   * allocation stay untouched, which is what keeps a non-owner from
+   * restructuring someone else's budget through this path.
+   */
+  async contributeToBudgetCategory(
+    id: number,
+    visibleUserIds: number[],
+    manualSpent: number,
+  ): Promise<BudgetCategory> {
+    const category = await this.categoryRepo.findOne({
+      where: {
+        id,
+        budget: { user: { id: In(visibleUserIds) } },
+      },
+      relations: ['budget'],
+    });
+    if (!category) {
+      throw new NotFoundException(
+        `Budget category ${id} not found or not shared with user`,
+      );
+    }
+    category.manualSpent = manualSpent;
+    category.spent = manualSpent;
+    category.updatedAt = new Date();
+    return this.categoryRepo.save(category);
+  }
+
+  /**
+   * Recomputes a shared budget's cached totals after a member contributes.
+   * The category write already happened, so this is a best-effort sync for
+   * consumers that read the budget row directly (e.g. exports); read paths
+   * recompute the effective total from the categories anyway.
+   */
+  async recalculateBudgetTotals(
+    budgetId: number,
+    visibleUserIds: number[],
+  ): Promise<void> {
+    const budget = await this.repo.findOne({
+      where: { id: budgetId, user: { id: In(visibleUserIds) } },
+      relations: ['categories'],
+    });
+    if (!budget) return;
+    const totalSpent = (budget.categories ?? []).reduce(
+      (total, category) => total + Number(category.spent ?? 0),
+      0,
+    );
+    const totalAllocated = (budget.categories ?? []).reduce(
+      (total, category) => total + Number(category.allocated ?? 0),
+      0,
+    );
+    budget.totalSpent = Number(totalSpent.toFixed(2));
+    budget.totalAllocated = Number(totalAllocated.toFixed(2));
+    await this.repo.save(budget);
   }
 
   /**

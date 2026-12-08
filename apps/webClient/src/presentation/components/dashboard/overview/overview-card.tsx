@@ -1,34 +1,67 @@
 import { useLocale } from "@adapters/hooks/useLocale";
-import { ArrowDownRight, ArrowUpRight, DollarSign } from "@presentation/components/ui/animated-icons";
+import { Link } from "react-router";
+import { APP_PATHS } from "@presentation/utils/routes";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  DollarSign,
+} from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
+import {
+  currencyService,
+  type Currency,
+} from "@presentation/utils/currencyService";
 import { useTranslation } from "react-i18next";
 
 interface OverviewCardProps {
-  balance: string;
-  income: string;
-  expenses: string;
-  period: Date;
+  balance: number;
+  income: number;
+  expenses: number;
+  currency: Currency;
+  /** Inclusive first day of the period (`YYYY-MM-DD`) or an ISO timestamp. */
+  period: string | Date;
 }
 
 export function OverviewCard({
   balance,
   income,
   expenses,
+  currency,
   period,
 }: OverviewCardProps) {
   const { t } = useTranslation();
-  // `period` sometimes arrives as a string timestamp from the API
-  // (e.g. `overview?.period`); `new Date(x)` tolerates both Date
-  // instances and ISO strings, so we just normalize here.
-  const periodDate = new Date(period);
-  // Hook reads `state.userSettings.settings.locale` (BCP-47 tag) via
-  // `useSelector`, with `"en-US"` fallback while the slice still
-  // holds `locale: ""` (the initial state per `settingsSlice.ts`).
-  // Using the user’s chosen locale here replaces the previous
-  // `periodDate.toDateString()` — `toDateString()` ignores locale
-  // entirely and always emits the English `"Thu Jun 28 2026"` form,
-  // which is the root cause of the Spanish-UI-but-English-date
-  // mismatch on the dashboard.
+  // The API sends the first day of the range, not "today": the header must
+  // describe the month the cards are actually summing.
+  const periodDate = new Date(
+    typeof period === "string" && /^\d{4}-\d{2}-\d{2}$/.test(period)
+      ? `${period}T00:00:00`
+      : period,
+  );
+  // `useLocale` reads the BCP-47 tag from settings, so the date follows the
+  // same language as the rest of the dashboard.
   const locale = useLocale();
+  const periodLabel = Number.isNaN(periodDate.getTime())
+    ? ""
+    : periodDate.toLocaleDateString(locale, {
+        year: "numeric",
+        month: "long",
+      });
+  const capitalizedPeriod = periodLabel
+    ? periodLabel.charAt(0).toUpperCase() + periodLabel.slice(1)
+    : periodLabel;
+
+  // Every figure counts into place instead of appearing: the three cards share
+  // one formatter so rounding and the currency never drift between them.
+  const format = (value: number) =>
+    currencyService.formatCurrency(value, currency, false).formatted;
+  const formatBalance = (value: number) => {
+    const formatted = currencyService.formatCurrency(
+      value,
+      currency,
+      false,
+    ).formatted;
+    return value < 0 ? `-${formatted}` : formatted;
+  };
 
   return (
     <section>
@@ -36,31 +69,39 @@ export function OverviewCard({
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
           {t("dashboard.overview")}
         </h2>
-        <span className="text-xs text-slate-400 dark:text-slate-500">
-          {periodDate.toLocaleDateString(locale, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
-        </span>
+        <div className="flex items-center gap-3">
+          <Link
+            to={`${APP_PATHS.reports}?rango=all`}
+            aria-label={t("dashboard.viewHistorical")}
+            className="text-xs font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
+          >
+            {t("dashboard.viewHistorical")}
+          </Link>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {capitalizedPeriod}
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard
           label={t("common.balance")}
           value={balance}
+          format={formatBalance}
           icon={DollarSign}
           tone="teal"
         />
         <StatCard
           label={t("dashboard.summaryIncome")}
           value={income}
+          format={format}
           icon={ArrowUpRight}
           tone="emerald"
         />
         <StatCard
           label={t("dashboard.totalExpenses")}
           value={expenses}
+          format={format}
           icon={ArrowDownRight}
           tone="rose"
         />
@@ -72,11 +113,13 @@ export function OverviewCard({
 function StatCard({
   label,
   value,
+  format,
   icon: Icon,
   tone,
 }: {
   label: string;
-  value: string;
+  value: number;
+  format: (value: number) => string;
   icon: React.ElementType;
   tone: "teal" | "emerald" | "rose";
 }) {
@@ -115,14 +158,14 @@ function StatCard({
         >
           <Icon className="h-[1.1rem] w-[1.1rem]" />
         </span>
-        <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+        <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
           {label}
         </span>
       </div>
       <p
-        className={`mt-5 text-2xl font-semibold tracking-tight ${tones.value}`}
+        className={`mt-5 text-2xl font-semibold tracking-tight tabular-nums ${tones.value}`}
       >
-        {value}
+        <AnimatedNumber value={value} format={format} />
       </p>
     </div>
   );

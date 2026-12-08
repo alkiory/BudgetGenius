@@ -1,5 +1,6 @@
 import { RootState } from "@adapters/store/rootStore";
 import { BudgetType } from "@domain/dashboard/budgets/budget.entity";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import {
   OverBudgetContainer,
   OverBudgetIcon,
@@ -33,12 +34,6 @@ export default function BudgetSummary({
   // Currency preferences are presentation-only. Format unchanged budget totals.
   const targetCurrency = (settings?.currency ||
     "EUR") as import("@presentation/utils/currencyService").Currency;
-  const formattedAllocated = currencyService.formatCurrency(
-    totalAllocated,
-    targetCurrency,
-    false,
-  );
-
   const formattedSpent = currencyService.formatCurrency(
     totalSpent,
     targetCurrency,
@@ -60,8 +55,14 @@ export default function BudgetSummary({
             {isSavings ? t("budgets.totalGoal") : t("budgets.totalLimit")}
           </span>
         </div>
-        <span className="text-lg font-bold">
-          {formattedAllocated.formatted}
+        <span className="text-lg font-bold tabular-nums">
+          <AnimatedNumber
+            value={totalAllocated}
+            format={(value) =>
+              currencyService.formatCurrency(value, targetCurrency, false)
+                .formatted
+            }
+          />
         </span>
       </div>
       <div className="mt-2 flex items-center justify-between text-sm">

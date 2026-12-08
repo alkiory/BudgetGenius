@@ -1,0 +1,163 @@
+---
+/**
+ * DashboardModule (10.4) — the dashboard with live numbers.
+ *
+ * The panel receives a deterministic pair of events (an expense, then a salary)
+ * and the three KPIs count to their new values through `animateNumber`, the
+ * recent list grows and the monthly budget advances. It is independent from the
+ * transaction demo: 10.4's acceptance allows either wiring to 10.3 or running on
+ * its own, and they are never on screen at the same time.
+ *
+ * Vanilla by decision (docs/epica-10-landing-interactiva.md §4): no React. The
+ * shell (pause, visibility, reduced motion) is `InteractiveModule`; the panel
+ * itself is decorative and hidden from assistive tech.
+ */
+import { getCopy, type Lang } from "../../i18n";
+import DashboardSurface from "./DashboardSurface.astro";
+
+interface Props {
+  t: ReturnType<typeof getCopy>;
+  lang: Lang;
+}
+
+const { t, lang } = Astro.props;
+const copy = t.interactiveModules;
+const app = copy.app;
+const dashboard = copy.dashboard;
+
+const locale = lang === "es" ? "es-ES" : "en-US";
+const money = new Intl.NumberFormat(locale, {
+  style: "currency",
+  currency: "EUR",
+  maximumFractionDigits: 0,
+});
+const currency = new Intl.NumberFormat(locale, {
+  style: "currency",
+  currency: "EUR",
+});
+
+const initial = {
+  balance: 5151,
+  income: 10050,
+  expenses: 4899,
+  budgetSpent: 1588,
+  budgetLimit: 2000,
+};
+
+const fixtureAmount = Number(app.amount.replace(",", "."));
+const incomeAmount = Number(dashboard.incomeAmount.replace(",", "."));
+
+const rows = [
+  {
+    icon: "receipt-text",
+    tone: "housing",
+    title: app.rows.rent,
+    meta: app.rows.rentMeta,
+    amount: app.rows.rentAmount,
+    direction: "out",
+  },
+  {
+    icon: "trending-up",
+    tone: "income",
+    title: app.rows.salary,
+    meta: app.rows.salaryMeta,
+    amount: app.rows.salaryAmount,
+    direction: "in",
+  },
+  {
+    icon: "coffee",
+    tone: "food",
+    title: app.rows.groceries,
+    meta: app.rows.groceriesMeta,
+    amount: app.rows.groceriesAmount,
+    direction: "out",
+  },
+  {
+    icon: "database",
+    tone: "transport",
+    title: app.rows.transport,
+    meta: app.rows.transportMeta,
+    amount: app.rows.transportAmount,
+    direction: "out",
+  },
+  {
+    icon: "sun",
+    tone: "leisure",
+    title: app.rows.cinema,
+    meta: app.rows.cinemaMeta,
+    amount: app.rows.cinemaAmount,
+    direction: "out",
+  },
+] as const;
+
+const budgetPercent = Math.round(
+  (initial.budgetSpent / initial.budgetLimit) * 100,
+);
+
+const budgets = [
+  {
+    label: app.budgetMonthly,
+    meta: `${currency.format(initial.budgetSpent)} / ${money.format(
+      initial.budgetLimit,
+    )}`,
+    percent: budgetPercent,
+  },
+  {
+    label: app.budgetVacation,
+    meta: `${money.format(650)} / ${money.format(1000)}`,
+    percent: 65,
+  },
+];
+---
+
+<div
+  class="tx db"
+  data-dashboard-module
+  aria-hidden="true"
+  data-db-locale={locale}
+  data-db-initial-balance={initial.balance}
+  data-db-initial-income={initial.income}
+  data-db-initial-expenses={initial.expenses}
+  data-db-initial-budget-spent={initial.budgetSpent}
+  data-db-budget-limit={initial.budgetLimit}
+  data-db-expense-concept={app.concept}
+  data-db-expense-category={app.category}
+  data-db-expense-amount={fixtureAmount}
+  data-db-income-concept={dashboard.incomeConcept}
+  data-db-income-category={dashboard.incomeCategory}
+  data-db-income-amount={incomeAmount}
+>
+  <DashboardSurface
+    brand={app.brand}
+    nav={app.nav}
+    title={app.title}
+    welcome={app.welcome}
+    period={app.period}
+    stats={app.stats}
+    numbers={{
+      balance: initial.balance,
+      income: initial.income,
+      expenses: initial.expenses,
+    }}
+    locale={locale}
+    recent={app.recent}
+    viewAll={app.viewAll}
+    rows={[...rows]}
+    budgetLabel={app.budget}
+    budgets={budgets}
+    scope="db"
+    deltas
+  >
+    <span slot="chrome" class="db-live">
+      <i aria-hidden="true"></i>{dashboard.live}
+    </span>
+  </DashboardSurface>
+</div>
+
+<script>
+  import { DashboardDemo } from "../../lib/dashboard-demo";
+
+  document
+    .querySelectorAll<HTMLElement>("[data-dashboard-module]")
+    .forEach((root) => new DashboardDemo(root));
+</script>

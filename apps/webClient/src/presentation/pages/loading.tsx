@@ -35,8 +35,8 @@ export default function LoadingPage() {
         </div>
 
         <div className="mt-5 flex items-baseline gap-1.5 text-2xl font-semibold tracking-tight">
-          <span className="text-slate-800 dark:text-slate-100">Budget</span>
-          <span className="text-teal-600 dark:text-teal-300">Genius</span>
+          <span className="text-slate-800 dark:text-slate-100">My</span>
+          <span className="text-teal-600 dark:text-teal-300">Kinyuu</span>
         </div>
 
         <div className="brand-loader-track mt-5 h-1.5 w-56 overflow-hidden rounded-full">

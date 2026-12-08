@@ -10,6 +10,12 @@ import {
 import { spreadsheetImportKey } from "@infrastructure/spreadsheetImportKey";
 import { useQueryClient } from "@tanstack/react-query";
 import { AddTransactionModal } from "@presentation/components/dashboard/transaction/add-transaction-modal";
+import { ExportMenu } from "@presentation/components/dashboard/export-menu";
+import type {
+  ExportFormat,
+  ExportLocale,
+} from "@domain/dashboard/reports/reports.repository";
+import { useFileDownload } from "@presentation/hooks/useFileDownload";
 import { ImportSignModal } from "@presentation/components/dashboard/transaction/import-sign-modal";
 import {
   FilterCriteria,
@@ -28,7 +34,8 @@ import { useTranslation } from "react-i18next";
 import Table from "../../components/ui/table";
 
 export default function TransactionsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const downloadFile = useFileDownload();
   const queryClient = useQueryClient();
   const currency = useSelector(
     (state: RootState) => state.userSettings?.settings?.currency || "EUR",
@@ -36,6 +43,7 @@ export default function TransactionsPage() {
   const importInput = useRef<HTMLInputElement>(null);
   const categoryImportInput = useRef<HTMLInputElement>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [isExporting, setIsExporting] = useState<ExportFormat | null>(null);
   // Resolver of the question asked when a file has no type column and mixes
   // signs: until the user answers, nothing is written.
   const [askPositiveSign, setAskPositiveSign] = useState<
@@ -47,11 +55,7 @@ export default function TransactionsPage() {
   const offset = 0;
   const limit = 1000;
 
-  const {
-    data: transactions,
-    isSuccess,
-    isLoading,
-  } = useFetchTransactions(offset, limit);
+  const { data: transactions, isSuccess } = useFetchTransactions(offset, limit);
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [filters, setFilters] = useState<FilterCriteria>({
@@ -165,6 +169,33 @@ export default function TransactionsPage() {
     }
   };
 
+  /**
+   * Downloads the rows currently on screen (same filters, same family
+   * visibility). The file is generated server-side so it uses the same
+   * PDF / Excel pipeline as the reports export.
+   */
+  const handleExport = async (format: ExportFormat) => {
+    if (isExporting) return;
+    setIsExporting(format);
+    try {
+      const blob = await HttpTransactionRepository.exportTransactions({
+        format,
+        locale: i18n.language as ExportLocale | undefined,
+        filters,
+      });
+      const extension = format === "pdf" ? "pdf" : "xlsx";
+      await downloadFile(
+        blob,
+        `transactions-${new Date().toISOString().slice(0, 10)}.${extension}`,
+      );
+    } catch (error) {
+      console.error("Transaction export failed:", error);
+      toast.error(t("common.exportError"));
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
   const filteredTransactions = useMemo(() => {
     if (!transactions) {
       return [];
@@ -219,7 +250,7 @@ export default function TransactionsPage() {
     }
   }, [isSuccess, filteredTransactions, activeFiltersCount]);
 
-  if (isLoading) {
+  if (!transactions) {
     return <TransactionsLoading />;
   }
 
@@ -289,6 +320,13 @@ export default function TransactionsPage() {
             <FileUp className="mr-2 h-4 w-4" />
             {t("transactions.importCategories")}
           </Button>
+          <div className="w-full sm:w-auto">
+            <ExportMenu
+              isExporting={isExporting}
+              onExport={handleExport}
+              disabled={filteredTransactions.length === 0}
+            />
+          </div>
           <button
             onClick={() => setIsFilterModalOpen(true)}
             className="inline-flex w-full items-center gap-1 rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:w-auto"

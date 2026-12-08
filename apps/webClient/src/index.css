@@ -46,6 +46,13 @@ html {
   --ring: 13 148 136;
   --neutral: 15 23 42;
   --neutral-50: 241 245 249;
+
+  /* Mobile bottom-right floating stack (menu 3rem, quick-add 3.5rem, Finny
+     3rem, plus the cookie notice above Finny). */
+  --floating-menu-bottom: max(env(safe-area-inset-bottom), 1rem);
+  --floating-quick-add-bottom: calc(max(env(safe-area-inset-bottom), 1rem) + 4rem);
+  --floating-finny-bottom: calc(max(env(safe-area-inset-bottom), 1rem) + 9rem);
+  --floating-stack-top: calc(var(--floating-finny-bottom) + 3rem);
 }
 
 .dark {
@@ -254,10 +261,18 @@ body {
     box-shadow 180ms ease;
 }
 
+/* Hover lifts the whole surface, never a one-sided accent bar: the row the
+   pointer is on is the row that reads as selected. */
 .glow-row:hover {
-  background-color: rgb(45 212 191 / 0.065);
-  border-color: rgb(45 212 191 / 0.22);
-  box-shadow: inset 2px 0 0 rgb(45 212 191 / 0.75);
+  background-color: rgb(45 212 191 / 0.07);
+  border-color: rgb(45 212 191 / 0.3);
+  box-shadow: 0 12px 26px -22px rgb(15 23 42 / 0.55);
+}
+
+.dark .glow-row:hover {
+  background-color: rgb(45 212 191 / 0.08);
+  border-color: rgb(45 212 191 / 0.32);
+  box-shadow: 0 12px 26px -20px rgb(0 0 0 / 0.9);
 }
 
 .finny-rail {
@@ -336,18 +351,40 @@ body {
   }
 }
 
-@keyframes finny-fly {
+@keyframes finny-wake {
+  0% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+  28% {
+    transform: translateY(-6px) scale(1.06) rotate(-4deg);
+  }
+  58% {
+    transform: translateY(-2px) scale(1.02) rotate(3deg);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes finny-bubble-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes finny-bubble-out {
   0% {
     opacity: 1;
-    transform: translate(0, 0) scale(1) rotate(0deg);
-  }
-  40% {
-    opacity: 1;
-    transform: translate(8px, -28px) scale(1.12) rotate(-10deg);
+    transform: translateY(0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(22px, -84px) scale(0.85) rotate(-18deg);
+    transform: translateY(5px) scale(0.97);
   }
 }
 
@@ -423,8 +460,19 @@ body {
   animation: finny-wave 4.2s ease-in-out infinite;
 }
 
-.animate-finny-fly {
-  animation: finny-fly 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.animate-finny-wake {
+  animation: finny-wake 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 50% 70%;
+}
+
+.animate-finny-bubble-in {
+  animation: finny-bubble-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 100% 100%;
+}
+
+.animate-finny-bubble-out {
+  animation: finny-bubble-out 0.18s ease-in forwards;
+  transform-origin: 100% 100%;
 }
 
 .animate-finny-insight {
@@ -443,11 +491,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-finny-bob,
   .animate-finny-sleep,
+  .animate-finny-wake,
+  .animate-finny-bubble-in,
+  .animate-finny-bubble-out,
   .finny-zzz,
   .finny-head,
   .finny-eyes,
   .finny-hand,
-  .animate-finny-fly,
   .animate-finny-insight {
     animation: none !important;
   }
@@ -642,11 +692,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-finny-bob,
   .animate-finny-sleep,
+  .animate-finny-wake,
+  .animate-finny-bubble-in,
+  .animate-finny-bubble-out,
   .finny-zzz,
   .finny-head,
   .finny-eyes,
   .finny-hand,
-  .animate-finny-fly,
   .animate-finny-insight {
     animation: none !important;
   }
@@ -800,11 +852,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-finny-bob,
   .animate-finny-sleep,
+  .animate-finny-wake,
+  .animate-finny-bubble-in,
+  .animate-finny-bubble-out,
   .finny-zzz,
   .finny-head,
   .finny-eyes,
   .finny-hand,
-  .animate-finny-fly,
   .animate-finny-insight {
     animation: none !important;
   }

@@ -1,8 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BudgetService } from '@application/dashboard/services/budget.service';
 import { BudgetRepository } from '@adapters/dashboard/persistence/budget.repository';
+import { FamilyScopeService } from '@application/group/family-scope.service';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { BUDGET_CATEGORY_UNIQUE_CONSTRAINT_NAME } from '@domain/dashboard/budget-category.entity';
@@ -125,6 +130,7 @@ describe('BudgetService', () => {
   let repo: jest.Mocked<BudgetRepository>;
   let userRepo: jest.Mocked<UserRepositoryImpl>;
   let logger: jest.Mocked<LoggingService>;
+  let family: { visibleUserIds: jest.Mock; ratesFor: jest.Mock };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -137,6 +143,7 @@ describe('BudgetService', () => {
             createBudget: jest.fn(),
             createBudgetCategory: jest.fn(),
             findByUser: jest.fn(),
+            findByUsers: jest.fn(),
             findById: jest.fn(),
             findByBudgetId: jest.fn(),
             getBudgetCategory: jest.fn(),
@@ -145,6 +152,8 @@ describe('BudgetService', () => {
             sumLinkedSavingsByCategory: jest.fn().mockResolvedValue([]),
             updateBudget: jest.fn(),
             updateBudgetCategory: jest.fn(),
+            contributeToBudgetCategory: jest.fn(),
+            recalculateBudgetTotals: jest.fn(),
             deleteBudgetCategory: jest.fn(),
             deleteBudget: jest.fn(),
             linkUnlinkedTransactionsToCategory: jest.fn(),
@@ -169,13 +178,33 @@ describe('BudgetService', () => {
         // Contribute-savings opens a DB transaction; these specs exercise the
         // read/update paths, so an inert DataSource is enough.
         { provide: DataSource, useValue: {} },
+        // No family in these specs: the caller is the only visible account.
+        // Tests that need a relative override these mocks explicitly.
+        {
+          provide: FamilyScopeService,
+          useValue: {
+            visibleUserIds: jest.fn(async (id: number) => [id]),
+            ratesFor: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
     service = module.get<BudgetService>(BudgetService);
     repo = module.get(BudgetRepository);
+    // The family read asks for a list of owners; these specs queue the answer
+    // on `findByUser`, so route the list call through it.
+    (
+      repo as unknown as { findByUsers: jest.Mock }
+    ).findByUsers.mockImplementation(async () =>
+      (repo as unknown as { findByUser: jest.Mock }).findByUser(),
+    );
     userRepo = module.get(UserRepositoryImpl);
     logger = module.get(LoggingService);
+    family = module.get(FamilyScopeService) as unknown as {
+      visibleUserIds: jest.Mock;
+      ratesFor: jest.Mock;
+    };
   });
 
   describe('createBudget', () => {
@@ -293,7 +322,7 @@ describe('BudgetService', () => {
 
       repo.findByUser.mockResolvedValue([budget]);
       repo.sumExpenseAmountsByBudget.mockResolvedValue([
-        { budgetId: 1, category: 'medical', total: 50 },
+        { budgetId: 1, category: 'medical', userId: 1, total: 50 },
       ]);
       userRepo.findById.mockResolvedValue({
         ...mockUser,
@@ -324,7 +353,7 @@ describe('BudgetService', () => {
 
       repo.findByUser.mockResolvedValue([budget]);
       repo.sumExpenseAmountsByBudget.mockResolvedValue([
-        { budgetId: 1, category: 'transport', total: 75 },
+        { budgetId: 1, category: 'transport', userId: 1, total: 75 },
       ]);
       userRepo.findById.mockResolvedValue({
         ...mockUser,
@@ -336,6 +365,45 @@ describe('BudgetService', () => {
       expect(result[0].categories[0].transactionSpent).toBe(0);
       expect(result[0].categories[0].spent).toBe(400);
       expect(result[0].totalSpent).toBe(400);
+    });
+
+    it('converts a relative budget once, including a missing manual baseline', async () => {
+      const foreignCategory = buildCategory({
+        id: 11,
+        name: 'Food',
+        allocated: 100,
+        spent: 50,
+        manualSpent: null as any,
+      });
+      const foreignBudget = buildBudget({
+        id: 9,
+        user: { ...budgetUser, id: 2 },
+        categories: [foreignCategory],
+      });
+
+      family.visibleUserIds.mockResolvedValue([1, 2]);
+      family.ratesFor.mockResolvedValue(
+        new Map([
+          [1, 1],
+          [2, 2],
+        ]),
+      );
+      repo.findByUsers.mockResolvedValue([foreignBudget]);
+      repo.sumExpenseAmountsByBudget.mockResolvedValue([
+        { budgetId: 9, category: 'food', userId: 2, total: 100 },
+      ]);
+      userRepo.findById.mockResolvedValue(mockUser);
+
+      const result = await service.getBudgets(1);
+
+      // Manual baseline is converted from the raw 50, not from the already
+      // converted spent value; the ledger row is converted only once too.
+      expect(result[0].categories[0].allocated).toBe(200);
+      expect(result[0].categories[0].manualSpent).toBe(100);
+      expect(result[0].categories[0].transactionSpent).toBe(200);
+      expect(result[0].categories[0].spent).toBe(300);
+      expect(result[0].totalSpent).toBe(300);
+      expect(result[0].totalAllocated).toBe(200);
     });
 
     it('should return empty array when user has no budgets', async () => {
@@ -574,10 +642,11 @@ describe('BudgetService', () => {
       );
     });
 
-    it('updateBudget: attempt to mutate a foreign budget is rejected', async () => {
+    it('updateBudget: attempt to mutate an invisible budget is rejected', async () => {
       repo.findById.mockRejectedValue(
         new NotFoundException(`Budget ${foreignBudgetId} not found`),
       );
+      repo.findByUser.mockResolvedValue([]);
 
       const dto = {
         id: foreignBudgetId,
@@ -594,6 +663,30 @@ describe('BudgetService', () => {
       );
 
       // Repo.updateBudget must NEVER be reached once findById throws.
+      expect(repo.updateBudget).not.toHaveBeenCalled();
+    });
+
+    it('updateBudget: a shared budget owned by another member answers 403', async () => {
+      repo.findById.mockRejectedValue(
+        new NotFoundException(`Budget ${foreignBudgetId} not found`),
+      );
+      family.visibleUserIds.mockResolvedValue([userAId, 2]);
+      repo.findByUser.mockResolvedValue([
+        buildBudget({ id: foreignBudgetId, user: { ...budgetUser, id: 2 } }),
+      ]);
+
+      await expect(
+        service.updateBudget(userAId, {
+          id: foreignBudgetId,
+          name: 'Hijacked',
+          totalAllocated: 1000,
+          totalSpent: 0,
+          startDate: new Date('2026-01-01'),
+          endDate: new Date('2026-01-31'),
+          categories: [],
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
       expect(repo.updateBudget).not.toHaveBeenCalled();
     });
 
@@ -617,14 +710,33 @@ describe('BudgetService', () => {
       expect(repo.findById).not.toHaveBeenCalled();
     });
 
-    it('deleteBudget: foreign-id attempt is a silent no-op', async () => {
-      // Repo contract: void on silent no-op. No throw, no row deleted.
-      repo.deleteBudget.mockResolvedValue(undefined);
+    it('deleteBudget: an invisible budget is a NotFoundException (no repo delete)', async () => {
+      repo.findById.mockRejectedValue(
+        new NotFoundException(`Budget ${foreignBudgetId} not found`),
+      );
+      repo.findByUser.mockResolvedValue([]);
 
-      const result = await service.deleteBudget(userAId, foreignBudgetId);
+      await expect(
+        service.deleteBudget(userAId, foreignBudgetId),
+      ).rejects.toThrow(NotFoundException);
 
-      expect(result).toBeUndefined();
-      expect(repo.deleteBudget).toHaveBeenCalledWith(foreignBudgetId, userAId);
+      expect(repo.deleteBudget).not.toHaveBeenCalled();
+    });
+
+    it('deleteBudget: a shared budget owned by another member answers 403', async () => {
+      repo.findById.mockRejectedValue(
+        new NotFoundException(`Budget ${foreignBudgetId} not found`),
+      );
+      family.visibleUserIds.mockResolvedValue([userAId, 2]);
+      repo.findByUser.mockResolvedValue([
+        buildBudget({ id: foreignBudgetId, user: { ...budgetUser, id: 2 } }),
+      ]);
+
+      await expect(
+        service.deleteBudget(userAId, foreignBudgetId),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(repo.deleteBudget).not.toHaveBeenCalled();
     });
 
     it('deleteBudgetCategory: foreign-id attempt is a service-level NotFoundException (no repo delete)', async () => {
@@ -636,12 +748,167 @@ describe('BudgetService', () => {
         new NotFoundException(`Budget category ${foreignCategoryId} not found`),
       );
 
+      repo.findByUser.mockResolvedValue([]);
+
       await expect(
         service.deleteBudgetCategory(userAId, foreignCategoryId),
       ).rejects.toThrow(NotFoundException);
       // Defensive belt-and-suspenders: the repo never sees a category
       // id that wouldn't belong to the user.
       expect(repo.deleteBudgetCategory).not.toHaveBeenCalled();
+    });
+
+    it('deleteBudgetCategory: a category in a shared budget answers 403', async () => {
+      const sharedCategory = buildCategory({ id: foreignCategoryId });
+      repo.getBudgetCategory.mockRejectedValue(
+        new NotFoundException(`Budget category ${foreignCategoryId} not found`),
+      );
+      family.visibleUserIds.mockResolvedValue([userAId, 2]);
+      repo.findByUser.mockResolvedValue([
+        buildBudget({
+          id: foreignBudgetId,
+          user: { ...budgetUser, id: 2 },
+          categories: [sharedCategory],
+        }),
+      ]);
+
+      await expect(
+        service.deleteBudgetCategory(userAId, foreignCategoryId),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(repo.deleteBudgetCategory).not.toHaveBeenCalled();
+    });
+
+    it('updateBudgetCategory: a member can add an expense to a shared category', async () => {
+      const sharedCategory = buildCategory({
+        id: foreignCategoryId,
+        manualSpent: 0,
+        spent: 0,
+      });
+      repo.getBudgetCategory.mockRejectedValue(
+        new NotFoundException(`Budget category ${foreignCategoryId} not found`),
+      );
+      family.visibleUserIds.mockResolvedValue([userAId, 2]);
+      repo.findByUser.mockResolvedValue([
+        buildBudget({
+          id: foreignBudgetId,
+          user: { ...budgetUser, id: 2 },
+          categories: [sharedCategory],
+        }),
+      ]);
+      const updated = {
+        ...sharedCategory,
+        manualSpent: 40,
+        spent: 40,
+      };
+      repo.contributeToBudgetCategory.mockResolvedValue(updated);
+
+      const result = await service.updateBudgetCategory(userAId, {
+        id: foreignCategoryId,
+        manualSpent: 40,
+      });
+
+      expect(result).toEqual(updated);
+      expect(repo.contributeToBudgetCategory).toHaveBeenCalledWith(
+        foreignCategoryId,
+        [userAId, 2],
+        40,
+      );
+      expect(repo.recalculateBudgetTotals).toHaveBeenCalledWith(
+        foreignBudgetId,
+        [userAId, 2],
+      );
+      expect(repo.updateBudgetCategory).not.toHaveBeenCalled();
+    });
+
+    it('updateBudgetCategory: a member cannot reduce a shared manual baseline', async () => {
+      const sharedCategory = buildCategory({
+        id: foreignCategoryId,
+        manualSpent: 100,
+        spent: 100,
+      });
+      repo.getBudgetCategory.mockRejectedValue(
+        new NotFoundException(`Budget category ${foreignCategoryId} not found`),
+      );
+      family.visibleUserIds.mockResolvedValue([userAId, 2]);
+      repo.findByUser.mockResolvedValue([
+        buildBudget({
+          id: foreignBudgetId,
+          user: { ...budgetUser, id: 2 },
+          categories: [sharedCategory],
+        }),
+      ]);
+
+      await expect(
+        service.updateBudgetCategory(userAId, {
+          id: foreignCategoryId,
+          manualSpent: 40,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(repo.contributeToBudgetCategory).not.toHaveBeenCalled();
+    });
+
+    it('updateBudgetCategory: a shared contribution is converted to the owner currency', async () => {
+      const sharedCategory = buildCategory({
+        id: foreignCategoryId,
+        manualSpent: 0,
+        spent: 0,
+      });
+      repo.getBudgetCategory.mockRejectedValue(
+        new NotFoundException(`Budget category ${foreignCategoryId} not found`),
+      );
+      family.visibleUserIds.mockResolvedValue([userAId, 2]);
+      family.ratesFor.mockResolvedValue(new Map([[2, 4000]]));
+      repo.findByUser.mockResolvedValue([
+        buildBudget({
+          id: foreignBudgetId,
+          user: { ...budgetUser, id: 2 },
+          categories: [sharedCategory],
+        }),
+      ]);
+      repo.contributeToBudgetCategory.mockResolvedValue({
+        ...sharedCategory,
+        manualSpent: 10,
+        spent: 10,
+      });
+
+      await service.updateBudgetCategory(userAId, {
+        id: foreignCategoryId,
+        manualSpent: 40000,
+      });
+
+      expect(repo.contributeToBudgetCategory).toHaveBeenCalledWith(
+        foreignCategoryId,
+        [userAId, 2],
+        10,
+      );
+    });
+
+    it('updateBudgetCategory: a member cannot rename or reallocate a shared category', async () => {
+      const sharedCategory = buildCategory({ id: foreignCategoryId });
+      repo.getBudgetCategory.mockRejectedValue(
+        new NotFoundException(`Budget category ${foreignCategoryId} not found`),
+      );
+      family.visibleUserIds.mockResolvedValue([userAId, 2]);
+      repo.findByUser.mockResolvedValue([
+        buildBudget({
+          id: foreignBudgetId,
+          user: { ...budgetUser, id: 2 },
+          categories: [sharedCategory],
+        }),
+      ]);
+
+      await expect(
+        service.updateBudgetCategory(userAId, {
+          id: foreignCategoryId,
+          name: 'Hijacked',
+          allocated: 1,
+          manualSpent: 0,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(repo.contributeToBudgetCategory).not.toHaveBeenCalled();
     });
     it('createBudgetCategory: appending to a foreign budget is rejected', async () => {
       repo.findById.mockRejectedValue(
@@ -660,6 +927,26 @@ describe('BudgetService', () => {
           } as any,
         }),
       ).rejects.toThrow(NotFoundException);
+
+      expect(repo.createBudgetCategory).not.toHaveBeenCalled();
+    });
+
+    it('createBudgetCategory: a shared budget owned by another member answers 403', async () => {
+      repo.findById.mockRejectedValue(
+        new NotFoundException(`Budget ${foreignBudgetId} not found`),
+      );
+      family.visibleUserIds.mockResolvedValue([userAId, 2]);
+      repo.findByUser.mockResolvedValue([
+        buildBudget({ id: foreignBudgetId, user: { ...budgetUser, id: 2 } }),
+      ]);
+
+      await expect(
+        service.createBudgetCategory({
+          userId: userAId,
+          budgetId: foreignBudgetId,
+          dto: { name: 'Smuggled', allocated: 1000, spent: 0 } as any,
+        }),
+      ).rejects.toThrow(ForbiddenException);
 
       expect(repo.createBudgetCategory).not.toHaveBeenCalled();
     });

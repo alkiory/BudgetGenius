@@ -24,6 +24,13 @@ import { validate } from 'class-validator';
 const DEFAULT_CURRENCY: SupportedCurrency = 'EUR';
 
 /**
+ * Version of the wording the user accepts when enabling Finny. Stored beside
+ * the timestamp so a later text change can ask again instead of inheriting a
+ * decision made against different words.
+ */
+export const AI_CONSENT_VERSION = '2026-12-06';
+
+/**
  * D1: stable, client-mappable message for the currency lock. A stored amount
  * has no unit of its own, so changing the profile currency after money exists
  * would re-label history instead of converting it (1.000 EUR would suddenly
@@ -52,11 +59,24 @@ export class UserSettingsService {
         // explicitly here keeps the row shape consistent with the
         // front-end UserSettings type.
         hasCompletedOnboarding: false,
+        emailNotifications: true,
+        budgetAlerts: true,
+        transactionAlerts: false,
+        marketingEmails: false,
+        aiConsent: false,
+        aiConsentAt: null,
+        aiConsentVersion: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       } as UserSettings);
       settings = await this.repo.save(settings);
     }
+    return this.toDto(settings);
+  }
+
+  /** Single mapping for every read path, so the AI consent fields cannot be
+   * returned by one endpoint and forgotten by another. */
+  private toDto(settings: UserSettings): UserSettingsDto {
     return {
       id: settings.id,
       timezone: settings.timezone,
@@ -71,6 +91,15 @@ export class UserSettingsService {
       // `undefined` rather than the SQL DEFAULT. Frontend treats
       // `undefined` and `false` identically.
       hasCompletedOnboarding: settings.hasCompletedOnboarding ?? false,
+      // Rows created before migration 1800000000036 hydrate `undefined`
+      // rather than the SQL DEFAULT, so mirror the same defaults here.
+      emailNotifications: settings.emailNotifications ?? true,
+      budgetAlerts: settings.budgetAlerts ?? true,
+      transactionAlerts: settings.transactionAlerts ?? false,
+      marketingEmails: settings.marketingEmails ?? false,
+      aiConsent: settings.aiConsent ?? false,
+      aiConsentAt: settings.aiConsentAt ?? null,
+      aiConsentVersion: settings.aiConsentVersion ?? null,
     } as UserSettingsDto;
   }
 
@@ -105,6 +134,13 @@ export class UserSettingsService {
         currency: DEFAULT_CURRENCY,
         locale: 'en-US',
         hasCompletedOnboarding: false,
+        emailNotifications: true,
+        budgetAlerts: true,
+        transactionAlerts: false,
+        marketingEmails: false,
+        aiConsent: false,
+        aiConsentAt: null,
+        aiConsentVersion: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       } as UserSettings);
@@ -133,5 +169,33 @@ export class UserSettingsService {
     });
 
     return this.repo.save(settings);
+  }
+
+  /**
+   * Records the AI decision. The server stamps the date and the text version;
+   * a client can only say yes or no, never backdate a permission. Withdrawal
+   * keeps the row and clears the version, so the UI can say when the last
+   * change happened without pretending a newer text was accepted.
+   */
+  async setAiConsent(
+    userId: number,
+    granted: boolean,
+  ): Promise<UserSettingsDto> {
+    let settings = await this.repo.findByUserId(userId);
+    if (!settings) {
+      // First write for this account: reuse the documented defaults instead
+      // of inserting a row with only three columns filled.
+      await this.getOrCreateSettings(userId);
+      settings = await this.repo.findByUserId(userId);
+    }
+    if (!settings) {
+      throw new BadRequestException('User settings could not be created.');
+    }
+
+    settings.aiConsent = granted;
+    settings.aiConsentAt = new Date();
+    settings.aiConsentVersion = granted ? AI_CONSENT_VERSION : null;
+
+    return this.toDto(await this.repo.save(settings));
   }
 }

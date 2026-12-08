@@ -55,6 +55,7 @@ describe('TransactionService — D2.2 attribution', () => {
     service = new TransactionService(
       transactionRepo as never,
       makeUserRepo() as never,
+      { visibleUserIds: jest.fn(async (id: number) => [id]) } as never,
     );
   });
 

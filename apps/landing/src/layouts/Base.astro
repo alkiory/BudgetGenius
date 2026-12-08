@@ -4,6 +4,7 @@ import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import CookieConsent from "../components/CookieConsent.astro";
 import { ui, type Lang } from "../i18n";
+import { BRAND } from "../brand";
 
 interface Props {
   lang: Lang;
@@ -15,7 +16,7 @@ const { lang, title, description } = Astro.props;
 const t = ui[lang];
 const canonical = new URL(Astro.url.pathname, Astro.site);
 // Language alternates, so search engines and agents landing on one language
-// find the other. The app-served legal pages have no /es twin.
+// find the other. Every public page, legal documents included, has a twin.
 const withoutLocale =
   Astro.url.pathname.replace(/^\/es(?=\/|$)/, "") || "/";
 const englishHref = new URL(withoutLocale, Astro.site);
@@ -28,6 +29,20 @@ const spanishHref = new URL(
 <!doctype html>
 <html lang={lang} data-theme="dark">
   <head>
+    <!-- Legacy Firebase Hosting host → canonical origin. Firebase applies
+         redirects per site, not per hostname, so the landing carries the same
+         guard as the SPA; it runs before any other resource is fetched. -->
+    <script is:inline define:vars={{ canonicalOrigin: BRAND.origin, legacyOrigins: BRAND.legacyOrigins }}>
+      (() => {
+        if (!legacyOrigins.includes(window.location.origin)) return;
+        window.location.replace(
+          canonicalOrigin +
+            window.location.pathname +
+            window.location.search +
+            window.location.hash,
+        );
+      })();
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
@@ -103,6 +118,16 @@ const spanishHref = new URL(
       import { Download } from "@animateicons/vanilla/lucide/download";
       import { Plus } from "@animateicons/vanilla/lucide/plus";
       import { Coffee } from "@animateicons/vanilla/lucide/coffee";
+      import { Users } from "@animateicons/vanilla/lucide/users";
+      import { SlidersHorizontal } from "@animateicons/vanilla/lucide/sliders-horizontal";
+      import { KeyRound } from "@animateicons/vanilla/lucide/key-round";
+      import { Clapperboard } from "@animateicons/vanilla/lucide/clapperboard";
+      import { Bot } from "@animateicons/vanilla/lucide/bot";
+      import { Check } from "@animateicons/vanilla/lucide/check";
+      import { Calendar } from "@animateicons/vanilla/lucide/calendar";
+      import { RefreshCw } from "@animateicons/vanilla/lucide/refresh-cw";
+      import { FileDown } from "@animateicons/vanilla/lucide/file-down";
+      import { MailCheck } from "@animateicons/vanilla/lucide/mail-check";
 
       defineIcons({
         Sun,
@@ -119,6 +144,16 @@ const spanishHref = new URL(
         Download,
         Plus,
         Coffee,
+        Users,
+        SlidersHorizontal,
+        KeyRound,
+        Clapperboard,
+        Bot,
+        Check,
+        Calendar,
+        RefreshCw,
+        FileDown,
+        MailCheck,
       });
     </script>
 
@@ -185,6 +220,25 @@ const spanishHref = new URL(
         );
 
         targets.forEach((element) => observer.observe(element));
+
+        // Safety net: if the observer never reports (a restored page, an engine
+        // that throttles it, a bfcache entry), what is already on screen must
+        // still paint. Without this the page can stay fully transparent.
+        const revealVisible = () => {
+          targets.forEach((element) => {
+            if (element.classList.contains("is-revealed")) return;
+            const box = element.getBoundingClientRect();
+            if (box.top < window.innerHeight * 0.9 && box.bottom > 0) {
+              element.classList.add("is-revealed");
+              observer.unobserve(element);
+            }
+          });
+        };
+
+        window.setTimeout(revealVisible, 1200);
+        window.addEventListener("pageshow", (event) => {
+          if (event.persisted) revealVisible();
+        });
       })();
     </script>
   </body>

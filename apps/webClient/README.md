@@ -59,11 +59,16 @@ Add a new alias in both places or the unit tests stop resolving it.
 | Variable | Used for |
 |---|---|
 | `VITE_API_URL` | API base URL in the deployed bundle |
-| `VITE_GOOGLE_WEB_CLIENT_ID` | Google sign-in (web and native) |
-| `VITE_APP_VERSION` | Version baked into the bundle, compared against `releases/latest` |
+| `VITE_GOOGLE_WEB_CLIENT_ID` | Google web client id used by the native Android flow |
+| `VITE_LANDING_URL` | Astro origin when the landing runs separately (local dev) |
+| `VITE_PUBLIC_SITE_URL` | Canonical public origin override; empty uses `brand.config.json` |
+| `VITE_CAPACITOR` | `true` only for the APK build; switches Vite's base to `./` |
+| `VITE_APP_VERSION` | Version baked into the bundle; CI injects the release tag |
+| `VITE_FIREBASE_*` | Firebase web app; Analytics stays off when incomplete |
 
-Local values go in `apps/webClient/.env.development`; production values are
-injected at build time. Never commit either file.
+Copy [`apps/webClient/.env.example`](.env.example) to `.env.development` for
+local work or `.env.production` for a build. Both are ignored by Git; never
+commit real values.
 
 ## Behaviour worth knowing before you change it
 

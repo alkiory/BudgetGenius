@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@infrastructure/brand";
 import { isNativePlatform } from "@infrastructure/native";
 import { resolveLandingBase } from "./landing";
 
@@ -5,6 +6,9 @@ export enum RouteNames {
   Dashboard = "Dashboard",
   Transactions = "Transactions",
   Budgets = "Budgets",
+  Cards = "Cards",
+  Payments = "Payments",
+  Family = "Family",
   Reports = "Reports",
   Income = "Income",
   Profile = "Profile",
@@ -24,6 +28,8 @@ export enum RoutePaths {
   TersmsAndConditions = "/terms-and-conditions",
   ContactSales = "/contact-sales",
   Changelog = "/changelog",
+  /** Landing route of an invitation link/QR (`/join/<code>`). */
+  Join = "/join",
   // Auth
   Auth = "/auth",
   GoogleAuth = "/auth/firebase-login",
@@ -32,13 +38,18 @@ export enum RoutePaths {
   ForgotPassword = "forgot-password",
   ForgotPasswordConfirmation = "forgot-password/confirmation",
   ResetPassword = "reset-password",
+  VerifyEmail = "verify-email",
   // Dashboard
   App = "/app",
   Dashboard = "dashboard",
+  GroupDashboard = "dashboard/group",
   Onboarding = "onboarding",
   Transactions = "dashboard/transactions",
   Reports = "dashboard/reports",
   Budgets = "dashboard/budgets",
+  Cards = "dashboard/cards",
+  Payments = "dashboard/payments",
+  Family = "dashboard/family",
   Income = "dashboard/income",
   // Catalogue pages registered from the backoffice (`/app/catalog/:key`)
   Catalog = "catalog",
@@ -68,7 +79,12 @@ export enum RoutePaths {
  */
 export const APP_PATHS = {
   dashboard: `${RoutePaths.App}/${RoutePaths.Dashboard}`,
+  groupDashboard: `${RoutePaths.App}/${RoutePaths.GroupDashboard}`,
   transactions: `${RoutePaths.App}/${RoutePaths.Transactions}`,
+  cards: `${RoutePaths.App}/${RoutePaths.Cards}`,
+  payments: `${RoutePaths.App}/${RoutePaths.Payments}`,
+  family: `${RoutePaths.App}/${RoutePaths.Family}`,
+  reports: `${RoutePaths.App}/${RoutePaths.Reports}`,
   onboarding: `${RoutePaths.App}/${RoutePaths.Onboarding}`,
 } as const;
 
@@ -77,11 +93,9 @@ export const APP_PATHS = {
  * landing runs on :4321, so anchor links need that origin; production serves
  * the static page from the same origin. Set VITE_LANDING_URL to override.
  */
-const publicSite =
-  import.meta.env.VITE_PUBLIC_SITE_URL ?? "https://budgetgeniusia.web.app";
 const landingBase = () =>
   isNativePlatform()
-    ? publicSite
+    ? PUBLIC_SITE_URL
     : resolveLandingBase(import.meta.env.VITE_LANDING_URL, import.meta.env.DEV);
 
 export const landingHref = (path: string) => `${landingBase()}${path}`;

@@ -3,6 +3,33 @@ import { Skeleton } from "@presentation/components/ui/skeleton";
 import { CardSkeleton } from "@presentation/components/ui/skeletons/card-skeleton";
 import { StatCardSkeleton } from "@presentation/components/ui/skeletons/stat-card-skeleton";
 
+export function ReportsTabLoading() {
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Summary cards shared by the report tabs */}
+      <div className="grid gap-6 md:grid-cols-4">
+        {[0, 1, 2, 3].map((index) => (
+          <StatCardSkeleton
+            key={index}
+            lines={3}
+            iconSize="sm"
+            valueWidth="w-28"
+          />
+        ))}
+      </div>
+
+      {/* Two chart panels */}
+      <div className="grid gap-6 md:grid-cols-2">
+        {[0, 1].map((index) => (
+          <CardSkeleton key={index} hasTitle titleWidth="w-36">
+            <Skeleton className="h-48 w-full rounded-xl" />
+          </CardSkeleton>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function ReportsLoading() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500">

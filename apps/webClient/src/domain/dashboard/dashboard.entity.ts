@@ -4,7 +4,8 @@ export type DashboardOverview = {
   balance: number;
   income: number;
   expenses: number;
-  period: Date;
+  /** Inclusive first day of the dashboard period (`YYYY-MM-DD`). */
+  period: string;
 };
 
 export interface ExpenseCategoryBreakdown {

@@ -149,6 +149,63 @@ export class UserRepositoryImpl implements UserRepositoryPort {
     return ((result.raw ?? []) as Array<{ id: number }>).map((row) => row.id);
   }
 
+  /**
+   * Stamps the mailbox confirmation. Targeted UPDATE, like `setRole`, so the
+   * `@BeforeUpdate` password hook cannot rewrite the hash.
+   */
+  async markEmailVerified(id: number): Promise<void> {
+    await this.repo.update(id, { emailVerifiedAt: new Date() });
+  }
+
+  /**
+   * Records a delivery problem reported by Resend (11.5).
+   *
+   * Targeted UPDATE by canonical email so the `@BeforeUpdate` password hook
+   * cannot rewrite the hash, and so an address nobody owns (a campaign that
+   * went to a typo, or a bounce for a deleted account) is simply a no-op
+   * instead of a thrown 404 inside the webhook.
+   */
+  async markEmailIssue(
+    email: string,
+    issue: {
+      bouncedAt?: Date;
+      bounceType?: string | null;
+      complainedAt?: Date;
+      /** Campaign behind this issue, resolved from the Resend message id. */
+      campaignId?: number | null;
+    },
+  ): Promise<void> {
+    const patch: QueryDeepPartialEntity<User> = {};
+    if (issue.bouncedAt) {
+      patch.emailBouncedAt = issue.bouncedAt;
+      patch.emailBounceType = issue.bounceType ?? null;
+    }
+    if (issue.complainedAt) {
+      patch.emailComplainedAt = issue.complainedAt;
+    }
+    // Written even when null: the column must describe this issue, not the
+    // previous one. `undefined` (callers that do not resolve campaigns) leaves
+    // the stored value alone.
+    if (issue.campaignId !== undefined) {
+      patch.emailIssueCampaignId = issue.campaignId;
+    }
+    if (Object.keys(patch).length === 0) return;
+
+    await this.repo.update({ email: normalizeEmail(email) }, patch);
+  }
+
+  /**
+   * Clears the bounce record after a delivery that worked: the mailbox accepts
+   * mail again, so the profile should stop advertising a problem it no longer
+   * has. Complaints are kept — they are a consent fact, not a transport one.
+   */
+  async clearEmailBounce(email: string): Promise<void> {
+    await this.repo.update(
+      { email: normalizeEmail(email) },
+      { emailBouncedAt: null, emailBounceType: null },
+    );
+  }
+
   /** Reads only the role, for flows that must not trust a token claim. */
   async findRoleById(id: number): Promise<{ id: number; role: string } | null> {
     return this.repo.findOne({ where: { id }, select: ['id', 'role'] });

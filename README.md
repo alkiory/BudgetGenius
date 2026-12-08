@@ -9,18 +9,19 @@
 <p align="center">
   <img src="https://img.shields.io/badge/status-active-brightgreen" alt="Status" />
   <img src="https://img.shields.io/badge/license-UNLICENSED-blue" alt="License" />
-  <img src="https://img.shields.io/badge/version-v1.14.0-blue" alt="Version" />
-  <img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen" alt="Node" />
+  <img src="https://img.shields.io/badge/version-v1.19.0-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/node-22-brightgreen" alt="Node" />
   <a href="https://paypal.me/SergioCampbelldev" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
 </p>
 
-## ✨ What's New in v1.14.0
+## ✨ What's New in v1.19.0
 
-- **The offline queue has an explicit model** — resource key, order, idempotency, state and deadline are written down instead of implied by the flush loop, so two edits of one transaction replay in order and a retry cannot duplicate an import. See [`docs/offline-queue.md`](docs/offline-queue.md).
-- **Imports are deduplicated** — `POST /transactions/import` carries an `Idempotency-Key`, and the API answers from its stored receipt instead of inserting the batch a second time.
-- **Every API request is logged** — method, path without query, status and duration, with static assets filtered out.
+- **Visitors choose which cookies My Kinyuu keeps** — the consent surface is shared by the landing and the app, so the choice follows the person between both.
+- **The product is now My Kinyuu** — the visible name changed while the repository and package identifiers stay stable.
+- **Finny answers are formatted and cached per turn** — identical questions reuse the reply, and a deleted account is distinguished from an unreadable one.
+- **Bank statement imports are safer** — refunds, signed amounts, debit/credit columns and repeated uploads are handled without losing income or duplicating rows.
 
-From v1.13.0: in-app APK updates, and sessions that end for real on password change, reset or demotion. From v1.12.0: the guided catalogue with the **Emergency fund** module and the backoffice page editor.
+From v1.18.0: the My Kinyuu rename. From v1.17.0: Finny's formatted answers and per-turn reply cache. From v1.16.0: provider diagnostics for each Finny key.
 
 Full history in [`docs/changelog.md`](docs/changelog.md).
 ---
@@ -48,7 +49,7 @@ Full history in [`docs/changelog.md`](docs/changelog.md).
 
 ## 📋 Overview
 
-BudgetGenius is a full-stack web application that helps users manage their personal finances through an intuitive budgeting tool. Users can track income and expenses, create custom budgets with categories, set savings goals, monitor progress with visual dashboards, and receive AI-powered financial insights from "Finny", our bilingual financial assistant.
+BudgetGenius (visible product name: **My Kinyuu**) is a full-stack personal-finance app. Users track income and expenses, plan spending and savings budgets, manage cards and scheduled payments, share money with a family group, and get bilingual financial guidance from **Finny**, powered by a configurable OpenAI-compatible provider.
 
 The application follows a **Clean Architecture** pattern across both its frontend and backend, with strict layer separation ensuring maintainable, testable code.
 
@@ -56,42 +57,35 @@ The application follows a **Clean Architecture** pattern across both its fronten
 
 - **Expense & Income Tracking** — Log, categorize, and monitor all financial transactions
 - **Budget Planning** — Create custom budgets with categorized allocations and real-time spending tracking
-- **Financial Goals** — Set short-term and long-term goals with progress visualization
-- **Savings Goals** — Track saving progress with target dates and percentage completion *(Premium)*
+- **Savings Goals** — Track saving progress with target dates and percentage completion; a savings goal is a budget with `type='savings'`, not a separate entity
+- **Cards & scheduled payments** — Keep card balances and recurring income/expenses in one place
+- **Family sharing** — Share selected transactions and budgets with a group, with per-member visibility
 - **Guided Catalogue** — Practical modules with their own pages, calculators and checklists
-- **Investment Tracking** — Monitor investment portfolio performance *(Premium)*
-- **Reports & Analytics** — Generate detailed financial reports with charts *(Premium)*
-- **AI Financial Assistant ("Finny")** — Get personalized insights and advice powered by OpenAI
-- **Multi-Authentication** — Email/password, Google OAuth 2.0, and Firebase authentication
-- **Bilingual Support** — Full English & Spanish support across the AI assistant
+- **Reports & Analytics** — Generate detailed financial reports with charts
+- **Monthly dashboard, historical reports** — The dashboard cards and expense breakdown cover the current calendar month in your profile timezone. The full accumulated history lives in Reports, with month, quarter, year and all-time ranges and a dedicated balance card.
+- **AI Financial Assistant ("Finny")** — Personalized insights and advice through a configurable OpenAI-compatible provider
+- **Multi-Authentication** — Email/password, Google OAuth 2.0, Firebase ID tokens and native Android Google sign-in
+- **Bilingual Support** — Full English & Spanish support across the app and the AI assistant
 
 ---
 
 ## 🏗 Architecture
 
-![alt text](image.png)
+```mermaid
+flowchart LR
+  Visitor["Visitante"] --> Hosting["Firebase Hosting<br/>landing / · SPA /app/"]
+  Browser["Navegador"] --> Hosting
+  Browser -->|/api| Npm["Nginx Proxy Manager"]
+  Apk["APK Android"] --> Npm
+  Npm --> Api["NestJS 11 API<br/>:5000 interno"]
+  Api --> Pg[("PostgreSQL 15<br/>bg_public")]
+  Api --> Redis[("Redis 7.2")]
+  Api --> Resend["Resend"]
+  Api --> Ai["Proveedor OpenAI-compatible"]
+  Api --> Firebase["Firebase Admin"]
+```
 
-```
-                        ┌──────────────────────┐
-                        │     webClient         │
-                        │   React 19 + Vite 6   │
-                        │   Tailwind + Recharts │
-                        │      Port 3001        │
-                        └───────────┬───────────┘
-                                    │ HTTP (axios)
-                                    │
-                        ┌───────────▼───────────┐
-                        │         api           │
-                        │      NestJS 11        │
-                        │  TypeORM + Passport   │
-                        │      Port 5000        │
-                        └───┬───────┬───────┬───┘
-                            │       │       │
-                    ┌───────▼──┐ ┌──▼───┐ ┌▼──────┐
-                    │PostgreSQL│ │Redis │ │OpenAI │
-                    │   15     │ │ 7.2  │ │  GPT  │
-                    └──────────┘ └──────┘ └───────┘
-```
+La vista completa —despliegue, correo, auth, IA y modos locales— está en [`docs/arquitectura.md`](docs/arquitectura.md).
 
 ### Layered Architecture (Clean Architecture)
 
@@ -142,7 +136,7 @@ BudgetGenius/
 | **Redis 7.2** | Caching, session store, rate limiting, AI history |
 | **Passport.js** | Authentication middleware (JWT + Google OAuth) |
 | **Firebase Admin SDK** | Firebase token verification |
-| **OpenAI SDK** | AI financial assistant integration |
+| **OpenAI-compatible SDK** | Finny provider integration; endpoint, model and key are configured per row in the backoffice |
 | **Swagger/OpenAPI** | Auto-generated API documentation |
 | **Winston + Morgan** | Structured logging and HTTP request logging |
 
@@ -182,6 +176,8 @@ BudgetGenius/
 | **Turbo** | Monorepo task orchestration |
 | **pnpm** | Fast, disk-efficient package manager |
 | **Firebase Hosting** | Landing + SPA hosting (production) |
+| **Nginx Proxy Manager** | Public TLS entrypoint for the API; the API publishes no host port |
+| **Resend** | Transactional and campaign email |
 | **Docker PostgreSQL** | PostgreSQL 15 container on the production server |
 | **Playwright** | End-to-end browser testing |
 | **Jest** | Backend unit and e2e testing |
@@ -191,11 +187,10 @@ BudgetGenius/
 ## ✨ Features
 
 ### 🔐 Authentication & Authorization
-- Multi-provider auth: Email/Password, Google OAuth 2.0, Firebase
-- JWT access tokens (1h) with refresh token rotation (7d in Redis)
+- Multi-provider auth: email/password, Google OAuth 2.0, Firebase ID tokens and native Android Google sign-in
+- JWT access token, refresh token and cookie with a **7-day** lifetime; the refresh token is stored in Redis
 - Rate limiting: 4 requests per 10 seconds per device
-- Role-based access control (User/Admin)
-- Premium feature gating
+- Role-based access control (user / admin / superadmin); premium gating is not enforced in the current MVP
 
 ### 💰 Transaction Management
 - Full CRUD operations on transactions
@@ -209,22 +204,23 @@ BudgetGenius/
 - Real-time spending vs. allocated comparison
 - Visual progress indicators
 
-### 🎯 Financial Goals
-- Short-term and long-term goal tracking
-- Target amounts with current progress
-- Contribution frequency settings
-- Visual percentage completion
+### 💳 Cards & scheduled payments
+- Debit and credit cards with balances and limits (no bank connection)
+- Recurring income and expenses with weekly, biweekly, monthly or yearly cadence
+- A paid occurrence generates a ledger row and can move the linked card balance
 
-### 💎 Premium Features
-- Savings goals with color-coded progress
-- Detailed financial reports and analytics
-- Investment portfolio tracking
+### 📈 Reports & analytics
+- Month, quarter, year and all-time ranges
+- Accumulated balance and category breakdown
+- Savings progress from savings budgets
 
 ### 🤖 AI Financial Assistant ("Finny")
 - Context-aware financial advice
 - Bilingual (English/Spanish) interaction
 - Conversation history stored in Redis
 - System prompt tailored to user's financial data
+- Hide Finny on this device and call her back from the dashboard header; minimizing keeps the draggable avatar
+- One contextual insight bubble at a time, silent while you chat or interact with her
 
 ### 🌐 Localization
 - Currency, timezone, and locale preferences per user
@@ -236,7 +232,7 @@ BudgetGenius/
 
 ### Prerequisites
 
-- **Node.js** v22.22 or higher (Astro 7.4 minimum; the API and SPA also run on it)
+- **Node.js** 22 LTS or higher (CI and the Docker images use Node 22)
 - **pnpm** v12.23.0 (install: `npm install -g pnpm@12.23.0`; the exact version is pinned by `packageManager` in the root `package.json`)
 - **Docker** & **Docker Compose** (for PostgreSQL and Redis)
 
@@ -260,7 +256,7 @@ The bootstrap script automates:
 2. ✅ Installs all workspace dependencies via `pnpm install`
 3. ✅ Creates `.env.development` from templates with generated JWT secret
 4. ✅ Starts Docker services (PostgreSQL + Redis) via `docker compose`
-5. ✅ Builds backend and frontend container images
+5. ✅ Builds and starts the development containers
 
 #### Option B: Manual Setup
 
@@ -712,10 +708,12 @@ If you see CORS errors in the emulator's WebView, make sure the backend's CORS a
 
 | Workflow | Trigger | Actions |
 |----------|---------|---------|
-| **CI** (`.github/workflows/ci.yml`) | Push to `main`/`dev`/`feature*`, PR to `main`/`dev`, manual | API: migrations → tests → build. Web: typecheck → unit tests → landing + SPA build |
+| **CI** (`.github/workflows/ci.yml`) | Push to `main`/`dev`/`feature/**`, PR to `main`/`dev`, manual | API: migrations → tests → build. Web: typecheck → unit tests → landing + SPA build |
 | **Deploy** (`.github/workflows/deploy.yml`) | Push to `main`, manual | Verify → landing + SPA → Firebase Hosting. The API is not deployed from CI: it is rebuilt on the self-hosted server (see *API deployment*) |
-| **Build Android APK** | Push/PR to `main`/`dev` | Debug APK artifact |
+| **Build Android APK** | Push to `main`, PR to `main`/`dev` | Debug APK artifact |
 | **Release Android** | Version tag | Signed APK on the GitHub Release |
+
+> Los workflows todavía escuchan `dev`, no `develop`. La integración del repositorio es `develop`: el evento `pull_request` no se dispara para esa rama, aunque un push a `feature/**` sí ejecuta CI. Para ramas que no encajen en ese patrón, ejecuta el workflow manual o valida en local antes de mergear.
 
 ### Deployment Architecture
 
@@ -731,6 +729,31 @@ If you see CORS errors in the emulator's WebView, make sure the backend's CORS a
 The earlier Google Cloud VM target (`docker-compose.gce.yml`,
 `scripts/gce-setup.sh`) has been removed: this stack is the only supported
 production deployment.
+
+#### Domain and brand URLs
+
+`brand.config.json` at the repository root is the single source of truth for
+the public origin and the hosts that still redirect to it:
+
+| Field | Consumers |
+|-------|-----------|
+| `origin` | Astro `site` (canonical, `og:url`, sitemap, robots, llms.txt), SPA fallbacks, API CORS defaults |
+| `legacyOrigins` | Canonical-host redirect in the SPA and the landing, API CORS allow-list |
+
+Changing the domain is one edit in that file. `VITE_PUBLIC_SITE_URL` (web
+build) and `PUBLIC_SITE_URL` (API) remain per-deployment overrides.
+`apps/api/src/config/brand.ts` mirrors the file because the API build cannot
+reach the repo root; `apps/api/test/brand-config.spec.ts` fails if they drift.
+
+Firebase evaluates `redirects`/`rewrites` per site, not per hostname, so the
+old `*.web.app` host cannot be 301'd from `firebase.json` while it serves the
+same site. Both hosts serve the same bundle: the SPA's
+`resolveCanonicalRedirect` and the inline guard in the landing layout move the
+legacy origin to the canonical one, preserving path, query and hash. A true
+HTTP 301 would need a second Hosting site, which this project does not use.
+Attaching `mykinyuu.alkiory.com` to the existing Hosting site, adding it to
+Firebase Auth → Settings → Authorized domains, and the Namecheap DNS records
+are console/DNS steps, not repository changes.
 
 #### Required secrets and variables
 
@@ -807,9 +830,13 @@ git check-ignore -v .env.secrets   # must print the .gitignore rule, not nothing
 ```
 
 - Use `docker-compose.prod.yml` alone: it declares the complete stack
-  (`bg-backend-prod`, `bg-db-prod`, `bg-redis-prod`) and interpolates
-  `DB_PASSWORD` / `REDIS_PASSWORD`. The stack refuses to start without
-  `REDIS_PASSWORD` because Redis runs with `--requirepass`.
+  (`bg-migrate-prod`, `bg-backend-prod`, `bg-db-prod`, `bg-redis-prod`) and
+  interpolates `DB_PASSWORD` / `REDIS_PASSWORD`. The stack refuses to start
+  without `REDIS_PASSWORD` because Redis runs with `--requirepass`.
+- `bg-migrate-prod` runs once per `up` (schema + pending migrations, compiled
+  JavaScript) and exits; `bg-backend-prod` waits for it to finish successfully.
+  Restarting or crash-looping the API does not re-run migrations. `Exited (0)`
+  for `bg-migrate-prod` in `docker compose ps` is success, not a crash.
 - The API listens on port 5000 inside `app-network`; NPM
   (nginx-proxy-manager, external `npm_network`) is the only public entry point,
   so no host port is published.
@@ -928,12 +955,12 @@ BudgetGenius/
 │   │   │   ├── domain/               # Entities & Repository Ports
 │   │   │   │   ├── auth/             # Auth entities, repository interface
 │   │   │   │   ├── user/             # User, UserSettings entities
-│   │   │   │   └── dashboard/        # Transaction, Budget, Goal entities
+│   │   │   │   └── dashboard/        # Transaction, Budget, Category, Overview entities
 │   │   │   ├── application/          # Business Logic Services
 │   │   │   │   ├── auth/             # Auth service, DTOs
 │   │   │   │   ├── user/             # User service, seeder
-│   │   │   │   ├── ai/               # OpenAI assistant service
-│   │   │   │   └── dashboard/        # Budget, Goal, Transaction services
+│   │   │   │   ├── ai/               # Finny assistant service
+│   │   │   │   └── dashboard/        # Budget, category, transaction services
 │   │   │   ├── infrastructure/       # Technical Implementation
 │   │   │   │   ├── config/           # Redis, Cookie, JWT strategy, throttling
 │   │   │   │   ├── auth/             # Google OAuth, Firebase middleware
@@ -960,13 +987,20 @@ BudgetGenius/
 │   │   │   └── main.tsx              # Entry point
 │   │   ├── tests/                    # Playwright E2E tests
 │   │   └── dockerfile
+│   ├── landing/                      # Astro static landing (EN/ES)
+│   │   ├── src/                      # Pages, components, i18n
+│   │   └── public/                   # Static assets
 │   └── mobile/                       # Capacitor Native Wrapper
 │       ├── package.json              # Capacitor deps & scripts
 │       ├── capacitor.config.ts       # Config (webDir, plugins, server.url)
 │       └── android/                  # Native Android project
 ├── docs/
-│   ├── rpi/                          # RPI Framework docs
-│   └── rpi_instructions.md           # AI agent prompt guide
+│   ├── arquitectura.md               # Services, deployment, flows
+│   ├── base-de-datos.md              # ER model and table catalog
+│   ├── emails.md                     # Resend, templates, DNS
+│   ├── offline-queue.md              # Offline write queue
+│   ├── changelog.md                  # Release history
+│   └── rpi/                          # RPI Framework docs
 ├── scripts/
 │   └── bootstrap.sh                  # Automated setup script
 ├── .github/workflows/                # CI/CD pipelines
@@ -990,12 +1024,14 @@ DB_PORT=5432
 DB_USER=postgres_admin_dev
 DB_PASS=dev_password
 DB_NAME=budgetgenius_dev
-DB_URL=postgresql://postgres_admin_dev:dev_password@localhost:5432/budgetgenius_dev
+# DB_URL is kept in the root example for external tooling; the API reads DB_*.
 
 # Server
 PORT=5000
 NODE_ENV=development
 FRONTEND_URL=http://localhost:3001
+PUBLIC_API_URL=http://localhost:5000
+COOKIE_DOMAIN=
 
 # JWT (REQUIRED — app won't start without it)
 JWT_SECRET=<generate-with-openssl-rand-hex-32>
@@ -1003,7 +1039,8 @@ JWT_SECRET=<generate-with-openssl-rand-hex-32>
 # Password recovery email (Resend)
 # Required for the API to boot; the sandbox sender only reaches the account owner.
 RESEND_API_KEY=re_xxxxxxxxx
-MAIL_FROM="BudgetGenius <no-reply@your-verified-domain>"
+MAIL_FROM="My Kinyuu <no-reply@alkiory.com>"
+MAILER_COUNTER_MILESTONE=
 
 # Redis (localhost for local dev; Docker overrides to 'redis' via compose)
 REDIS_HOST=localhost
@@ -1020,6 +1057,16 @@ FIREBASE_PRIVATE_KEY=
 FIREBASE_CLIENT_EMAIL=
 FIREBASE_API_KEY=
 FIREBASE_AUTH_DOMAIN=
+
+# Finny. Provider keys live in the backoffice; these are the fallback endpoint
+# and the secret used to encrypt the stored keys.
+PROVIDER_KEYS_SECRET=
+OPENAI_BASE_URL=
+
+# Superadmin backoffice (empty = skip the operator account)
+SUPERADMIN_EMAIL=
+SUPERADMIN_PASSWORD=
+UPLOAD_DIR=
 ```
 
 > **Note:** When running the backend inside Docker (`docker compose`), `DB_HOST`, `REDIS_HOST`, and `REDIS_URL` are automatically overridden to Docker service names (`database`, `redis`, `redis://redis:6379`) via `docker-compose.dev.yml`. The `.env.development` file always keeps `localhost` values for local `pnpm dev` usage.
@@ -1029,21 +1076,37 @@ FIREBASE_AUTH_DOMAIN=
 ```env
 # Mode A (pnpm dev): the API listens on 5000. Docker/Mode B publishes it on 3000.
 VITE_API_URL=http://localhost:5000/api
-VITE_FRONTEND_URL=http://localhost:3001
 
-# Firebase (optional)
-VITE_FIREBASE_PROJECT_ID=
+# Google web client id (needed by the native Android flow)
+VITE_GOOGLE_WEB_CLIENT_ID=
+
+# Astro landing on its own port in local dev; empty in the assembled deploy
+VITE_LANDING_URL=http://localhost:4321
+VITE_PUBLIC_SITE_URL=
+
+# Set true only for the Capacitor/APK build
+VITE_CAPACITOR=false
+VITE_APP_VERSION=
+
+# Firebase (optional for Analytics)
 VITE_FIREBASE_API_KEY=
 VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
 VITE_FIREBASE_MEASUREMENT_ID=
 ```
 
-> **Wave 1 [T1.4] alias note.** Operators who set this var under the older
-> name `VITE_FIREBASE_MEASURENT_ID` (the typo'd spelling historically
-> propagated through this README, `.env.example` and 3 GitHub Actions
-> workflows) — ensure your GitHub Secret is renamed too, otherwise the
-> `firebaseConfig.ts` `measurementId` reads as `undefined` and Analytics
-> silently fails to initialize.
+> **Analytics measurement ID.** The web build reads
+> `VITE_FIREBASE_MEASUREMENT_ID`; the GitHub workflows fall back to the existing
+> `FIREBASE_MEASUREMENT_ID` repository secret. If neither is set,
+> `firebaseConfig.ts` leaves Analytics off and logs a warning instead of
+> silently dropping events.
+>
+> With Analytics enabled, the SPA sends one `page_view` per screen after the
+> full cookie consent. Paths are normalized to route patterns, so invitation
+> codes, user ids and auth tokens are not sent.
 
 ### Complete Reference
 
@@ -1237,7 +1300,8 @@ Since 1.10 the web deploy is a **single tree with two surfaces**:
 | `/`, `/es/` | Astro landing (`apps/landing`) | Static HTML, no client framework |
 | `/app/**` | React SPA (`apps/webClient`) | Built with `base: '/app/'`; deep links rewrite to `/app/index.html` |
 | `/auth/**` | React SPA | Reset links point here, so they survive the split |
-| `/privacy-policy`, `/terms-and-conditions`, `/contact-sales` | React SPA | Rewritten to `/app/index.html` |
+| `/privacy-policy`, `/terms-and-conditions`, `/cookie-policy` (and `/es/**`) | Astro landing | Static pages; exact rewrites to their own `index.html` |
+| `/contact-sales` | React SPA | Rewritten to `/app/index.html` |
 | `/changelog`, `/es/changelog` | Astro landing | Static; exact rewrite to `changelog/index.html` |
 
 Commands:
@@ -1264,7 +1328,8 @@ Delivery goes through `ResendMailerService` ([Resend Node SDK docs](https://rese
 2. **Create an API key** at <https://resend.com/api-keys> with *Sending access*
    and set `RESEND_API_KEY` in `apps/api/.env.*`.
 3. **Set `MAIL_FROM`** to a sender on the verified domain, e.g.
-   `MAIL_FROM="BudgetGenius <no-reply@budgetgenius.com>"`.
+   `MAIL_FROM="My Kinyuu <no-reply@alkiory.com>"`. The DNS record status and
+   the transactional template API are documented in [docs/emails.md](docs/emails.md).
 4. Keep `FRONTEND_URL` pointing at the origin users open (comma-separated
    origins are accepted; the first one builds the link).
 
@@ -1284,6 +1349,22 @@ When the backend is running, Swagger API documentation is available at:
 - **Docker (Mode B):** http://localhost:3000/docs (host `3000` → container `5000`)
 - **Production:** not served. Since v1.10.0 `SwaggerModule` is registered only when `NODE_ENV !== 'production'`, so `/api/docs` returns 404 on the deployed API.
 
+### Dashboard period and report scope
+
+`GET /api/dashboard/overview` and `GET /api/dashboard/expense-breakdown`
+accept optional `start` and `end` date-only parameters (`YYYY-MM-DD`, both
+inclusive). Send both or neither: a partial, malformed or inverted range returns
+`400`, never a server error. Without parameters, both endpoints use the current
+calendar month in the user's profile timezone, and the frontend labels the
+period as a month and year.
+
+The dashboard default month and the historical range in **Reports** use the same
+data scope: the caller's transactions plus the transactions relatives chose to
+share, converted from each owner's profile currency into the reader's currency.
+Private family rows stay out, and savings-goal deposits remain transfers rather
+than expenses. This is why the accumulated balance in Reports agrees with the
+figures the dashboard used to show.
+
 ---
 
 ## 📚 More Documentation
@@ -1291,8 +1372,12 @@ When the backend is running, Swagger API documentation is available at:
 | Document | What it answers |
 |---|---|
 | [`knowledge.md`](knowledge.md) | The engineering guide: architecture, invariants and the traps that have already bitten this codebase |
+| [`docs/arquitectura.md`](docs/arquitectura.md) | Services, deployment, auth, email and AI flows |
+| [`docs/base-de-datos.md`](docs/base-de-datos.md) | ER model, table catalog and data rules |
 | [`docs/offline-queue.md`](docs/offline-queue.md) | The queue model: identity, order, retries, and why a queued write cannot land in another account |
 | [`docs/changelog.md`](docs/changelog.md) | Every release, with the reason behind the change |
+| [`docs/auditoria-documentacion-2026-12-07.md`](docs/auditoria-documentacion-2026-12-07.md) | The documentation audit behind this pass |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branches, environment, checks and PR flow |
 | [`docs/rpi/`](docs/rpi/README.md) | The Research → Plan → Implement process this repository uses |
 | [`DESIGN.md`](DESIGN.md) | Tokens, type scale and component patterns for the UI |
 | [`apps/api/README.md`](apps/api/README.md) · [`apps/webClient/README.md`](apps/webClient/README.md) · [`apps/mobile/README.md`](apps/mobile/README.md) | Per-app setup, scripts and gotchas |
@@ -1304,10 +1389,12 @@ When the backend is running, Swagger API documentation is available at:
 ### Development Process
 
 1. All non-trivial changes follow the [RPI Framework](#-rpi-development-framework)
-2. Create a feature branch from `dev`
+2. Create a feature branch from `develop`
 3. Implement changes with quality gates (Build → Lint → Test)
-4. Submit a PR to `dev`
+4. Submit a PR to `develop`
 5. Use the [Pull Request Template](.github/workflows/PULL_REQUEST_TEMPLATE.md)
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full branch model, local setup and review checklist.
 
 ### Code Conventions
 

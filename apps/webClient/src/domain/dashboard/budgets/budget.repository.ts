@@ -27,7 +27,7 @@ export type SavingsContributionResult = {
 };
 
 export interface BudgetRepository {
-  getAll: () => Promise<Budget[]>;
+  getAll: (scope?: "personal" | "group") => Promise<Budget[]>;
   getAllCategoriesByQuery: (query: QueryParam) => Promise<BudgetCategory[]>;
   getBudget: (budgetId: number) => Promise<Budget>;
   createBudget: (budget: Partial<Budget>) => Promise<Budget>;

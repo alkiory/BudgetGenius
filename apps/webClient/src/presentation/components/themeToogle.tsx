@@ -17,7 +17,7 @@ export function ThemeToggle() {
       <Button
         variant="ghost"
         onClick={toggleTheme}
-        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg p-0 text-sm font-medium transition-colors hover:bg-teal-500/10 hover:text-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 dark:hover:bg-white/[0.06] dark:hover:text-teal-300"
+        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-0 text-sm font-medium transition-colors hover:bg-teal-500/10 hover:text-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 dark:hover:bg-white/[0.06] dark:hover:text-teal-300"
         aria-label={
           theme === "light" ? t("theme.switchToDark") : t("theme.switchToLight")
         }

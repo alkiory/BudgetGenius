@@ -44,6 +44,10 @@ export class User {
   @Column({ nullable: true })
   surname: string;
 
+  /** Path of the uploaded profile photo (`/api/media/<file>`), if any. */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  imageUrl?: string | null;
+
   @Column()
   email: string;
 
@@ -58,6 +62,43 @@ export class User {
 
   @Column({ nullable: true })
   refreshToken: string;
+
+  /**
+   * When the owner opened the confirmation link from the welcome email.
+   * Null for accounts that never confirmed and for Google sign-ins (the
+   * provider already proved the mailbox). Optional so test fixtures and
+   * older rows stay valid.
+   */
+  @Column({ type: 'timestamp', name: 'emailVerifiedAt', nullable: true })
+  emailVerifiedAt?: Date | null;
+
+  /**
+   * Last bounce Resend reported for this address (11.5). `null` means no
+   * bounce is known; a later `email.delivered` clears both fields.
+   */
+  @Column({ type: 'timestamptz', name: 'emailBouncedAt', nullable: true })
+  emailBouncedAt?: Date | null;
+
+  /** Resend's bounce type for the last bounce: `Permanent` or `Transient`. */
+  @Column({
+    type: 'varchar',
+    length: 32,
+    name: 'emailBounceType',
+    nullable: true,
+  })
+  emailBounceType?: string | null;
+
+  /** When the recipient marked our mail as spam, if ever. */
+  @Column({ type: 'timestamptz', name: 'emailComplainedAt', nullable: true })
+  emailComplainedAt?: Date | null;
+
+  /**
+   * Campaign behind the current bounce/complaint (11.8), resolved from the
+   * Resend message id. Overwritten by every new issue and NULL when the event
+   * cannot be traced to a campaign, so it never describes an older problem.
+   */
+  @Column({ type: 'int', name: 'emailIssueCampaignId', nullable: true })
+  emailIssueCampaignId?: number | null;
 
   @Column({ default: true })
   /** @deprecated — always true for MVP. Will be removed in post-MVP cleanup. */

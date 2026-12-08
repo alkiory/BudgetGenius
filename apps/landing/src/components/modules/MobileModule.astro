@@ -1,0 +1,363 @@
+---
+/**
+ * MobileModule (Showcase) — the phone next to the desktop demo stops being a
+ * screenshot and becomes the same app, running.
+ *
+ * The loop is the one a user actually sees on the phone: a transaction arrives,
+ * the row slides into the list, the balance counts down and a toast confirms it.
+ * There is no cursor: on a phone the content moves, the pointer does not.
+ *
+ * Vanilla by decision (docs/epica-10-landing-interactiva.md §4). The panel is
+ * decorative and hidden from assistive tech; the wrapper carries the summary and
+ * the pause control. Without JavaScript the poster (the old screenshot) is what
+ * shows, so the box keeps its ratio and there is no layout shift.
+ */
+import { getCopy, type Lang } from "../../i18n";
+
+interface Props {
+  t: ReturnType<typeof getCopy>;
+  lang: Lang;
+}
+
+const { t, lang } = Astro.props;
+const app = t.interactiveModules.app;
+
+const locale = lang === "es" ? "es-ES" : "en-US";
+const currency = new Intl.NumberFormat(locale, {
+  style: "currency",
+  currency: "EUR",
+});
+const money = new Intl.NumberFormat(locale, {
+  style: "currency",
+  currency: "EUR",
+  maximumFractionDigits: 0,
+});
+
+const initialBalance = 5151;
+const amount = Number(app.amount.replace(",", "."));
+---
+
+<div
+  class="mob"
+  data-mobile-module
+  aria-hidden="true"
+  data-mob-locale={locale}
+  data-mob-initial={initialBalance}
+  data-mob-amount-value={amount}
+  data-mob-concept={app.concept}
+  data-mob-amount={app.amount}
+  data-mob-category={app.category}
+>
+  <div class="mob__screen">
+    <div class="mob__status">
+      <span>9:41</span>
+    </div>
+
+    <header class="mob__head">
+      <span>
+        <span class="mob__hi">{app.welcome}</span>
+        <span class="mob__name">{app.title}</span>
+      </span>
+      <span class="mob__avatar" aria-hidden="true">A</span>
+    </header>
+
+    <div class="mob__balance">
+      <span class="mob__label">{app.stats.balance}</span>
+      <span class="mob__amount" data-mob-balance>
+        {currency.format(initialBalance)}
+      </span>
+      <span class="mob__chips">
+        <span class="mob__chip mob__chip--in">
+          <animate-icons name="trending-up" size="12" is-animated="false"></animate-icons>
+          {currency.format(10050)}
+        </span>
+        <span class="mob__chip mob__chip--out">
+          <animate-icons name="receipt-text" size="12" is-animated="false"></animate-icons>
+          <span data-mob-expenses>{currency.format(4899)}</span>
+        </span>
+      </span>
+    </div>
+
+    <div class="mob__section">
+      <span class="mob__section-head">
+        <span>{app.recent}</span>
+        <span class="mob__viewall">{app.viewAll}</span>
+      </span>
+
+      <ul class="mob__list" data-mob-list>
+        <li class="mob__row">
+          <span class="mob__row-icon mob__row-icon--income" aria-hidden="true">
+            <animate-icons name="trending-up" size="11" is-animated="false"></animate-icons>
+          </span>
+          <span class="mob__row-text">
+            <span class="mob__row-title">{app.rows.salary}</span>
+            <span class="mob__row-meta">{app.rows.salaryMeta}</span>
+          </span>
+          <span class="mob__row-amount mob__row-amount--in">
+            {app.rows.salaryAmount}
+          </span>
+        </li>
+        <li class="mob__row">
+          <span class="mob__row-icon mob__row-icon--housing" aria-hidden="true">
+            <animate-icons name="receipt-text" size="11" is-animated="false"></animate-icons>
+          </span>
+          <span class="mob__row-text">
+            <span class="mob__row-title">{app.rows.rent}</span>
+            <span class="mob__row-meta">{app.rows.rentMeta}</span>
+          </span>
+          <span class="mob__row-amount mob__row-amount--out">
+            {app.rows.rentAmount}
+          </span>
+        </li>
+        <li class="mob__row">
+          <span class="mob__row-icon mob__row-icon--food" aria-hidden="true">
+            <animate-icons name="coffee" size="11" is-animated="false"></animate-icons>
+          </span>
+          <span class="mob__row-text">
+            <span class="mob__row-title">{app.rows.groceries}</span>
+            <span class="mob__row-meta">{app.rows.groceriesMeta}</span>
+          </span>
+          <span class="mob__row-amount mob__row-amount--out">
+            {app.rows.groceriesAmount}
+          </span>
+        </li>
+        <li class="mob__row">
+          <span class="mob__row-icon mob__row-icon--transport" aria-hidden="true">
+            <animate-icons name="database" size="11" is-animated="false"></animate-icons>
+          </span>
+          <span class="mob__row-text">
+            <span class="mob__row-title">{app.rows.transport}</span>
+            <span class="mob__row-meta">{app.rows.transportMeta}</span>
+          </span>
+          <span class="mob__row-amount mob__row-amount--out">
+            {app.rows.transportAmount}
+          </span>
+        </li>
+        <li class="mob__row">
+          <span class="mob__row-icon mob__row-icon--leisure" aria-hidden="true">
+            <animate-icons name="sun" size="11" is-animated="false"></animate-icons>
+          </span>
+          <span class="mob__row-text">
+            <span class="mob__row-title">{app.rows.cinema}</span>
+            <span class="mob__row-meta">{app.rows.cinemaMeta}</span>
+          </span>
+          <span class="mob__row-amount mob__row-amount--out">
+            {app.rows.cinemaAmount}
+          </span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="mob__budget">
+      <span class="mob__budget-head">{app.budget}</span>
+      <span class="mob__budget-label">{app.budgetMonthly}</span>
+      <span class="mob__track"><i style="width: 79%"></i></span>
+      <span class="mob__budget-meta">
+        {money.format(1588)} / {money.format(2000)}
+      </span>
+    </div>
+
+    <nav class="mob__nav" aria-hidden="true">
+      <span class="mob__navitem is-active">
+        <animate-icons name="target" size="14" is-animated="false"></animate-icons>
+        {app.nav.overview}
+      </span>
+      <span class="mob__navitem">
+        <animate-icons name="receipt-text" size="14" is-animated="false"></animate-icons>
+        {app.nav.transactions}
+      </span>
+      <span class="mob__navitem">
+        <animate-icons name="database" size="14" is-animated="false"></animate-icons>
+        {app.nav.budgets}
+      </span>
+      <span class="mob__navitem">
+        <animate-icons name="trending-up" size="14" is-animated="false"></animate-icons>
+        {app.nav.reports}
+      </span>
+    </nav>
+
+    <div class="mob__toast" data-mob-toast>
+      <span class="mob__toast-check" aria-hidden="true">✓</span>{app.toast}
+    </div>
+  </div>
+</div>
+
+<script>
+  import { animateNumber } from "../../lib/animate-number";
+
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+
+  class MobileDemo {
+    private root: HTMLElement;
+    private wrapper: HTMLElement | null;
+    private balanceEl: HTMLElement;
+    private expensesEl: HTMLElement | null;
+    private listEl: HTMLElement;
+    private toastEl: HTMLElement | null;
+    private currency: Intl.NumberFormat;
+    private initial: number;
+    private amountValue: number;
+    private concept: string;
+    private amountText: string;
+    private category: string;
+    private running: boolean;
+    private waiters: Array<() => void> = [];
+    private toastTimer = 0;
+
+    constructor(root: HTMLElement) {
+      this.root = root;
+      this.wrapper = root.closest("[data-interactive-module]");
+      this.balanceEl = root.querySelector("[data-mob-balance]")!;
+      this.expensesEl = root.querySelector("[data-mob-expenses]");
+      this.listEl = root.querySelector("[data-mob-list]")!;
+      this.toastEl = root.querySelector("[data-mob-toast]");
+
+      this.initial = Number(root.dataset.mobInitial ?? 0);
+      this.amountValue = Number(root.dataset.mobAmountValue ?? 0);
+      this.concept = root.dataset.mobConcept ?? "";
+      this.amountText = root.dataset.mobAmount ?? "";
+      this.category = root.dataset.mobCategory ?? "";
+      this.currency = new Intl.NumberFormat(root.dataset.mobLocale ?? "en-US", {
+        style: "currency",
+        currency: "EUR",
+      });
+
+      this.running = this.wrapper
+        ? this.wrapper.dataset.moduleRunning === "true"
+        : true;
+      this.wrapper?.classList.add("is-live");
+
+      if (reducedMotion) {
+        this.renderFinal();
+        return;
+      }
+
+      this.wrapper?.addEventListener("module:state", (event) => {
+        const detail = (event as CustomEvent<{ running: boolean }>).detail;
+        if (detail.running) this.resume();
+        else this.pause();
+      });
+
+      void this.run();
+    }
+
+    private pause() {
+      this.running = false;
+    }
+
+    private resume() {
+      this.running = true;
+      const waiters = this.waiters;
+      this.waiters = [];
+      waiters.forEach((resolve) => resolve());
+    }
+
+    private gate(): Promise<void> {
+      if (this.running) return Promise.resolve();
+      return new Promise((resolve) => this.waiters.push(resolve));
+    }
+
+    private wait(ms: number): Promise<void> {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    private async run() {
+      for (;;) {
+        await this.gate();
+        this.reset();
+        await this.wait(900);
+
+        await this.gate();
+        this.receive();
+        await this.wait(3600);
+      }
+    }
+
+    private reset() {
+      this.listEl.querySelector(".mob__row--new")?.remove();
+      this.balanceEl.textContent = this.currency.format(this.initial);
+      if (this.expensesEl) {
+        this.expensesEl.textContent = this.currency.format(4899);
+      }
+      this.toastEl?.classList.remove("is-visible");
+      this.root.classList.remove("is-done");
+    }
+
+    private renderFinal() {
+      this.receive();
+    }
+
+    private receive() {
+      const row = document.createElement("li");
+      row.className = "mob__row mob__row--new";
+
+      const icon = document.createElement("span");
+      icon.className = "mob__row-icon mob__row-icon--food";
+      icon.textContent = "•";
+
+      const text = document.createElement("span");
+      text.className = "mob__row-text";
+      const title = document.createElement("span");
+      title.className = "mob__row-title";
+      title.textContent = this.concept;
+      const meta = document.createElement("span");
+      meta.className = "mob__row-meta";
+      meta.textContent = `${this.category} · ${new Date().toLocaleDateString(
+        this.root.dataset.mobLocale ?? "en-US",
+        { month: "short", day: "numeric" },
+      )}`;
+      text.append(title, meta);
+
+      const value = document.createElement("span");
+      value.className = "mob__row-amount mob__row-amount--out";
+      value.textContent = `-${this.currency.format(this.amountValue)}`;
+
+      row.append(icon, text, value);
+      this.listEl.prepend(row);
+      this.listEl.querySelectorAll(".mob__row").forEach((item, index) => {
+        if (index > 4) item.remove();
+      });
+
+      const nextBalance = this.initial - this.amountValue;
+      const formatted = (amount: number) => this.currency.format(amount);
+
+      if (reducedMotion) {
+        this.balanceEl.textContent = formatted(nextBalance);
+        if (this.expensesEl) {
+          this.expensesEl.textContent = formatted(4899 + this.amountValue);
+        }
+      } else {
+        animateNumber(this.balanceEl, nextBalance, {
+          from: this.initial,
+          duration: 900,
+          format: formatted,
+        });
+        if (this.expensesEl) {
+          animateNumber(this.expensesEl, 4899 + this.amountValue, {
+            from: 4899,
+            duration: 900,
+            format: formatted,
+          });
+        }
+      }
+
+      this.root.classList.add("is-done");
+      this.showToast();
+    }
+
+    private showToast() {
+      if (!this.toastEl || reducedMotion) return;
+      this.toastEl.classList.add("is-visible");
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = window.setTimeout(() => {
+        this.toastEl?.classList.remove("is-visible");
+      }, 2400);
+    }
+  }
+
+  document
+    .querySelectorAll<HTMLElement>("[data-mobile-module]")
+    .forEach((root) => new MobileDemo(root));
+</script>

@@ -6,11 +6,12 @@ import { UserService } from '@application/user/user.service';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { UserSettingsModule } from './user-settings.module';
+import { MediaModule } from '@infrastructure/media/media.module';
 import { RedisService } from '@infrastructure/config/redis.service';
 import { TokenEpochService } from '@application/auth/token-epoch.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User]), UserSettingsModule],
+  imports: [TypeOrmModule.forFeature([User]), UserSettingsModule, MediaModule],
   controllers: [UserController],
   providers: [
     UserService,

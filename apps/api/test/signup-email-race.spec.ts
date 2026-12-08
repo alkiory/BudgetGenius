@@ -102,10 +102,22 @@ describe('AuthService — concurrent same-email account creation', () => {
           useValue: { saveToken: jest.fn(), findToken: jest.fn() },
         },
         { provide: DataSource, useValue: dataSource },
-        { provide: ConfigService, useValue: { get: jest.fn() } },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) =>
+              key === 'FRONTEND_URL' ? 'https://app.test' : undefined,
+            ),
+          },
+        },
         {
           provide: ResendMailerService,
-          useValue: { sendPasswordReset: jest.fn() },
+          useValue: {
+            sendPasswordReset: jest.fn(),
+            // The welcome send is best-effort; keep the race tests focused on
+            // the INSERT conflict instead of the mail transport.
+            sendTransactional: jest.fn().mockResolvedValue('msg-id'),
+          },
         },
         {
           provide: UserSettingsService,

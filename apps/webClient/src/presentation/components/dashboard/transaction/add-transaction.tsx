@@ -1,5 +1,6 @@
 import { useDecimalInput } from "@adapters/hooks/useDecimalInput";
 import { HttpExpenseCategoryRepository } from "@adapters/http/expense-category.repository";
+import { useFetchFamily } from "@adapters/query/family";
 import { RootState } from "@adapters/store/rootStore";
 import {
   DEFAULT_TRANSACTION_CATEGORIES,
@@ -9,6 +10,7 @@ import { Button } from "@presentation/components/ui/button";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
 import { Select } from "@presentation/components/ui/select";
+import { Switch } from "@presentation/components/ui/switch";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { errorToast } from "@presentation/utils/toast";
 import { useState } from "react";
@@ -39,7 +41,16 @@ export default function AddTransactionForm({
 }: AddTransactionFormProps) {
   const { t } = useTranslation();
   const userSetting = useSelector((state: RootState) => state.userSettings);
+  const user = useSelector((state: RootState) => state.auth.user);
   const userCurrency = (userSetting?.settings?.currency || "EUR") as Currency;
+
+  // A movement is only shared when there is a family to share it with, so the
+  // switch stays hidden for everybody else. Its starting value comes from the
+  // "my transactions are shared" answer in the family panel.
+  const { data: family } = useFetchFamily({ live: false });
+  const defaultShared =
+    family?.members?.find((member) => member.userId === user?.id)?.sharing
+      .transactions ?? false;
   const { data: importedCategories = [] } = useQuery({
     queryKey: ["user-expense-categories"],
     queryFn: HttpExpenseCategoryRepository.getAll,
@@ -109,6 +120,7 @@ export default function AddTransactionForm({
       ...formData,
       amount: signedAmount,
       currency: userCurrency,
+      isShared: formData.isShared ?? defaultShared,
       date: new Date(`${formData.date}T00:00:00.000Z`),
     });
   };
@@ -226,6 +238,26 @@ export default function AddTransactionForm({
           {t("transactions.amountHint")}
         </p>
       </div>
+
+      {family && (
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200/80 p-3 dark:border-white/10">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">
+              {t("transactions.shareWithGroup")}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t("transactions.shareWithGroupHint")}
+            </p>
+          </div>
+          <Switch
+            checked={formData.isShared ?? defaultShared}
+            aria-label={t("transactions.shareWithGroup")}
+            onChange={(checked) =>
+              setFormData((previous) => ({ ...previous, isShared: checked }))
+            }
+          />
+        </div>
+      )}
 
       <div className="sticky bottom-0 z-10 -mx-1 mt-6 flex justify-end gap-2 border-t border-slate-200/80 bg-slate-50/95 px-1 py-3 backdrop-blur-sm dark:border-slate-700 dark:bg-slate-800/95">
         <Button type="button" variant="outline" onClick={onCancel}>

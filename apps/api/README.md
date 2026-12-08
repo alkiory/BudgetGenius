@@ -36,7 +36,8 @@ not registered when `NODE_ENV=production`.
 |---|---|
 | `pnpm dev` | `nest start --watch` (kills whatever holds `PORT`, default 5000) |
 | `pnpm build` | `nest build` into `dist/` |
-| `pnpm start` | Build, run migrations, then start (production entry) |
+| `pnpm start` | Build, run the compiled migrations, then start (production entry) |
+| `pnpm migrate` | Create `bg_public` and apply pending migrations from `dist/` |
 | `pnpm test` | Jest, `test/*.spec.ts` |
 | `pnpm test:e2e` | Jest with `test/jest-e2e.json` |
 | `pnpm migration:generate` | Diff entities against the database |
@@ -45,7 +46,9 @@ not registered when `NODE_ENV=production`.
 | `pnpm seed` | Seed the superadmin and reference data |
 
 `migration:run` has a `premigration:run` hook that runs `src/setup-db.ts` first:
-the schema `bg_public` must exist before TypeORM connects.
+the schema `bg_public` must exist before TypeORM connects. Production uses the
+compiled equivalent (`node dist/src/setup-db.js && node dist/src/migrate.js`),
+run by the one-shot `bg-migrate-prod` compose service before the API starts.
 
 ## Layout
 

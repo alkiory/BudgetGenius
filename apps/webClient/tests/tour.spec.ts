@@ -25,6 +25,17 @@
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+// The dev server stamps the root release version plus `-dev` (see
+// vite.config.ts). Seeding that value keeps the build-change tour out of the
+// Finny interaction tests below.
+const ROOT_VERSION = (
+  JSON.parse(
+    readFileSync(new URL("../../../package.json", import.meta.url), "utf8"),
+  ) as { version: string }
+).version;
+const CURRENT_APP_VERSION = `${ROOT_VERSION}-dev`;
 
 const USER_PROFILE_PAYLOAD = {
   id: 42,
@@ -38,6 +49,7 @@ const USER_PROFILE_PAYLOAD = {
 
 const TOUR_VERSION_KEY = "budgetgenius:last-tour-version";
 const ONBOARDING_FLAG_KEY = "budgetgenius:onboarding-just-finished";
+const FINNY_VISIBILITY_KEY = "bg_finny_visibility";
 
 /**
  * Seeds tokens and the pre-existing tour state once per browser session.
@@ -49,10 +61,21 @@ async function seedTourState(
   options: {
     seenVersion?: string | null;
     pendingOnboarding?: boolean;
+    finnyVisibility?: "open" | "minimized" | "hidden";
+    launcherOffset?: { right: number; bottom: number };
   } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ seenVersion, pendingOnboarding, versionKey, onboardingKey }) => {
+    ({
+      seenVersion,
+      pendingOnboarding,
+      finnyVisibility,
+      launcherOffset,
+      versionKey,
+      onboardingKey,
+      finnyVisibilityKey,
+      launcherPositionKey,
+    }) => {
       try {
         localStorage.setItem("accessToken", "tour-mock-token");
         localStorage.setItem("refreshToken", "tour-mock-refresh");
@@ -60,6 +83,18 @@ async function seedTourState(
         localStorage.removeItem(versionKey);
         if (seenVersion) localStorage.setItem(versionKey, seenVersion);
         if (pendingOnboarding) sessionStorage.setItem(onboardingKey, "1");
+        if (finnyVisibility) {
+          localStorage.setItem(
+            finnyVisibilityKey,
+            JSON.stringify(finnyVisibility),
+          );
+        }
+        if (launcherOffset) {
+          localStorage.setItem(
+            launcherPositionKey,
+            JSON.stringify(launcherOffset),
+          );
+        }
         sessionStorage.setItem("tour-test-seeded", "1");
       } catch {
         // Storage blocked: the spec fails on the assertions, not here.
@@ -68,8 +103,12 @@ async function seedTourState(
     {
       seenVersion: options.seenVersion ?? null,
       pendingOnboarding: Boolean(options.pendingOnboarding),
+      finnyVisibility: options.finnyVisibility ?? null,
+      launcherOffset: options.launcherOffset ?? null,
       versionKey: TOUR_VERSION_KEY,
       onboardingKey: ONBOARDING_FLAG_KEY,
+      finnyVisibilityKey: FINNY_VISIBILITY_KEY,
+      launcherPositionKey: "bg_finny_launcher_position",
     },
   );
 }
@@ -78,6 +117,11 @@ async function mockApi(
   page: Page,
   options: { locale?: "en-US" | "es-CO" } = {},
 ): Promise<void> {
+  // Abort every API call this spec does not mock. The dev server proxy would
+  // otherwise hold connections open until the API connects/times out, and
+  // those pending requests can delay the tour's lazy driver.js chunks.
+  await page.route("**/api/**", (route) => route.abort());
+
   await page.route("**/api/auth/verify", async (route) => {
     await route.fulfill({
       status: 200,
@@ -182,9 +226,11 @@ test.describe("Dashboard product tour", () => {
 
     // The 700 ms scheduling window plus settings/query re-renders.
     await expect(title).toHaveText("You're all set", { timeout: 10_000 });
-    // welcome + sidebar + one step per page + quick add + Finny + release
+    // welcome + sidebar + five core pages + quick add + Finny + release.
+    // There is no "Modules" step since b7573f1: the old static Modules page
+    // became a backoffice-authored catalogue with dynamic nav keys.
     await expect(tour.locator(".driver-popover-progress-text")).toHaveText(
-      "1 of 11",
+      "1 of 10",
     );
 
     await tour.getByRole("button", { name: "Next" }).click();
@@ -197,7 +243,6 @@ test.describe("Dashboard product tour", () => {
       "Budgets",
       "Reports",
       "Income",
-      "Modules",
     ]) {
       await tour.getByRole("button", { name: "Next" }).click();
       await expect(title).toHaveText(page);
@@ -211,10 +256,9 @@ test.describe("Dashboard product tour", () => {
     await expect(title).toHaveText("Release notes live here");
 
     // The release step offers a real way into the changelog.
-    await expect(tour.getByRole("link", { name: /changelog/i })).toHaveAttribute(
-      "target",
-      "_blank",
-    );
+    await expect(
+      tour.getByRole("link", { name: /changelog/i }),
+    ).toHaveAttribute("target", "_blank");
 
     await tour.getByRole("button", { name: "Got it" }).click();
     await expect(tour).toHaveCount(0);
@@ -237,8 +281,67 @@ test.describe("Dashboard product tour", () => {
     // The tour tells users to open the changelog from the badge, so the
     // badge itself must be a real new-tab link.
     const badgeLink = badge.getByRole("link");
-    await expect(badgeLink).toHaveAttribute("href", "/changelog");
+    const badgeHref = await badgeLink.getAttribute("href");
+    expect(badgeHref).not.toBeNull();
+    expect(new URL(badgeHref!, page.url()).pathname).toBe("/changelog");
     await expect(badgeLink).toHaveAttribute("target", "_blank");
+  });
+
+  test("hidden Finny is revealed for the Meet Finny step without changing the saved preference", async ({
+    page,
+  }) => {
+    await seedTourState(page, {
+      pendingOnboarding: true,
+      finnyVisibility: "hidden",
+    });
+    await mockApi(page);
+
+    await page.goto("/app/dashboard");
+    const tour = popover(page);
+    const title = tour.locator(".driver-popover-title");
+
+    await expect(title).toHaveText("You're all set", { timeout: 10_000 });
+    // The Finny step is still part of the tour, not silently filtered out.
+    await expect(tour.locator(".driver-popover-progress-text")).toHaveText(
+      "1 of 10",
+    );
+
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(title).toHaveText("Every area, one click away");
+
+    for (const pageName of [
+      "Dashboard",
+      "Transactions",
+      "Budgets",
+      "Reports",
+      "Income",
+    ]) {
+      await tour.getByRole("button", { name: "Next" }).click();
+      await expect(title).toHaveText(pageName);
+    }
+
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(title).toHaveText("Log your first transaction");
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(title).toHaveText("Meet Finny");
+    await expect(page.locator('[data-tour="finny"]')).toBeVisible();
+
+    await tour.getByRole("button", { name: "Next" }).click();
+    await expect(title).toHaveText("Release notes live here");
+    await tour.getByRole("button", { name: "Got it" }).click();
+    await expect(tour).toHaveCount(0);
+
+    // The tour hid Finny again but never wrote over the stored preference.
+    await expect(page.locator('[data-tour="finny"]')).toHaveCount(0);
+    const stored = await page.evaluate(
+      (key) => localStorage.getItem(key),
+      FINNY_VISIBILITY_KEY,
+    );
+    expect(stored).toBe(JSON.stringify("hidden"));
+
+    // The preference survives a reload: Finny stays hidden on this device.
+    await page.reload();
+    await expect(page.locator('[data-tour="finny"]')).toHaveCount(0);
   });
 
   test("build change shows what's new, opens the changelog in a new tab and never repeats", async ({
@@ -263,7 +366,9 @@ test.describe("Dashboard product tour", () => {
       name: /open the full changelog/i,
     });
     await expect(changelog).toHaveAttribute("target", "_blank");
-    await expect(changelog).toHaveAttribute("href", "/changelog");
+    const changelogHref = await changelog.getAttribute("href");
+    expect(changelogHref).not.toBeNull();
+    expect(new URL(changelogHref!, page.url()).pathname).toBe("/changelog");
 
     const [popup] = await Promise.all([
       page.waitForEvent("popup"),
@@ -299,10 +404,216 @@ test.describe("Dashboard product tour", () => {
       { timeout: 10_000 },
     );
     await expect(tour.locator(".driver-popover-progress-text")).toHaveText(
-      "1 de 11",
+      "1 de 10",
     );
+    await expect(tour.getByRole("button", { name: "Siguiente" })).toBeVisible();
+  });
+});
+
+test.describe("Finny control", () => {
+  test("hides from the panel, survives a reload and returns from the header", async ({
+    page,
+  }) => {
+    await seedTourState(page, {
+      seenVersion: CURRENT_APP_VERSION,
+      // Clear the TanStack Query Devtools button parked in the bottom-right.
+      launcherOffset: { right: 120, bottom: 120 },
+    });
+    await mockApi(page);
+
+    await page.goto("/app/dashboard");
+    const launcher = page.locator('[data-tour="finny"]');
+    const dialog = page.getByRole("dialog", { name: "Finny" });
+    const summon = page.getByRole("button", { name: "Call Finny" });
+
+    await expect(launcher).toBeVisible();
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("textbox")).toBeFocused();
+
+    // Hiding is not minimizing: the panel and launcher disappear, while the
+    // question already typed in the composer survives for the next summon.
+    await dialog.getByRole("textbox").fill("Keep this question");
+    await dialog.getByRole("button", { name: "Hide Finny" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(launcher).toHaveCount(0);
+    await expect(summon).toBeVisible();
+
+    await summon.click();
+    await expect(launcher).toBeVisible();
+    await expect(launcher).toBeFocused();
+    // Wait for the short wake animation before asking her to open the panel.
+    await expect(launcher.locator('svg[data-state="resting"]')).toBeVisible();
+
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+    // Hiding/unhiding does not reset the chat in this session.
+    await expect(dialog.getByRole("textbox")).toHaveValue("Keep this question");
+
+    // The saved preference, not the in-memory question, is what survives a
+    // reload. Hide again before reloading and check the header hand-off.
+    await dialog.getByRole("button", { name: "Hide Finny" }).click();
+    await expect(summon).toBeVisible();
+    await page.reload();
+    await expect(launcher).toHaveCount(0);
+    await expect(summon).toBeVisible();
+
+    await summon.click();
+    await expect(launcher).toBeVisible();
+    await expect(launcher.locator('svg[data-state="resting"]')).toBeVisible();
+
+    // The panel's X folds the chat back into the launcher; only the explicit
+    // Hide action removes the launcher from the page.
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Collapse Finny" }).click();
+    await expect(launcher).toBeVisible();
+    await expect(summon).toHaveCount(0);
+  });
+
+  test("shows one insight bubble after the delay and silences it on open", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await seedTourState(page, {
+      seenVersion: CURRENT_APP_VERSION,
+      launcherOffset: { right: 120, bottom: 120 },
+    });
+    await mockApi(page);
+
+    await page.goto("/app/dashboard");
+    const launcher = page.locator('[data-tour="finny"]');
+    const bubble = page.getByTestId("finny-insight-bubble");
+    const dialog = page.getByRole("dialog", { name: "Finny" });
+
+    await expect(launcher).toBeVisible();
+    await page.clock.fastForward(9_000);
+    await expect(bubble).toHaveCount(0);
+
+    await page.clock.fastForward(2_000);
+    await expect(bubble).toBeVisible();
+    await expect(bubble).toHaveCount(1);
+
+    // Reading it pauses the exit timer; leaving resumes a fresh window.
+    await bubble.hover();
+    await page.clock.fastForward(10_000);
+    await expect(bubble).toBeVisible();
+    await page.mouse.move(0, 0);
+    await page.clock.fastForward(8_000);
+    await expect(bubble).toHaveCount(0);
+
+    // Later it returns for one reading window, not as a permanent card.
+    await page.clock.fastForward(18_000);
+    await expect(bubble).toBeVisible();
+    await page.clock.fastForward(8_000);
+    await expect(bubble).toHaveCount(0);
+
+    // It rests between cycles instead of living permanently on screen.
+    await page.clock.fastForward(8_000);
+    await expect(bubble).toHaveCount(0);
+
+    // A later cycle still offers exactly one bubble; clicking it opens the chat.
+    await page.clock.fastForward(18_000);
+    await expect(bubble).toBeVisible();
+
+    await bubble.click();
+    await page.clock.fastForward(600);
+    await expect(dialog).toBeVisible();
+    await expect(bubble).toHaveCount(0);
+
+    // With the chat open, the bubble is not scheduled behind it.
+    await page.clock.fastForward(20_000);
+    await expect(bubble).toHaveCount(0);
+  });
+
+  test("mobile hides from the sheet and keeps the 320px header usable", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await seedTourState(page, {
+      seenVersion: CURRENT_APP_VERSION,
+      finnyVisibility: "hidden",
+      launcherOffset: { right: 120, bottom: 120 },
+    });
+    await mockApi(page);
+
+    await page.goto("/app/dashboard");
+    const summon = page.getByRole("button", { name: "Call Finny" });
+    const launcher = page.locator('[data-tour="finny"]');
+    const dialog = page.locator("aside.finny-rail");
+
+    await expect(summon).toBeVisible();
+    const summonBox = await summon.boundingBox();
+    const profileBox = await page.locator("#user-menu-button").boundingBox();
+    expect(summonBox).not.toBeNull();
+    expect(profileBox).not.toBeNull();
+    expect(summonBox!.x + summonBox!.width).toBeLessThanOrEqual(profileBox!.x);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+
+    await summon.click();
+    await expect(launcher).toBeVisible();
+    await expect(launcher.locator('svg[data-state="resting"]')).toBeVisible();
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Hide Finny" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(launcher).toHaveCount(0);
+    await expect(summon).toBeVisible();
+  });
+
+  test("reduced motion skips the wake animation and still opens the panel", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await seedTourState(page, {
+      seenVersion: CURRENT_APP_VERSION,
+      finnyVisibility: "hidden",
+      launcherOffset: { right: 120, bottom: 120 },
+    });
+    await mockApi(page);
+
+    await page.goto("/app/dashboard");
+    const summon = page.getByRole("button", { name: "Call Finny" });
+    const launcher = page.locator('[data-tour="finny"]');
+    const dialog = page.getByRole("dialog", { name: "Finny" });
+
+    await expect(summon).toBeVisible();
+    await summon.click();
+    await expect(launcher).toBeVisible();
+    await expect(launcher).toBeFocused();
+    expect(
+      await launcher.evaluate((element) =>
+        element.classList.contains("animate-finny-wake"),
+      ),
+    ).toBe(false);
+
+    await launcher.click();
+    await expect(dialog).toBeVisible();
+  });
+});
+
+test.describe("Shared app chrome", () => {
+  test("authenticated 404 renders without the Finny provider", async ({
+    page,
+  }) => {
+    await seedTourState(page, { seenVersion: CURRENT_APP_VERSION });
+    await mockApi(page);
+
+    await page.goto("/this-route-does-not-exist");
+
     await expect(
-      tour.getByRole("button", { name: "Siguiente" }),
+      page.getByRole("heading", { name: "Page not found" }),
     ).toBeVisible();
+    // The dashboard header is shared with the 404 page, which lives outside
+    // MainLayout (and therefore outside FinnyVisibilityProvider).
+    await expect(page.locator("#user-menu-button")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Call Finny" })).toHaveCount(
+      0,
+    );
   });
 });

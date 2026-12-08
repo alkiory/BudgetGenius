@@ -1,12 +1,18 @@
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
+import { RootState } from "@adapters/store/rootStore";
 import { Budget } from "@domain/dashboard/budgets/budget.entity";
 import Loader from "@presentation/components/loader";
+import {
+  CalendarIcon,
+  Pencil,
+  Trash2,
+} from "@presentation/components/ui/animated-icons";
 import { OverBudgetIcon } from "@presentation/components/ui/budget-status";
 import { Button } from "@presentation/components/ui/button";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
-import { CalendarIcon, Pencil, Trash2 } from "@presentation/components/ui/animated-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
 
 interface BudgetListProps {
   budgets: Budget[];
@@ -34,6 +40,7 @@ export function BudgetList({
   // all of that into a single `useSelector` call.
   const settings = useUserSettings();
   const locale = settings?.locale || "en-US";
+  const currentUser = useSelector((state: RootState) => state.auth.user);
 
   const handleSelectBudget = (budget: Budget) => {
     setActiveBudget(budget);
@@ -96,6 +103,13 @@ export function BudgetList({
             const isOverBudget =
               !isSavings && budget.totalSpent > budget.totalAllocated;
             const isActiveBudget = activeBudget?.id === budget.id;
+            // Shared budgets are read-only for their members: only the
+            // creator can edit or delete them, while contributions stay
+            // available from the detail view.
+            const canManage =
+              !budget.owner ||
+              budget.owner.userId == null ||
+              budget.owner.userId === currentUser?.id;
 
             let borderClasses =
               "border-slate-200/90 bg-white/85 shadow-[0_18px_45px_-30px_rgb(15_23_42_/_0.35)] backdrop-blur hover:border-teal-400/40 dark:border-white/[0.08] dark:bg-white/[0.03] dark:shadow-[0_24px_60px_-32px_rgb(0_0_0_/_0.95)] dark:hover:border-teal-400/30";
@@ -128,30 +142,32 @@ export function BudgetList({
                       {budget.name}
                     </h3>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditBudget(budget);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteBudget(budget.id);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  {canManage && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditBudget(budget);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteBudget(budget.id);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
@@ -165,6 +181,13 @@ export function BudgetList({
                     {new Date(budget.endDate).toLocaleDateString(locale)}
                   </span>
                 </div>
+
+                {budget.owner?.name &&
+                  budget.owner.userId !== currentUser?.id && (
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {t("budgets.sharedBy", { name: budget.owner.name })}
+                    </p>
+                  )}
 
                 <div className="mt-4">
                   <div className="flex items-start justify-between gap-3 text-sm">

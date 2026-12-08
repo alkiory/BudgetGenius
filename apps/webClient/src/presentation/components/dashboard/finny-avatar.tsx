@@ -25,14 +25,19 @@ export function FinnyAvatar({
   className = "h-10 w-10",
   animate = true,
   asleep = false,
+  resting = false,
 }: {
   mood?: FinnyMood;
   className?: string;
   animate?: boolean;
   asleep?: boolean;
+  /** Idle launcher: available and calm, with closed eyes. */
+  resting?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
   const palette = MOOD_ACCENTS[mood];
+  const eyesClosed = asleep || resting;
+  const still = asleep || resting;
 
   return (
     <svg
@@ -40,8 +45,13 @@ export function FinnyAvatar({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={`${className} ${
-        animate ? (asleep ? "animate-finny-sleep" : "animate-finny-bob") : ""
+        animate
+          ? asleep || resting
+            ? "animate-finny-sleep"
+            : "animate-finny-bob"
+          : ""
       }`}
+      data-state={asleep ? "asleep" : resting ? "resting" : "awake"}
       aria-hidden="true"
     >
       <defs>
@@ -107,8 +117,8 @@ export function FinnyAvatar({
         strokeLinejoin="round"
       />
 
-      {/* Waving hand — asleep Finny keeps its arms still. */}
-      <g className={animate && !asleep ? "finny-hand" : undefined}>
+      {/* Waving hand — asleep or resting Finny keeps her arms still. */}
+      <g className={animate && !still ? "finny-hand" : undefined}>
         <path
           d="M28 97L21 82"
           stroke="#cbd5e1"
@@ -131,8 +141,8 @@ export function FinnyAvatar({
         />
       </g>
 
-      {/* Head group with gentle look-around sway (still while asleep) */}
-      <g className={animate && !asleep ? "finny-head" : undefined}>
+      {/* Head group with gentle look-around sway (still while asleep/resting) */}
+      <g className={animate && !still ? "finny-head" : undefined}>
         {/* Top hair bun + glowing hairband */}
         <circle cx="68" cy="20" r="13" fill={`url(#finny-hair-${uid})`} />
         <path
@@ -195,7 +205,7 @@ export function FinnyAvatar({
         {/* Dark visor */}
         <rect x="34" y="42" width="52" height="36" rx="16" fill="#06101f" />
 
-        {asleep ? (
+        {eyesClosed ? (
           /* Closed eyes reuse the existing eye paths, squashed vertically:
              no new hand-drawn icon geometry is introduced. */
           <g
@@ -241,7 +251,11 @@ export function FinnyAvatar({
         {/* Smile */}
         <path
           d={
-            asleep ? "M55 67C58 69 62 69 65 67" : "M54 66C57 69.5 63 69.5 66 66"
+            asleep
+              ? "M55 67C58 69 62 69 65 67"
+              : resting
+              ? "M55 67C58 68 62 68 65 67"
+              : "M54 66C57 69.5 63 69.5 66 66"
           }
           stroke={palette.glow}
           strokeWidth="2.8"

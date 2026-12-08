@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 import { UserModule } from '@infrastructure/user/user.module';
+import { MediaModule } from '@infrastructure/media/media.module';
 import { UserController } from '@adapters/user/http/user.controller';
 import { UserService } from '@application/user/user.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -29,8 +30,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { TestController } from '@adapters/app.controller';
 import { SuperAdminModule } from '@infrastructure/superadmin/superadmin.module';
 import { SyncModule } from '@infrastructure/sync/sync.module';
+import { GroupModule } from '@infrastructure/group/group.module';
+import { CardsModule } from '@infrastructure/cards/cards.module';
+import { ScheduledPaymentsModule } from '@infrastructure/payments/scheduled-payments.module';
 import { NotificationsModule } from '@infrastructure/notifications/notifications.module';
 import { AppCatalogModule } from '@infrastructure/catalog/app-catalog.module';
+import { MailWebhookModule } from '@adapters/mail/mail-webhook.module';
 
 @Module({
   imports: [
@@ -122,6 +127,9 @@ import { AppCatalogModule } from '@infrastructure/catalog/app-catalog.module';
     }),
     AuthModule,
     DatabaseModule,
+    // `UserService` is also provided at this level (the onboarding guard
+    // consumes it), so its avatar dependency must be reachable here too.
+    MediaModule,
     UserModule,
     UserSettingsModule,
     AiModule,
@@ -129,8 +137,12 @@ import { AppCatalogModule } from '@infrastructure/catalog/app-catalog.module';
     CoreModule,
     SuperAdminModule,
     SyncModule,
+    GroupModule,
+    CardsModule,
+    ScheduledPaymentsModule,
     NotificationsModule,
     AppCatalogModule,
+    MailWebhookModule,
   ],
   controllers: [AppController, UserController, TestController],
   providers: [

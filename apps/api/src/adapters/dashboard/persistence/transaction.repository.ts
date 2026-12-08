@@ -1,4 +1,5 @@
 import { Transaction } from '@domain/dashboard/transaction.entity';
+import { TransactionExportFilters } from '@domain/dashboard/transaction-export-filters';
 import { Budget } from '@domain/dashboard/budget.entity';
 import { BudgetCategory } from '@domain/dashboard/budget-category.entity';
 import { User } from '@domain/user/user.entity';
@@ -8,7 +9,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, LessThan, MoreThan, Repository } from 'typeorm';
+import { EntityManager, In, LessThan, MoreThan, Repository } from 'typeorm';
+import { rowOwner } from './row-owner';
 
 /** One row of an imported spreadsheet, as the import service normalizes it. */
 type ImportedRow = {
@@ -420,6 +422,72 @@ export class TransactionRepository {
     return user;
   }
 
+  /**
+   * Full ledger slice for a download: no pagination, ordered like the list
+   * (newest first) and shaped with the owner label the client shows.
+   *
+   * The `where` clauses mirror the browser filters (inclusive date range,
+   * signed amount bounds, category names) so an export cannot drift from the
+   * table the user is looking at.
+   */
+  async findForExport({
+    userIds,
+    filters,
+    sharedOnly = false,
+  }: {
+    userIds: number[];
+    filters: TransactionExportFilters;
+    /** Family panel: only the rows its owner published to the family. */
+    sharedOnly?: boolean;
+  }) {
+    const qb = this.repo
+      .createQueryBuilder('transaction')
+      .leftJoin('transaction.user', 'user')
+      .addSelect(['user.id', 'user.name', 'user.surname'])
+      .where('transaction.userId IN (:...userIds)', { userIds })
+      .orderBy('transaction.date', 'DESC')
+      .addOrderBy('transaction.id', 'DESC');
+
+    if (sharedOnly) {
+      qb.andWhere('transaction.isShared = true');
+    }
+
+    if (filters.type === 'income') {
+      qb.andWhere('transaction.amount > 0');
+    } else if (filters.type === 'expense') {
+      qb.andWhere('transaction.amount < 0');
+    }
+    if (filters.dateFrom) {
+      qb.andWhere('transaction.date >= :dateFrom', {
+        dateFrom: filters.dateFrom,
+      });
+    }
+    if (filters.dateTo) {
+      qb.andWhere('transaction.date <= :dateTo', { dateTo: filters.dateTo });
+    }
+    if (filters.categories?.length) {
+      qb.andWhere('transaction.category IN (:...categories)', {
+        categories: filters.categories,
+      });
+    }
+    if (filters.minAmount !== undefined) {
+      qb.andWhere('transaction.amount >= :minAmount', {
+        minAmount: filters.minAmount,
+      });
+    }
+    if (filters.maxAmount !== undefined) {
+      qb.andWhere('transaction.amount <= :maxAmount', {
+        maxAmount: filters.maxAmount,
+      });
+    }
+
+    const rows = await qb.getMany();
+    return rows.map(({ user, ...transaction }) => ({
+      ...transaction,
+      owner: rowOwner(user),
+    }));
+  }
+
   async findOne(id: number, userId: number): Promise<Transaction> {
     const transaction = await this.repo.findOne({
       where: { id, user: { id: userId } },
@@ -444,6 +512,7 @@ export class TransactionRepository {
       recurrence,
       budgetCategoryId,
       isSavingsDeposit,
+      isShared,
     } = data;
     // findOneOrFail with the userId where-clause: throws
     // EntityNotFoundError if the row does not belong to the user — the
@@ -474,6 +543,9 @@ export class TransactionRepository {
     if (isSavingsDeposit !== undefined) {
       transaction.isSavingsDeposit = isSavingsDeposit;
     }
+    if (isShared !== undefined) {
+      transaction.isShared = isShared;
+    }
     await this.repo.save(transaction);
     return transaction;
   }
@@ -502,30 +574,44 @@ export class TransactionRepository {
     }
   }
 
+  /**
+   * `userIds` is what the family sharing flags resolved to; `userId` stays for
+   * the callers that only ever read one account. A private member is excluded
+   * by leaving their id out of the list, never by post-filtering rows.
+   */
   async findAndCount({
     offset,
     limit,
     userId,
+    userIds,
     type,
+    sharedOnly,
   }: {
     offset: number;
     limit: number;
     userId: number;
+    userIds?: number[];
     type?: 'income' | 'expense';
+    /** Group panel: only rows its owner published to the family. */
+    sharedOnly?: boolean;
   }) {
     // Phase 3 (T3.3): apply a sign-convention where-clause only when the
     // controller forwarded an explicit `type` filter. Omitting the key
     // when `type` is undefined preserves every existing caller's
     // behavior (transactionPage passes no `type` and expects the full
     // unfiltered list).
-    const where: Record<string, unknown> = { user: { id: userId } };
+    const baseWhere: Record<string, unknown> = {
+      user: { id: In(userIds?.length ? userIds : [userId]) },
+    };
     if (type === 'income') {
-      where.amount = MoreThan(0);
+      baseWhere.amount = MoreThan(0);
     } else if (type === 'expense') {
-      where.amount = LessThan(0);
+      baseWhere.amount = LessThan(0);
     }
 
-    const [transactions, total] = await this.repo.findAndCount({
+    const where = sharedOnly ? { ...baseWhere, isShared: true } : baseWhere;
+
+    const [rows, total] = await this.repo.findAndCount({
       where,
       skip: offset,
       take: limit,
@@ -534,9 +620,33 @@ export class TransactionRepository {
         createdAt: 'DESC',
         id: 'DESC',
       },
+      // The list now mixes the caller's rows with the ones their family
+      // published, so each row carries its owner's label. The select keeps
+      // that lookup to the name: the password hash and the refresh token are
+      // never read for a list response.
+      relations: { user: true },
+      select: {
+        id: true,
+        date: true,
+        description: true,
+        category: true,
+        budgetCategoryId: true,
+        amount: true,
+        recurrence: true,
+        isSavingsDeposit: true,
+        isShared: true,
+        importReceiptId: true,
+        importSourceKey: true,
+        createdAt: true,
+        updatedAt: true,
+        user: { id: true, name: true, surname: true },
+      },
     });
     return {
-      transactions,
+      transactions: rows.map(({ user, ...transaction }) => ({
+        ...transaction,
+        owner: rowOwner(user),
+      })),
       meta: {
         total,
         offset,

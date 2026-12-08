@@ -1,18 +1,32 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useMemo, useState } from "react";
 import { RootState } from "@adapters/store/rootStore";
 import Loader from "@presentation/components/loader";
+import {
+  TrendingUp,
+  ArrowDownUp,
+  PieChartIcon,
+  BarChart3,
+  Wallet,
+} from "@presentation/components/ui/animated-icons";
+import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { CategoryViewToggle } from "@presentation/components/ui/category-view-toggle";
 import {
   CATEGORY_GROUP_LIMIT,
   summarizeCategories,
   toCategorySlices,
 } from "@presentation/utils/category-groups";
+import {
+  chartAxisProps,
+  chartGridProps,
+  chartTooltipProps,
+} from "@presentation/utils/chart-theme";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { translateCategory } from "@presentation/utils/display-translations";
-import { TrendingUp, ArrowDownUp, PieChartIcon, BarChart3 } from "@presentation/components/ui/animated-icons";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
+import { Link } from "react-router";
+import { APP_PATHS } from "@presentation/utils/routes";
 import {
   ResponsiveContainer,
   CartesianGrid,
@@ -26,11 +40,6 @@ import {
   BarChart,
   PieChart,
 } from "recharts";
-import {
-  chartAxisProps,
-  chartGridProps,
-  chartTooltipProps,
-} from "@presentation/utils/chart-theme";
 import { ChartContainer } from "./inner-componets";
 import SummaryCard from "./summary-card";
 
@@ -43,8 +52,9 @@ interface OverviewTabProps {
   overview: any;
   totalIncome: number;
   totalExpenses: number;
-  savingsAmount: number;
+  balanceAmount: number;
   savingsRate: number;
+  hasData: boolean;
   topCategory: any;
   categories: any;
   insights: any;
@@ -59,8 +69,9 @@ export default function OverviewTab({
   overview,
   totalIncome,
   totalExpenses,
-  savingsAmount,
+  balanceAmount,
   savingsRate,
+  hasData,
   topCategory,
   categories,
   insights,
@@ -71,6 +82,10 @@ export default function OverviewTab({
   const targetCurrency = (settings?.currency || "EUR") as Currency;
   const formatCurrency = (value: number) =>
     currencyService.formatCurrency(value, targetCurrency, false).formatted;
+  const formatBalance = (value: number) => {
+    const formatted = formatCurrency(value);
+    return value < 0 ? `-${formatted}` : formatted;
+  };
 
   const [grouped, setGrouped] = useState(true);
 
@@ -92,13 +107,32 @@ export default function OverviewTab({
     [grouped, slices, t],
   );
 
+  if (!hasData) {
+    return (
+      <div className="glass-panel hover-glow rounded-xl p-8 text-center">
+        <h3 className="text-lg font-semibold">
+          {t("reports.emptyTitle")}
+        </h3>
+        <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500 dark:text-slate-400">
+          {t("reports.emptyBody")}
+        </p>
+        <Link
+          to={APP_PATHS.transactions}
+          className="mt-4 inline-flex items-center justify-center rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-500"
+        >
+          {t("reports.addMovement")}
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {isLoadingOverview && <Loader />}
-      <div className="grid gap-6 md:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <SummaryCard
           title={t("reports.totalIncome")}
-          value={formatCurrency(totalIncome)}
+          value={<AnimatedNumber value={totalIncome} format={formatCurrency} />}
           icon={TrendingUp}
           color="green"
           subtitle={timeframeText[timeframe]}
@@ -106,18 +140,30 @@ export default function OverviewTab({
 
         <SummaryCard
           title={t("reports.totalExpenses")}
-          value={formatCurrency(totalExpenses)}
+          value={
+            <AnimatedNumber value={totalExpenses} format={formatCurrency} />
+          }
           icon={ArrowDownUp}
           color="red"
           subtitle={timeframeText[timeframe]}
         />
 
         <SummaryCard
-          title={t("reports.savings")}
-          value={formatCurrency(savingsAmount)}
+          title={t("reports.balance")}
+          value={
+            <AnimatedNumber value={balanceAmount} format={formatBalance} />
+          }
+          icon={Wallet}
+          color="teal"
+          subtitle={timeframeText[timeframe]}
+        />
+
+        <SummaryCard
+          title={t("reports.savingsRate")}
+          value={`${savingsRate}%`}
           icon={PieChartIcon}
           color="blue"
-          subtitle={`${savingsRate}% ${t("reports.ofIncomeSaved")}`}
+          subtitle={timeframeText[timeframe]}
         />
 
         <SummaryCard
@@ -212,8 +258,12 @@ export default function OverviewTab({
               <p className="mt-1 text-2xl font-bold">
                 {highestSpendingMonth?.month}
               </p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {formatCurrency(highestSpendingMonth?.expenses)}{" "}
+              <p className="mt-1 text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                <AnimatedNumber
+                  value={Number(highestSpendingMonth?.expenses) || 0}
+                  format={formatCurrency}
+                  duration={700}
+                />{" "}
                 {t("reports.spent")}
               </p>
             </div>
@@ -222,8 +272,12 @@ export default function OverviewTab({
               <h4 className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {t("reports.averageMonthlyExpenses")}
               </h4>
-              <p className="mt-1 text-2xl font-bold">
-                {formatCurrency(insights.data.averageAmountExpenses)}
+              <p className="mt-1 text-2xl font-bold tabular-nums">
+                <AnimatedNumber
+                  value={Number(insights.data.averageAmountExpenses) || 0}
+                  format={formatCurrency}
+                  duration={700}
+                />
               </p>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 {t("reports.perMonth")}
@@ -234,8 +288,12 @@ export default function OverviewTab({
               <h4 className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {t("reports.expenseToIncomeRatio")}
               </h4>
-              <p className="mt-1 text-2xl font-bold">
-                {Math.round(insights.data.expenseToIncomeRatio)}%
+              <p className="mt-1 text-2xl font-bold tabular-nums">
+                <AnimatedNumber
+                  value={Number(insights.data.expenseToIncomeRatio) || 0}
+                  format={(value) => `${Math.round(value)}%`}
+                  duration={700}
+                />
               </p>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 {t("reports.lowerIsBetter")}

@@ -1,12 +1,13 @@
-import { Button } from "@presentation/components/ui/button";
-import { landingHref } from "@presentation/utils/routes";
 import {
   readCookieConsent,
   saveCookieConsent,
   type CookieConsentChoice,
 } from "@infrastructure/cookie-consent";
 import { startAnalytics } from "@infrastructure/firebaseConfig";
-import { useState } from "react";
+import { Button } from "@presentation/components/ui/button";
+import { pageViewPath } from "@presentation/utils/page-view-path";
+import { landingHref } from "@presentation/utils/routes";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -16,24 +17,41 @@ import { useTranslation } from "react-i18next";
  */
 export function CookieConsentNotice() {
   const { t } = useTranslation();
-  const [answered, setAnswered] = useState(
-    () => readCookieConsent() !== null,
-  );
+  const [answered, setAnswered] = useState(() => readCookieConsent() !== null);
+
+  // Analytics was started as a module side effect before; it now loads only
+  // for visitors who already granted the full consent.
+  useEffect(() => {
+    if (readCookieConsent()?.choice === "all") {
+      void startAnalytics(
+        pageViewPath(window.location.pathname),
+        document.title,
+      );
+    }
+  }, []);
 
   if (answered) return null;
 
   const answer = (choice: CookieConsentChoice) => {
     saveCookieConsent(choice);
-    if (choice === "all") startAnalytics();
+    if (choice === "all") {
+      void startAnalytics(
+        pageViewPath(window.location.pathname),
+        document.title,
+      );
+    }
     setAnswered(true);
   };
 
+  // Finny owns the bottom-right corner on a phone, so the notice sits above it:
+  // --floating-stack-top is derived from the launcher's own offset. From md the
+  // launcher moves out of the card's width, so the notice can use the edge.
   return (
     <aside
       role="dialog"
       aria-modal="false"
       aria-labelledby="cookie-consent-title"
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+      className="fixed inset-x-3 bottom-[calc(var(--floating-stack-top)+0.5rem)] z-50 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:bottom-6"
     >
       <h2 id="cookie-consent-title" className="text-base font-semibold">
         {t("contact.cookieConsentTitle")}

@@ -1,0 +1,15 @@
+---
+import Base from "../../layouts/Base.astro";
+import PrivacyPolicy from "../../components/PrivacyPolicy.astro";
+import { getLegalCopy } from "../../i18n";
+
+const legal = getLegalCopy("es");
+---
+
+<Base
+  lang="es"
+  title={`${legal.privacyPolicy} — My Kinyuu`}
+  description={legal.privacyPolicyLead}
+>
+  <PrivacyPolicy lang="es" />
+</Base>

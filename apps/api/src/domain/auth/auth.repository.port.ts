@@ -12,5 +12,6 @@ export interface AuthRepositoryPort {
   googleAuthRedirect(code: string): Promise<void>;
   saveToken(email: string, token: string): Promise<PasswordResetToken>;
   findToken(token: string): Promise<PasswordResetToken | null>;
-  deleteToken(id: string): Promise<void>;
+  /** Devuelve `false` si el token ya no existía (enlace ya usado). */
+  deleteToken(id: string): Promise<boolean>;
 }

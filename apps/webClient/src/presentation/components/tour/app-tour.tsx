@@ -1,5 +1,5 @@
+import { useFinnyVisibility } from "@adapters/hooks/finnyVisibilityContext";
 import { useGetSettings } from "@adapters/query/userQuery";
-import { changelog } from "@presentation/data/changelog";
 import {
   consumeOnboardingJustFinished,
   hasPendingOnboardingTour,
@@ -7,8 +7,7 @@ import {
   readSeenTourVersion,
 } from "@presentation/utils/appTour";
 import { APP_PATHS, landingHref, RoutePaths } from "@presentation/utils/routes";
-import { driver, type DriveStep, type PopoverDOM } from "driver.js";
-import "driver.js/dist/driver.css";
+import type { DriveStep, PopoverDOM } from "driver.js";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
@@ -69,6 +68,7 @@ function withChangelogLink(step: DriveStep, label: string): DriveStep {
 
 export function AppTour() {
   const { t, i18n } = useTranslation();
+  const { revealForTour, restoreAfterTour } = useFinnyVisibility();
   const { data: settings, isLoading } = useGetSettings();
   const { pathname } = useLocation();
   const launched = useRef(false);
@@ -128,7 +128,7 @@ export function AppTour() {
 
     // Let the dashboard paint its chrome and the Finny portal before
     // measuring any target.
-    timerRef.current = window.setTimeout(() => {
+    timerRef.current = window.setTimeout(async () => {
       timerRef.current = null;
       if (launched.current) return;
       if (window.location.pathname !== APP_PATHS.dashboard) {
@@ -138,9 +138,31 @@ export function AppTour() {
         return;
       }
       launched.current = true;
-      if (isNewUser) consumeOnboardingJustFinished();
       const tr = tRef.current;
-      const latestRelease = changelog[0];
+
+      // driver.js and the release notes are ~65 KB gzipped together. The
+      // component itself stays tiny and renders null, so the tour loads only
+      // when it is actually about to open.
+      let driver: typeof import("driver.js").driver;
+      let latestRelease:
+        | typeof import("@presentation/data/changelog")["changelog"][number]
+        | undefined;
+      try {
+        const [driverModule, changelogModule] = await Promise.all([
+          import("driver.js"),
+          import("@presentation/data/changelog"),
+        ]);
+        await import("driver.js/dist/driver.css");
+        driver = driverModule.driver;
+        latestRelease = changelogModule.changelog[0];
+      } catch {
+        // A failed chunk fetch must not mark this release as seen: leave the
+        // flags untouched so the next dashboard visit tries again.
+        launched.current = false;
+        scheduled.current = false;
+        return;
+      }
+      if (isNewUser) consumeOnboardingJustFinished();
 
       const steps: DriveStep[] = isNewUser
         ? [
@@ -159,9 +181,12 @@ export function AppTour() {
                 align: "start",
               },
             },
-            // One step per page: what it is for and how to use it. They all
-            // live in the sidebar, so the tour can explain the whole app
-            // without navigating away from the dashboard.
+            // One step per core page: what it is for and how to use it. All
+            // of them live in the sidebar, so the tour can explain the app
+            // without navigating away from the dashboard. The old static
+            // Modules page was replaced by backoffice-authored catalogue
+            // entries with dynamic `catalog-*` keys (b7573f1), so it has no
+            // stable `nav-modules` target and is intentionally not a step.
             ...(
               [
                 "dashboard",
@@ -239,6 +264,18 @@ export function AppTour() {
             ),
           ];
 
+      // The launcher is not mounted while Finny is hidden. Reveal it for the
+      // "Meet Finny" step without persisting the preference, then let React
+      // commit before driver.js measures the target.
+      if (steps.some((step) => step.element === '[data-tour="finny"]')) {
+        revealForTour();
+        await new Promise<void>((resolve) => {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => resolve());
+          });
+        });
+      }
+
       const reachable = steps.filter(
         (step) => typeof step.element !== "string" || isReachable(step.element),
       );
@@ -263,16 +300,27 @@ export function AppTour() {
           popoverClass: "bg-tour",
           animate: !window.matchMedia("(prefers-reduced-motion: reduce)")
             .matches,
-          onDestroyed: finish,
+          onDestroyed: () => {
+            restoreAfterTour();
+            finish();
+          },
         });
 
         tour.drive();
       } catch {
         // A broken tour must never block the app.
+        restoreAfterTour();
         finish();
       }
     }, 700);
-  }, [hasCompletedOnboarding, isLoading, pathname, t]);
+  }, [
+    hasCompletedOnboarding,
+    isLoading,
+    pathname,
+    t,
+    revealForTour,
+    restoreAfterTour,
+  ]);
 
   return null;
 }

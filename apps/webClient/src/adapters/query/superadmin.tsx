@@ -15,6 +15,8 @@ const KEYS = {
   /** Shared with the Finny rail: same endpoint, same cache entry. */
   finnyStatus: ["ai", "status"] as const,
   notifications: ["superadmin", "notifications"] as const,
+  emailCampaigns: ["superadmin", "email-campaigns"] as const,
+  emailHealth: ["superadmin", "email-health"] as const,
   blockTypes: ["superadmin", "block-types"] as const,
 };
 
@@ -284,6 +286,102 @@ export function useDeleteNotification() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: KEYS.notifications });
       queryClient.invalidateQueries({ queryKey: KEYS.overview });
+    },
+  });
+}
+
+/**
+ * Deliverability moves when Resend reports something, which is rare and not
+ * tied to this tab; a short stale window is enough to see a new bounce on
+ * reopening without polling the table.
+ */
+export function useEmailHealth() {
+  return useQuery({
+    queryKey: KEYS.emailHealth,
+    queryFn: superAdminRepository.getEmailHealth,
+    staleTime: 30_000,
+  });
+}
+
+/** Both actions rewrite the list, so they share its invalidation. */
+const invalidateEmailHealth = (
+  queryClient: ReturnType<typeof useQueryClient>,
+) => {
+  queryClient.invalidateQueries({ queryKey: KEYS.emailHealth });
+  queryClient.invalidateQueries({ queryKey: KEYS.overview });
+};
+
+export function useClearEmailBounce() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.clearEmailBounce(id),
+    onSuccess: () => invalidateEmailHealth(queryClient),
+  });
+}
+
+export function useOptOutMarketing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.optOutMarketing(id),
+    onSuccess: () => invalidateEmailHealth(queryClient),
+  });
+}
+
+/**
+ * Campaigns change on their own: the dispatcher picks up a scheduled one
+ * within a minute, so the list refreshes instead of waiting for a remount.
+ */
+export function useEmailCampaigns() {
+  return useQuery({
+    queryKey: KEYS.emailCampaigns,
+    queryFn: superAdminRepository.listEmailCampaigns,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useCreateEmailCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      subject: string;
+      body: string;
+      subjectEn?: string;
+      bodyEn?: string;
+      scheduledAt?: string;
+    }) => superAdminRepository.createEmailCampaign(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEYS.emailCampaigns });
+    },
+  });
+}
+
+export function useSendEmailCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.sendEmailCampaign(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEYS.emailCampaigns });
+    },
+  });
+}
+
+export function useDeleteEmailCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.deleteEmailCampaign(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEYS.emailCampaigns });
+    },
+  });
+}
+
+/** Recovers a campaign abandoned in `sending` (backend enforces the cooldown). */
+export function useReleaseEmailCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.releaseEmailCampaign(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEYS.emailCampaigns });
     },
   });
 }

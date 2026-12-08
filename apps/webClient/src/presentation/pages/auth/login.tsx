@@ -1,8 +1,8 @@
 import { loginAction, setUser } from "@adapters/slices/auth/authSlice";
 import { login } from "@application/auth/auth.service";
 import { isNativePlatform } from "@infrastructure/platform";
-import { SocialLoginButtons } from "@presentation/components/social-buttons-login";
 import { BrandDots } from "@presentation/components/loader";
+import { SocialLoginButtons } from "@presentation/components/social-buttons-login";
 import { Mail } from "@presentation/components/ui/animated-icons";
 import { Button } from "@presentation/components/ui/button";
 import {
@@ -17,8 +17,9 @@ import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
 import { Separator } from "@presentation/components/ui/separator";
 import { goToLanding } from "@presentation/utils/landing";
-import { RoutePaths } from "@presentation/utils/routes";
+import { APP_PATHS, RoutePaths } from "@presentation/utils/routes";
 import { useMutation } from "@tanstack/react-query";
+import type { AxiosError } from "axios";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
@@ -31,6 +32,8 @@ export default function LoginPage() {
   // (`AuthController.googleCallback`). Surface it instead of dropping the user
   // on a silent login form.
   const [searchParams] = useSearchParams();
+  // Set when the visitor arrived from a QR or a shared invitation link.
+  const inviteCode = (searchParams.get("invite") ?? "").trim().toUpperCase();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -51,7 +54,7 @@ export default function LoginPage() {
   const { mutate: loginMutation } = useMutation({
     mutationKey: ["login"],
     mutationFn: login,
-    onSuccess: (data: any) => {
+    onSuccess: (data: Awaited<ReturnType<typeof login>>) => {
       // The backend returns `{ user, message }` from /auth/login.
       // Populate the store immediately so dashboard components don't
       // break while useRestoreSession's /user/profile is still in-flight.
@@ -61,11 +64,17 @@ export default function LoginPage() {
       dispatch(loginAction());
       setLoading(true);
       setTimeout(() => {
-        navigate(RoutePaths.App + "/" + RoutePaths.Dashboard);
+        // An invitation link keeps its purpose after signing in: land on the
+        // family page with the code already filled instead of the dashboard.
+        navigate(
+          inviteCode
+            ? `${APP_PATHS.family}?invite=${encodeURIComponent(inviteCode)}`
+            : RoutePaths.App + "/" + RoutePaths.Dashboard,
+        );
         setLoading(false);
       }, 1000);
     },
-    onError: (error: any) => {
+    onError: (error: AxiosError<{ message?: string }>) => {
       console.error("Login error:", error);
       const serverMessage = error.response?.data?.message;
       const status = error.response?.status;
@@ -95,10 +104,7 @@ export default function LoginPage() {
             aria-live="polite"
             className="flex flex-col items-center gap-4 pt-12 pb-12"
           >
-            <BrandDots
-              size="lg"
-              className="text-teal-600 dark:text-teal-300"
-            />
+            <BrandDots size="lg" className="text-teal-600 dark:text-teal-300" />
             <span className="text-sm text-slate-500 dark:text-slate-400">
               {t("common.loading")}
             </span>
@@ -161,11 +167,7 @@ export default function LoginPage() {
               />
             </div>
             {error && <p className="text-rose-500">{error}</p>}
-            <Button
-              variant="default"
-              type="submit"
-              className="star-cta w-full"
-            >
+            <Button variant="default" type="submit" className="star-cta w-full">
               {t("auth.signIn")}
             </Button>
           </form>

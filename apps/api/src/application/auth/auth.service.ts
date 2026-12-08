@@ -70,6 +70,18 @@ const EMAIL_ALREADY_IN_USE = '⚠️ Email already in use';
  */
 const ACCESS_TOKEN_TYPE = 'access';
 const REFRESH_TOKEN_TYPE = 'refresh';
+
+/**
+ * Confirmation links are signed JWTs rather than stored rows: the only effect
+ * of opening one is stamping `users.emailVerifiedAt`, so a replay inside the
+ * window is harmless and the flow needs no extra table. The `typ` claim keeps
+ * an access/refresh token from being replayed as a confirmation link.
+ */
+const EMAIL_VERIFY_TOKEN_TYPE = 'email-verify';
+const EMAIL_VERIFY_TOKEN_TTL = '24h';
+
+/** Same 400 for a tampered, expired or wrongly-typed link. */
+const INVALID_VERIFICATION_LINK = '🛑 Verification link is invalid or expired';
 type SessionUser = { id: number; email: string; role: string };
 
 /**
@@ -220,6 +232,12 @@ export class AuthService {
     );
 
     await this.eagerCreateUserSettingsRow(newUser.id, newUser.email, 'email');
+
+    // Email/password accounts never proved the mailbox; Google sign-ins
+    // already did, so a confirmation link would be noise for them.
+    if (newUser.authProvider === 'email') {
+      await this.sendWelcomeEmail(newUser);
+    }
 
     this.logger.log(`🪪 New user registered: ${newUser.email}`);
     return {
@@ -729,6 +747,89 @@ export class AuthService {
     );
   }
 
+  /**
+   * Best-effort welcome email for a fresh email/password account.
+   *
+   * The user row and the session are already committed, so a mail failure
+   * must never surface to the caller: it is logged and the account stays
+   * usable. A missing or malformed `FRONTEND_URL` skips the mail for the same
+   * reason — no link can be built, but signup must not fail.
+   */
+  private async sendWelcomeEmail(user: User): Promise<void> {
+    const origin = this.primaryFrontendOrigin();
+    if (!origin) {
+      this.logger.error(
+        `🚨 Welcome email skipped for ${user.email}: FRONTEND_URL is missing or malformed`,
+      );
+      return;
+    }
+
+    try {
+      const token = this.jwtService.sign(
+        { sub: user.id, email: user.email, typ: EMAIL_VERIFY_TOKEN_TYPE },
+        { expiresIn: EMAIL_VERIFY_TOKEN_TTL },
+      );
+      const verifyUrl = `${origin}/auth/verify-email?token=${encodeURIComponent(
+        token,
+      )}`;
+
+      await this.mailer.sendTransactional(user.email, 'welcome', {
+        name: user.name,
+        verifyUrl,
+      });
+      this.logger.log(`📨 Welcome email sent to ${user.email}`);
+    } catch (error) {
+      this.logger.error(
+        `🚨 Welcome email failed for ${user.email}: ${
+          (error as Error).message
+        }. Signup continues.`,
+      );
+    }
+  }
+
+  /** First usable origin from `FRONTEND_URL`, or null when unusable. */
+  private primaryFrontendOrigin(): string | null {
+    const raw = this.configService.get<string>('FRONTEND_URL');
+    if (!raw) return null;
+    const origin = raw.split(',')[0].trim().replace(/\/+$/, '');
+    return /^https?:\/\//.test(origin) ? origin : null;
+  }
+
+  /**
+   * Confirms the mailbox from the welcome email link.
+   *
+   * Idempotent: a second click inside the 24 h window re-confirms an account
+   * that is already confirmed. Expired, tampered and wrong-purpose tokens all
+   * answer the same 400 so the endpoint is not an account oracle.
+   */
+  async verifyEmail(token: string) {
+    let payload: { sub?: number; email?: string; typ?: string };
+    try {
+      payload = this.jwtService.verify(token);
+    } catch {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
+    }
+
+    if (
+      payload.typ !== EMAIL_VERIFY_TOKEN_TYPE ||
+      typeof payload.sub !== 'number'
+    ) {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
+    }
+
+    const user = await this.userRepository.findById(payload.sub);
+    if (!user) {
+      throw new NotFoundException('⚠️ User not found');
+    }
+
+    if (!user.emailVerifiedAt) {
+      await this.userRepository.markEmailVerified(user.id);
+      this.logger.log(`✅ Email verified for ${user.email}`);
+    }
+
+    return { message: '✅ Email verified', email: user.email };
+  }
+
   async requestPasswordReset(dto: ForgotPasswordDto) {
     const jitter =
       RESET_TIMING_JITTER_MS_LO +
@@ -787,10 +888,14 @@ export class AuthService {
 
     await this.mailer.sendPasswordReset(user.email, resetUrl);
 
-    // Still log the URL in dev so it's grep-able when debugging locally
-    // (Resend's sent inbox also shows the message, but a console line
-    // speeds up "did the call even fire?" triage).
-    this.logger.log(`🔗 Password reset URL for ${user.email}: ${resetUrl}`);
+    // El enlace lleva el token en claro: fuera de desarrollo no puede quedar
+    // en los logs, donde lo leería cualquiera con acceso a ellos y seguiría
+    // siendo una credencial válida durante una hora. En local se registra para
+    // poder copiarlo sin abrir el buzón; en el resto de entornos basta el id
+    // de Resend que ya imprime el mailer para rastrear el envío.
+    if (this.configService.get<string>('NODE_ENV') === 'development') {
+      this.logger.log(`🔗 Password reset URL for ${user.email}: ${resetUrl}`);
+    }
 
     return {
       message: '📨 Recovery link sent to your email',
@@ -822,6 +927,20 @@ export class AuthService {
       throw new BadRequestException('🛑 Reset token expired');
     }
 
+    // El token se consume ANTES de tocar la contraseña, y `deleteToken`
+    // informa de si esta llamada lo borró. Así el enlace es de un solo uso
+    // también en concurrencia: dos pestañas (o alguien reenviando la URL)
+    // pueden pasar las dos por `findToken`, pero solo una recibe
+    // `affected === 1`; la otra se queda en el mismo 400 que un token
+    // inválido. Consumirlo primero implica que un fallo posterior obliga a
+    // pedir un enlace nuevo, que es el lado seguro del intercambio.
+    const consumed = await this.passwordResetRepository.deleteToken(
+      resetToken.id,
+    );
+    if (!consumed) {
+      throw new BadRequestException('🛑 Invalid token');
+    }
+
     const user = await this.userRepository.findByEmail(resetToken.email);
     if (!user) {
       throw new NotFoundException('⚠️ User not found');
@@ -843,8 +962,6 @@ export class AuthService {
     // The reset also has to end the access tokens already out there: a stolen
     // seven-day JWT would otherwise outlive the recovery.
     await this.tokenEpoch.bump(user.id);
-
-    await this.passwordResetRepository.deleteToken(resetToken.id);
 
     this.logger.log(`🔑 Password reset successfully for user ${user.email}`);
     return { message: '🔑 Password reset successfully' };

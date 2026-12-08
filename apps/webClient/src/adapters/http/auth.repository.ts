@@ -37,6 +37,11 @@ export const authRepository: AuthRepository = {
     return response.data;
   },
 
+  async verifyEmail(token: string) {
+    const response = await api.post("/auth/verify-email", { token });
+    return response.data;
+  },
+
   async refreshToken(refreshToken: string) {
     const response = await api.post("/auth/refresh", { refreshToken });
     return response.data;

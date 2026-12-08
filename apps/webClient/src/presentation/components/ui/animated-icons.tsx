@@ -46,7 +46,9 @@ import { MailIcon as MailGlyph } from "@animateicons/react/lucide/mail-icon";
 import { MenuIcon as MenuGlyph } from "@animateicons/react/lucide/menu-icon";
 import { MoonIcon as MoonGlyph } from "@animateicons/react/lucide/moon-icon";
 import { PanelRightCloseIcon as PanelRightCloseGlyph } from "@animateicons/react/lucide/panel-right-close-icon";
+import { PauseIcon as PauseGlyph } from "@animateicons/react/lucide/pause-icon";
 import { PencilIcon as PencilGlyph } from "@animateicons/react/lucide/pencil-icon";
+import { PlayIcon as PlayGlyph } from "@animateicons/react/lucide/play-icon";
 import { PhoneIcon as PhoneGlyph } from "@animateicons/react/lucide/phone-icon";
 import { ChartPieIcon as PieChartGlyph } from "@animateicons/react/lucide/chart-pie-icon";
 import { PiggyBankIcon as PiggyBankGlyph } from "@animateicons/react/lucide/piggy-bank-icon";
@@ -61,6 +63,7 @@ import { SunIcon as SunGlyph } from "@animateicons/react/lucide/sun-icon";
 import { Trash2Icon as Trash2Glyph } from "@animateicons/react/lucide/trash-2-icon";
 import { TrendingUpIcon as TrendingUpGlyph } from "@animateicons/react/lucide/trending-up-icon";
 import { UserIcon as UserGlyph } from "@animateicons/react/lucide/user-icon";
+import { UsersIcon as UsersGlyph } from "@animateicons/react/lucide/users-icon";
 import { UtensilsIcon as UtensilsGlyph } from "@animateicons/react/lucide/utensils-icon";
 import { WalletIcon as WalletGlyph } from "@animateicons/react/lucide/wallet-icon";
 import { WifiIcon as WifiGlyph } from "@animateicons/react/lucide/wifi-icon";
@@ -118,7 +121,9 @@ const Mail = createAnimatedIcon(MailGlyph);
 const Menu = createAnimatedIcon(MenuGlyph);
 const Moon = createAnimatedIcon(MoonGlyph);
 const PanelRightClose = createAnimatedIcon(PanelRightCloseGlyph);
+const Pause = createAnimatedIcon(PauseGlyph);
 const Pencil = createAnimatedIcon(PencilGlyph);
+const Play = createAnimatedIcon(PlayGlyph);
 const Phone = createAnimatedIcon(PhoneGlyph);
 const PieChart = createAnimatedIcon(PieChartGlyph);
 const PiggyBank = createAnimatedIcon(PiggyBankGlyph);
@@ -133,6 +138,7 @@ const Sun = createAnimatedIcon(SunGlyph);
 const Trash2 = createAnimatedIcon(Trash2Glyph);
 const TrendingUp = createAnimatedIcon(TrendingUpGlyph);
 const User = createAnimatedIcon(UserGlyph);
+const Users = createAnimatedIcon(UsersGlyph);
 const Utensils = createAnimatedIcon(UtensilsGlyph);
 const Wallet = createAnimatedIcon(WalletGlyph);
 const Wifi = createAnimatedIcon(WifiGlyph);
@@ -193,12 +199,14 @@ export {
   Menu,
   Moon,
   PanelRightClose,
+  Pause,
   Pencil,
   Phone,
   PieChart,
   PieChart as PieChartIcon,
   PiggyBank,
   Utensils as Pizza,
+  Play,
   Plus,
   RefreshCw,
   Send,
@@ -210,6 +218,7 @@ export {
   Trash2,
   TrendingUp,
   User,
+  Users,
   Utensils,
   Wallet,
   Wifi,

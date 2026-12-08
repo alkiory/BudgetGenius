@@ -16,11 +16,13 @@ import { EditableBudgetCategory } from "./budget-category";
 export default function BudgetCategoryList({
   categoryBudgets,
   budgetType,
+  canManage,
   onAddManualAmount,
   onDeleteCategoryHandler,
 }: {
   categoryBudgets: BudgetCategory[];
   budgetType: BudgetType;
+  canManage: boolean;
   onAddManualAmount: (categoryId: number, amount: number) => void;
   onDeleteCategoryHandler: (category: BudgetCategory) => void;
 }) {
@@ -142,6 +144,7 @@ export default function BudgetCategoryList({
             <EditableBudgetCategory
               category={category}
               budgetType={budgetType}
+              canDelete={canManage}
               onAddManualAmount={onAddManualAmount}
               onDeleteCategory={onDeleteCategoryHandler}
             />

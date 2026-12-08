@@ -15,6 +15,7 @@ import { useSelector } from "react-redux";
 interface Props {
   category: BudgetCategory;
   budgetType: BudgetType;
+  canDelete?: boolean;
   onAddManualAmount: (categoryId: number, amount: number) => void;
   onDeleteCategory: (category: BudgetCategory) => void;
 }
@@ -22,6 +23,7 @@ interface Props {
 export const EditableBudgetCategory: React.FC<Props> = ({
   category,
   budgetType,
+  canDelete = true,
   onAddManualAmount,
   onDeleteCategory,
 }) => {
@@ -151,17 +153,19 @@ export const EditableBudgetCategory: React.FC<Props> = ({
             </Button>
           </>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDeleteCategory(category);
-          }}
-        >
-          {t("common.delete")}
-        </Button>
+        {canDelete && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeleteCategory(category);
+            }}
+          >
+            {t("common.delete")}
+          </Button>
+        )}
       </div>
     </div>
   );

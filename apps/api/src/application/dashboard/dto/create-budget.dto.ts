@@ -6,6 +6,7 @@ import {
   ValidateNested,
   IsOptional,
   IsIn,
+  IsBoolean,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateDateColumn, UpdateDateColumn } from 'typeorm';
@@ -39,6 +40,10 @@ export class CreateBudgetDto {
   @IsOptional()
   @IsString()
   goalKey?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isShared?: boolean;
 
   @IsNotEmpty()
   @IsNumber({ allowInfinity: false, allowNaN: false })

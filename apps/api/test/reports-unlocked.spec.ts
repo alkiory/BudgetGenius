@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ReportService } from '@application/dashboard/services/reports.service';
 import { ReportRepository } from '@adapters/dashboard/persistence/reports.repository';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
+import { FamilyScopeService } from '@application/group/family-scope.service';
 
 /**
  * MVP launch contract: every public method of ReportService must return the
@@ -30,9 +31,13 @@ describe('ReportService — MVP isPremium gate removed (T3.26)', () => {
             getWeeklyTrend: jest
               .fn()
               .mockResolvedValue([{ day: 'Mon', amount: 25 }]),
-            getSavingsGrowth: jest
-              .fn()
-              .mockResolvedValue([{ month: 'Jan', savings: 50 }]),
+          },
+        },
+        {
+          provide: FamilyScopeService,
+          useValue: {
+            visibleUserIds: jest.fn().mockResolvedValue([1]),
+            ratesFor: jest.fn().mockResolvedValue(new Map([[1, 1]])),
           },
         },
         {
@@ -74,7 +79,7 @@ describe('ReportService — MVP isPremium gate removed (T3.26)', () => {
     expect(userRepo.findById).not.toHaveBeenCalled();
   });
 
-  it('getSavings returns repo data without consulting isPremium', async () => {
+  it('getSavings derives the monthly amount without consulting isPremium', async () => {
     const result = await service.getSavings({ year: 2026, userId: 1 });
     expect(result).toEqual([{ month: 'Jan', savings: 50 }]);
     expect(userRepo.findById).not.toHaveBeenCalled();

@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { OverviewService } from '@application/dashboard/services/overview.service';
 import { OverviewRepository } from '@adapters/dashboard/persistence/overview.repository';
 import { TransactionRepository } from '@adapters/dashboard/persistence/transaction.repository';
+import { FamilyScopeService } from '@application/group/family-scope.service';
+import { UserSettingsService } from '@application/user/user-settings.service';
 import { DataSource } from 'typeorm';
 
 describe('OverviewService - recent summary', () => {
@@ -37,8 +39,24 @@ describe('OverviewService - recent summary', () => {
         {
           provide: OverviewRepository,
           useValue: {
-            getAllTimeAggregate: jest.fn().mockResolvedValue(aggregateMock),
+            getAggregate: jest.fn().mockResolvedValue(aggregateMock),
             getExpensesByCategory: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: UserSettingsService,
+          useValue: {
+            getOrCreateSettings: jest
+              .fn()
+              .mockResolvedValue({ timezone: 'UTC' }),
+          },
+        },
+        {
+          provide: FamilyScopeService,
+          useValue: {
+            visibleUserIds: jest.fn(async (id: number) => [id]),
+            groupMemberIds: jest.fn(async () => [42]),
+            ratesFor: jest.fn(),
           },
         },
         {
@@ -71,10 +89,15 @@ describe('OverviewService - recent summary', () => {
     });
   });
 
-  it('should pass userId through to OverviewRepository.getAllTimeAggregate', async () => {
+  it('should pass the visible accounts to OverviewRepository.getAggregate', async () => {
     await service.getRecentSummary(42, 25);
 
-    expect(repo.getAllTimeAggregate).toHaveBeenCalledWith(42);
+    expect(repo.getAggregate).toHaveBeenCalledWith(
+      [42],
+      expect.any(String),
+      expect.any(String),
+      false,
+    );
   });
 
   it('should pass userId + limit to TransactionRepository.findAndCount', async () => {
@@ -84,7 +107,25 @@ describe('OverviewService - recent summary', () => {
       offset: 0,
       limit: 25,
       userId: 42,
+      userIds: [42],
+      sharedOnly: false,
     });
+  });
+
+  it('should read only the published rows when the family panel asks for them', async () => {
+    (service as any).family.groupMemberIds.mockResolvedValue([42, 7]);
+
+    await service.getRecentSummary(42, 25, {}, 'group');
+
+    expect(txRepo.findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: [42, 7], sharedOnly: true }),
+    );
+    expect(repo.getAggregate).toHaveBeenCalledWith(
+      [42, 7],
+      expect.any(String),
+      expect.any(String),
+      true,
+    );
   });
 
   it('should pass caller-provided limit through unchanged', async () => {
@@ -93,12 +134,50 @@ describe('OverviewService - recent summary', () => {
       offset: 0,
       limit: 50,
       userId: 1,
+      userIds: [1],
+      sharedOnly: false,
     });
+  });
+
+  it('converts foreign buckets and rows into the reader currency', async () => {
+    const family = (
+      service as unknown as {
+        family: {
+          visibleUserIds: jest.Mock;
+          ratesFor: jest.Mock;
+        };
+      }
+    ).family;
+    family.visibleUserIds.mockResolvedValue([7, 8]);
+    family.ratesFor.mockResolvedValue(
+      new Map([
+        [7, 1],
+        [8, 2],
+      ]),
+    );
+    repo.getAggregateByUser = jest.fn().mockResolvedValue([
+      { userId: 7, income: 100, expense: 20, net: 80 },
+      { userId: 8, income: 50, expense: 10, net: 40 },
+    ]);
+    txRepo.findAndCount.mockResolvedValue({
+      transactions: [{ ...txSliceMock[0], owner: { userId: 8 } } as any],
+      meta: {} as any,
+    });
+
+    const result = await service.getRecentSummary(7, 50);
+
+    // 100 + 50*2 and 20 + 10*2, in the caller's currency.
+    expect(result.aggregate).toEqual({
+      income: 200,
+      expense: 40,
+      net: 160,
+    });
+    expect(result.transactions[0].amount).toBe(-84.6);
   });
 
   it('should kick off both lookups before either resolves', async () => {
     const startedAt: { aggregate?: number; slice?: number } = {};
-    repo.getAllTimeAggregate.mockImplementation(async () => {
+    repo.getAggregate.mockImplementation(async () => {
       startedAt.aggregate = Date.now();
       // 20ms delay so the slice timestamp would be recorded AFTER the
       // aggregate resolves IF the calls were sequential. With Promise.all

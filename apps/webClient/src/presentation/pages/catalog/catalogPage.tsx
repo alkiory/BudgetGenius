@@ -5,7 +5,7 @@ import {
 } from "@adapters/http/catalog.repository";
 import { useCatalogEntries } from "@adapters/query/catalog";
 import { RootState } from "@adapters/store/rootStore";
-import Loader from "@presentation/components/loader";
+import CatalogLoading from "@presentation/components/catalog/catalog-loading";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -246,11 +246,7 @@ export default function CatalogPage() {
   const entries = data ?? [];
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center py-24">
-        <Loader />
-      </div>
-    );
+    return <CatalogLoading detailed />;
   }
 
   const entry = entries.find((candidate) => candidate.key === key);

@@ -2,21 +2,31 @@ import { HttpBudgetRepository } from "@adapters/http/budget.repository";
 import { HttpDashboardRepository } from "@adapters/http/dashboard.repository";
 import { HttpTransactionRepository } from "@adapters/http/transaction.repository";
 import { Budget } from "@domain/dashboard/budgets/budget.entity";
+import { DashboardScope } from "@domain/dashboard/dashboard.repository";
 import {
   QueryParam,
   SavingsContributionInput,
 } from "@domain/dashboard/budgets/budget.repository";
 import { TransactionTypeFilter } from "@domain/dashboard/transactions/transaction.entity";
 import { shouldRetryQuery } from "@infrastructure/queryClient";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 1000 * 60 * 5;
 
-export const useFetchDashboard = () => {
+export const useFetchDashboard = (scope?: DashboardScope) => {
   return useQuery({
-    queryKey: ["dashboard"],
-    queryFn: HttpDashboardRepository.getAll,
+    queryKey: ["dashboard", scope ?? "personal"],
+    queryFn: () => HttpDashboardRepository.getAll(scope),
+    // Invalidation after a mutation must keep the current figures on screen
+    // until the new ones arrive; otherwise the page falls back to its skeleton
+    // and the totals are repainted instead of counted to their new value.
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
@@ -37,22 +47,29 @@ export const useFetchTransactions = (
   offset: number,
   limit: number,
   type?: TransactionTypeFilter,
+  scope?: "personal" | "group",
 ) => {
   return useQuery({
-    queryKey: type
-      ? ["transactions", offset, limit, type]
-      : ["transactions", offset, limit],
-    queryFn: () => HttpTransactionRepository.getAll(offset, limit, type),
+    queryKey: [
+      "transactions",
+      offset,
+      limit,
+      ...(type ? [type] : []),
+      ...(scope ? [scope] : []),
+    ],
+    queryFn: () => HttpTransactionRepository.getAll(offset, limit, type, scope),
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
   });
 };
 
-export const useFetchBudgets = () => {
+export const useFetchBudgets = (scope?: DashboardScope) => {
   return useQuery({
-    queryKey: ["budgets"],
-    queryFn: HttpBudgetRepository.getAll,
+    queryKey: ["budgets", scope ?? "personal"],
+    queryFn: () => HttpBudgetRepository.getAll(scope),
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,
@@ -120,6 +137,7 @@ export const useFetchRecentSummary = (limit: number = 50) => {
   return useQuery({
     queryKey: ["recent-summary", limit],
     queryFn: () => HttpDashboardRepository.getRecentSummary(limit),
+    placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
     gcTime: GC_TIME_MS,

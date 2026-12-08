@@ -1,0 +1,78 @@
+---
+import { getLegalCopy, type Lang } from "../i18n";
+import LegalPage from "./LegalPage.astro";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const legal = getLegalCopy(lang);
+
+const financialData = legal.tosFinancialDataList as string[];
+const ai = legal.tosAIList as string[];
+const prohibited = legal.tosProhibitedConductList as string[];
+---
+
+<LegalPage
+  title={legal.termsOfService}
+  updated={legal.lastUpdated}
+  lead={legal.tosLead}
+>
+  <h2>{legal.tosAcceptance}</h2>
+  <p>{legal.tosAcceptanceBody}</p>
+
+  <h2>{legal.tosChanges}</h2>
+  <p>{legal.tosChangesBody}</p>
+
+  <h2>{legal.tosAccountRegistration}</h2>
+  <p>{legal.tosAccountRegistrationBody}</p>
+
+  <h2>{legal.tosFinancialData}</h2>
+  <p>{legal.tosFinancialDataBody}</p>
+  <ul>
+    {financialData.map((item) => <li>{item}</li>)}
+  </ul>
+
+  <h2>{legal.tosAI}</h2>
+  <p>{legal.tosAIBody}</p>
+  <ul>
+    {ai.map((item) => <li>{item}</li>)}
+  </ul>
+
+  <h2>{legal.tosUserContent}</h2>
+  <p>{legal.tosUserContentBody}</p>
+
+  <h2>{legal.tosProhibitedConduct}</h2>
+  <p>{legal.tosProhibitedConductIntro}</p>
+  <ul>
+    {prohibited.map((item) => <li>{item}</li>)}
+  </ul>
+
+  <h2>{legal.tosTermination}</h2>
+  <p>{legal.tosTerminationBody}</p>
+
+  <h2>{legal.tosDisclaimer}</h2>
+  <p>{legal.tosDisclaimerBody}</p>
+
+  <h2>{legal.tosLimitation}</h2>
+  <p>{legal.tosLimitationBody}</p>
+
+  <h2>{legal.tosGoverningLaw}</h2>
+  <p>{legal.tosGoverningLawBody}</p>
+
+  <h2>{legal.tosContact}</h2>
+  <p>{legal.tosContactBody}</p>
+  <p>
+    <strong>{legal.email}</strong>{" "}
+    <a href={`mailto:${legal.tosContactEmail}`}>{legal.tosContactEmail}</a>
+    {
+      legal.tosContactAddress && (
+        <>
+          <br />
+          <strong>{legal.address}</strong> {legal.tosContactAddress}
+        </>
+      )
+    }
+  </p>
+</LegalPage>

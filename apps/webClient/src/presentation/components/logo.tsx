@@ -36,14 +36,17 @@ export function Logo({
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <div className={`relative ${sizeClasses[size]}`}>
-        <div className="inset-0 flex items-center justify-center">
-          <div className="rounded-full bg-gradient-to-br from-teal-300 via-teal-400 to-cyan-500 p-1.5 shadow-[0_0_24px_-6px_rgb(45_212_191_/_0.85)]">
-            <DollarSign
-              className={`${iconSizeClasses[size]} text-slate-950`}
-              strokeWidth={2.5}
-            />
-          </div>
+      {/* Square by construction: the mark used to be a shrinkable flex item
+          sized only by its padding, so a tight header squashed it into an
+          ellipse. `aspect-square` + an explicit height keep it circular. */}
+      <div
+        className={`relative aspect-square shrink-0 ${sizeClasses[size]}`}
+      >
+        <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-teal-300 via-teal-400 to-cyan-500 shadow-[0_0_24px_-6px_rgb(45_212_191_/_0.85)]">
+          <DollarSign
+            className={`${iconSizeClasses[size]} text-slate-950`}
+            strokeWidth={2.5}
+          />
         </div>
         <div className="absolute -right-1 -top-1">
           <Sparkles className="h-4 w-4 text-amber-400" />
@@ -55,7 +58,7 @@ export function Logo({
           <span
             className={`font-bold leading-none tracking-tight dark:text-white ${textSizeClasses[size]}`}
           >
-            Budget<span className="text-gradient-teal">Genius IA</span>
+            My <span className="text-gradient-teal">Kinyuu</span>
           </span>
           <span className="text-xs text-slate-500 dark:text-slate-400">
             AI-Powered Finance

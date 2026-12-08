@@ -7,12 +7,18 @@ export default function TransactionsLoading() {
     <div className="space-y-6 animate-in fade-in duration-500">
       <PageHeaderSkeleton />
 
-      {/* Search + Filter bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <Skeleton className="h-10 w-full max-w-md rounded-md" />
-        <div className="flex gap-2">
-          <Skeleton className="h-10 w-24 rounded-md" />
-          <Skeleton className="h-10 w-40 rounded-md" />
+      {/* Title + count on the left, import/export/filter/add actions on the right */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-1 items-center gap-2">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-3 w-8" />
+        </div>
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+          <Skeleton className="h-10 w-full rounded-md sm:w-44" />
+          <Skeleton className="h-10 w-full rounded-md sm:w-40" />
+          <Skeleton className="h-10 w-full rounded-md sm:w-24" />
+          <Skeleton className="h-10 w-full rounded-md sm:w-24" />
+          <Skeleton className="h-10 w-full rounded-md sm:w-40" />
         </div>
       </div>
 
