@@ -120,7 +120,9 @@ export function RecentTransactions() {
                   className="glow-row group flex items-center justify-between rounded-xl border border-slate-200/60 bg-white/40 p-3 dark:border-white/[0.06] dark:bg-white/[0.02]"
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`rounded-full p-2 ${bg}`}>
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${bg}`}
+                    >
                       <IconComponent className={`h-5 w-5 ${color}`} />
                     </div>
                     <div>
@@ -158,7 +160,9 @@ export function RecentTransactions() {
         ) : (
           <div className="glow-row flex items-center justify-between rounded-xl border border-slate-200/60 bg-white/40 p-3 dark:border-white/[0.06] dark:bg-white/[0.02]">
             <div className="flex items-center gap-3">
-              <div className={`rounded-full p-2 ${CATEGORY_STYLES.default.bg}`}>
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${CATEGORY_STYLES.default.bg}`}
+              >
                 <Plus className={`h-5 w-5 ${CATEGORY_STYLES.default.color}`} />
               </div>
               <div className="flex items-center justify-center">

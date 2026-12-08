@@ -16,6 +16,7 @@ const KEYS = {
   finnyStatus: ["ai", "status"] as const,
   notifications: ["superadmin", "notifications"] as const,
   emailCampaigns: ["superadmin", "email-campaigns"] as const,
+  emailHealth: ["superadmin", "email-health"] as const,
   blockTypes: ["superadmin", "block-types"] as const,
 };
 
@@ -286,6 +287,43 @@ export function useDeleteNotification() {
       queryClient.invalidateQueries({ queryKey: KEYS.notifications });
       queryClient.invalidateQueries({ queryKey: KEYS.overview });
     },
+  });
+}
+
+/**
+ * Deliverability moves when Resend reports something, which is rare and not
+ * tied to this tab; a short stale window is enough to see a new bounce on
+ * reopening without polling the table.
+ */
+export function useEmailHealth() {
+  return useQuery({
+    queryKey: KEYS.emailHealth,
+    queryFn: superAdminRepository.getEmailHealth,
+    staleTime: 30_000,
+  });
+}
+
+/** Both actions rewrite the list, so they share its invalidation. */
+const invalidateEmailHealth = (
+  queryClient: ReturnType<typeof useQueryClient>,
+) => {
+  queryClient.invalidateQueries({ queryKey: KEYS.emailHealth });
+  queryClient.invalidateQueries({ queryKey: KEYS.overview });
+};
+
+export function useClearEmailBounce() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.clearEmailBounce(id),
+    onSuccess: () => invalidateEmailHealth(queryClient),
+  });
+}
+
+export function useOptOutMarketing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.optOutMarketing(id),
+    onSuccess: () => invalidateEmailHealth(queryClient),
   });
 }
 

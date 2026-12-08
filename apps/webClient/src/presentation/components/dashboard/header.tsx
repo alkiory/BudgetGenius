@@ -57,7 +57,7 @@ export function DashboardHeader() {
                 <span className="sr-only">{t("dashboard.openUserMenu")}</span>
                 <Link
                   to={RoutePaths.App + "/" + RoutePaths.Profile}
-                  className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-teal-500/15 font-medium text-teal-700 ring-1 ring-inset ring-teal-500/25 transition hover:bg-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-500/15 font-medium text-teal-700 ring-1 ring-inset ring-teal-500/25 transition hover:bg-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300"
                 >
                   {user?.imageUrl ? (
                     <img

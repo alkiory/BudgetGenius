@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiKeysTab } from "./api-keys-tab";
 import { CampaignsTab } from "./campaigns-tab";
+import { EmailHealthTab } from "./email-health-tab";
 import { ModulesTab } from "./modules-tab";
 import { NotificationsTab } from "./notifications-tab";
 import { OverviewTab } from "./overview-tab";
@@ -17,8 +18,10 @@ import { OverviewTab } from "./overview-tab";
  * Superadmin backoffice.
  *
  * Scope is the product itself — modules, API keys, announcements, email
- * campaigns and aggregate usage. There is deliberately no user list or
- * per-account data anywhere here.
+ * campaigns, aggregate usage and email health. There is deliberately no user
+ * list: the only per-account view is "Salud de email", because a bounced
+ * address is the one account fact the operator has to be able to see without
+ * reading the logs.
  *
  * Each tab lives in its own module next to this file, so a change to one
  * surface no longer has to travel through the other three.
@@ -32,7 +35,7 @@ export default function SuperAdminBackofficePage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
+        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
           <Building className="h-5 w-5" />
         </span>
         <div>
@@ -62,6 +65,9 @@ export default function SuperAdminBackofficePage() {
           <TabsTrigger value="campaigns">
             {t("superadmin.tabs.campaigns")}
           </TabsTrigger>
+          <TabsTrigger value="email-health">
+            {t("superadmin.tabs.emailHealth")}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -78,6 +84,9 @@ export default function SuperAdminBackofficePage() {
         </TabsContent>
         <TabsContent value="campaigns">
           <CampaignsTab />
+        </TabsContent>
+        <TabsContent value="email-health">
+          <EmailHealthTab />
         </TabsContent>
       </Tabs>
     </div>

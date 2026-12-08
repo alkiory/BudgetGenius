@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { EmailCampaignService } from '@application/superadmin/email-campaign.service';
 import { EmailCampaign } from '@domain/superadmin/email-campaign.entity';
 import { EmailCampaignRecipientsRepository } from '@adapters/superadmin/persistence/email-campaign-recipients.repository';
+import { EmailCampaignDeliveriesRepository } from '@adapters/superadmin/persistence/email-campaign-deliveries.repository';
 import { ResendMailerService } from '@infrastructure/mail/resend-mailer.service';
 import { LoggingService } from '@infrastructure/log/logger.service';
 
@@ -64,7 +65,7 @@ const makeRepo = (rows: EmailCampaign[] = []) => {
 
 const buildService = (
   repo: ReturnType<typeof makeRepo>,
-  recipients: { email: string; locale?: string }[] = [
+  recipients: { userId?: number | null; email: string; locale?: string }[] = [
     { email: 'one@example.com' },
     { email: 'two@example.com' },
   ],
@@ -77,15 +78,19 @@ const buildService = (
   const recipientsRepo = {
     findMarketingOptIns: jest.fn(async () => recipients),
   };
+  const deliveries = {
+    record: jest.fn(async () => undefined),
+  };
 
   const service = new EmailCampaignService(
     repo as unknown as ConstructorParameters<typeof EmailCampaignService>[0],
     recipientsRepo as unknown as EmailCampaignRecipientsRepository,
+    deliveries as unknown as EmailCampaignDeliveriesRepository,
     mailer as unknown as ResendMailerService,
     logging as unknown as LoggingService,
   );
 
-  return { service, mailer, recipientsRepo, logging };
+  return { service, mailer, recipientsRepo, deliveries, logging };
 };
 
 describe('EmailCampaignService', () => {
@@ -129,6 +134,44 @@ describe('EmailCampaignService', () => {
     expect(sent.recipients).toBe(2);
     expect(sent.failures).toBe(0);
     expect(sent.sentAt).toBeInstanceOf(Date);
+  });
+
+  it('records which campaign reached each address', async () => {
+    const repo = makeRepo([campaign()]);
+    const { service, deliveries } = buildService(repo, [
+      { userId: 11, email: 'one@example.com' },
+      { userId: null, email: 'gone@example.com' },
+    ]);
+
+    await service.sendNow(1);
+
+    expect(deliveries.record).toHaveBeenCalledTimes(2);
+    expect(deliveries.record).toHaveBeenNthCalledWith(1, {
+      campaignId: 1,
+      userId: 11,
+      email: 'one@example.com',
+      providerMessageId: 'msg-id',
+    });
+    expect(deliveries.record).toHaveBeenNthCalledWith(2, {
+      campaignId: 1,
+      userId: null,
+      email: 'gone@example.com',
+      providerMessageId: 'msg-id',
+    });
+  });
+
+  it('does not count a delivered email as failed when its record cannot be written', async () => {
+    const repo = makeRepo([campaign()]);
+    const { service, deliveries, logging } = buildService(repo);
+    deliveries.record.mockRejectedValue(new Error('db down'));
+
+    const sent = await service.sendNow(1);
+
+    expect(sent.recipients).toBe(2);
+    expect(sent.failures).toBe(0);
+    expect(logging.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Could not record delivery of campaign 1'),
+    );
   });
 
   it('counts a failed address without aborting the rest of the campaign', async () => {

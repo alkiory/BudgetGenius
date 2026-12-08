@@ -515,7 +515,7 @@ export function ScheduledPaymentsPanel() {
                       type="button"
                       onClick={() => openEdit(payment)}
                       aria-label={t("payments.edit")}
-                      className="rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      className="shrink-0 rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -523,7 +523,7 @@ export function ScheduledPaymentsPanel() {
                       type="button"
                       onClick={() => handleDelete(payment)}
                       aria-label={t("payments.delete")}
-                      className="rounded-full p-2 text-slate-500 transition-colors hover:bg-rose-500/10 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-300"
+                      className="shrink-0 rounded-full p-2 text-slate-500 transition-colors hover:bg-rose-500/10 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-300"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
