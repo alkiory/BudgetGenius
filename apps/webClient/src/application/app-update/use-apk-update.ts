@@ -96,7 +96,25 @@ export function useApkUpdate() {
   useEffect(() => {
     if (!supportsInAppUpdates()) return;
 
-    void check();
+    // A fresh install or an in-app update keeps the previous build's
+    // throttle timestamp in localStorage, so the 6-hour window would skip
+    // the very check that should announce the new release. Force a check
+    // whenever the baked-in build version changes.
+    const buildVersion = readBuildVersion();
+    const lastBuildVersion =
+      typeof localStorage !== "undefined"
+        ? localStorage.getItem("apkUpdate.lastBuildVersion")
+        : null;
+    const force = lastBuildVersion !== buildVersion;
+    if (force && typeof localStorage !== "undefined") {
+      try {
+        localStorage.setItem("apkUpdate.lastBuildVersion", buildVersion);
+      } catch {
+        /* storage unavailable: forcing every mount is acceptable */
+      }
+    }
+
+    void check(force);
 
     let disposed = false;
     let removeListener: (() => void) | undefined;

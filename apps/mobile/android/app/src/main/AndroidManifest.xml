@@ -22,6 +22,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Family invitation deep links: https://.../join/<code> opened in
+                 a browser hands off to the installed APK via bgg://join/<code>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bgg" android:host="join" />
+            </intent-filter>
+
         </activity>
 
         <!-- Result sink for the Android 6 install session; explicit to this

@@ -59,7 +59,7 @@ const rendered = templates.map((template) => {
 
 const campaign = renderCampaignEmail(
   'Novedades de diciembre',
-  'Ya puedes cerrar el mes con el ritmo del mes y el panel de la familia.\n\nEste es un correo de ejemplo para revisar la plantilla.',
+  'Ya puedes cerrar el mes con el ritmo del mes y el panel familiar.\n\nEste es un correo de ejemplo para revisar la plantilla.',
   'es',
 );
 const campaignFile = join(outDir, 'campaign.html');

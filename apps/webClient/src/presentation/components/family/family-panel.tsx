@@ -41,6 +41,7 @@ import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { FamilyPhoto, initialsOf } from "./family-photo";
 import { resolveMediaUrl } from "@infrastructure/media-url";
+import { PUBLIC_SITE_URL } from "@infrastructure/brand";
 
 type PendingConfirmation =
   | { kind: "remove"; member: FamilyMember }
@@ -205,9 +206,13 @@ function InviteCard({ family }: { family: Family }) {
 
   // The same link the QR encodes: opening it on the other device (or on a
   // device without a camera app that reads QR) lands on `/join/<code>`.
-  const inviteUrl = invite
-    ? `${window.location.origin}/join/${invite.code}`
-    : "";
+  // In production (and inside the APK, where the WebView origin is
+  // `https://localhost`) the link must point at the public site, not at
+  // the device's own origin, so it reaches the recipient's app/browser.
+  const inviteOrigin = import.meta.env.DEV
+    ? window.location.origin
+    : PUBLIC_SITE_URL;
+  const inviteUrl = invite ? `${inviteOrigin}/join/${invite.code}` : "";
 
   const generate = () => {
     createInvite.mutate(undefined, {
@@ -216,7 +221,7 @@ function InviteCard({ family }: { family: Family }) {
         setCopied(false);
         setCopiedLink(false);
         setQr(null);
-        void QRCode.toDataURL(`${window.location.origin}/join/${data.code}`, {
+        void QRCode.toDataURL(`${inviteOrigin}/join/${data.code}`, {
           width: 240,
           margin: 1,
           color: { dark: "#0f172a", light: "#ffffff" },

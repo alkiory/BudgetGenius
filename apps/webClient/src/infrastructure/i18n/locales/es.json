@@ -798,7 +798,7 @@
     "cancel": "Cancelar"
   },
   "groupDashboard": {
-    "title": "Panel de la familia",
+    "title": "Panel familiar",
     "description": "Lo que comparten {{family}} y tú. Aquí solo aparecen los movimientos y presupuestos marcados para compartir.",
     "descriptionNoFamily": "Los movimientos y presupuestos que sus miembros marquen para compartir aparecerán aquí.",
     "notInGroupTitle": "Todavía no perteneces a ninguna familia",
@@ -814,7 +814,7 @@
     "noSharedBudgets": "Todavía no hay presupuestos compartidos en la familia."
   },
   "sidebar": {
-    "groupDashboard": "Panel de la familia",
+    "groupDashboard": "Panel familiar",
     "family": "Familia",
     "investments": "Inversiones",
     "savings": "Ahorros",
