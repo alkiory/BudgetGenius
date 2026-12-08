@@ -71,13 +71,13 @@ export function SharedTransactions() {
    * reader's currency, the owner column that the personal file leaves empty).
    */
   const handleExport = async (format: ExportFormat) => {
-    if (isExporting || total === 0) return;
+    if (isExporting) return;
     setIsExporting(format);
     try {
       const blob = await HttpTransactionRepository.exportTransactions({
         format,
         locale: i18n.language as ExportLocale | undefined,
-        filters: { categories: [] },
+        filters: {},
         scope: "group",
       });
       const extension = format === "pdf" ? "pdf" : "xlsx";

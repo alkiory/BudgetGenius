@@ -27,45 +27,26 @@ const rows = [
 ];
 
 /**
- * The text lines of the PDF, decompressed.
- *
- * PDFKit writes each line as hex chunks interleaved with kerning numbers
- * (`[<4d79> 20 <...>] TJ`), so the chunks are decoded and the numbers dropped
- * to recover whole words.
+ * The visible text of the PDF. PDFKit deflates its streams and writes each
+ * line as hex chunks interleaved with kerning numbers (`[<4d79> 20 <...>] TJ`),
+ * so both layers are undone here.
  */
 function pdfText(buffer: Buffer): string {
   const raw = buffer.toString('latin1');
-  const streams: string[] = [];
-  let index = raw.indexOf('stream');
-  while (index !== -1) {
-    let start = index + 'stream'.length;
-    if (raw[start] === '\r') start += 1;
-    if (raw[start] === '\n') start += 1;
-    const end = raw.indexOf('endstream', start);
-    if (end === -1) break;
-    try {
-      streams.push(inflateSync(buffer.subarray(start, end)).toString('latin1'));
-    } catch {
-      streams.push(raw.slice(start, end));
-    }
-    index = raw.indexOf('stream', end + 'endstream'.length);
-  }
+  const hexToText = (_: string, hex: string) =>
+    Buffer.from(hex, 'hex').toString('latin1');
 
-  const lines: string[] = [];
-  for (const stream of streams) {
-    const show = /\[([^\]]*)\]\s*TJ/g;
-    let match: RegExpExecArray | null;
-    while ((match = show.exec(stream)) !== null) {
-      lines.push(
-        match[1]
-          .replace(/<([0-9a-fA-F]+)>/g, (_chunk, hex: string) =>
-            Buffer.from(hex, 'hex').toString('latin1'),
-          )
-          .replace(/-?\d+(\.\d+)?/g, ''),
-      );
-    }
-  }
-  return lines.join('\n');
+  return raw
+    .replace(/stream\r?\n([\s\S]*?)endstream/g, (_: string, body: string) => {
+      try {
+        return inflateSync(Buffer.from(body, 'latin1')).toString('latin1');
+      } catch {
+        return body;
+      }
+    })
+    .replace(/\[([^\]]*)\]\s*TJ/g, (_: string, line: string) =>
+      line.replace(/<([0-9a-fA-F]+)>/g, hexToText).replace(/-?\d+(\.\d+)?/g, ''),
+    );
 }
 
 async function setup() {

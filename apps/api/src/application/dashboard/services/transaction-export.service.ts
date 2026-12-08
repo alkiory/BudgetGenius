@@ -124,7 +124,13 @@ export class TransactionExportService {
       return {
         filename,
         contentType: EXPORT_CONTENT_TYPE.pdf,
-        buffer: await this.exportPdf(rows, locale, currency, scope),
+        buffer: await this.exportPdf(
+          rows,
+          locale,
+          currency,
+          // A family file must not say it holds the reader's own movements.
+          localize(scope === 'group' ? 'footerGroup' : 'footer', locale),
+        ),
       };
     }
 
@@ -141,7 +147,7 @@ export class TransactionExportService {
     rows: ExportRow[],
     locale: ExportLocale,
     currency: SupportedCurrency,
-    scope: DashboardScope,
+    footer: string,
   ): Promise<Buffer> {
     return toPdfBuffer(
       (doc) => {
@@ -211,10 +217,7 @@ export class TransactionExportService {
           .fontSize(9)
           .fillColor('#9ca3af')
           .font('Helvetica-Oblique')
-          .text(localize(scope === 'group' ? 'footerGroup' : 'footer', locale), {
-            align: 'center',
-            width: 500,
-          });
+          .text(footer, { align: 'center', width: 500 });
       },
       {
         size: 'A4',

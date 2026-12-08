@@ -244,8 +244,9 @@ export class TransactionController {
   /**
    * Downloads the ledger as PDF or Excel, narrowed by the same filters the
    * transactions table applies in the browser (inclusive dates, category
-   * names, signed amount bounds). Rows follow the family visibility rules of
-   * the list; the user id always comes from the JWT.
+   * names, signed amount bounds). `scope` picks which ledger the rows come
+   * from, exactly like the list: the caller's own by default, the family's
+   * published rows for `group`. The user id always comes from the JWT.
    */
   @Get('export')
   @ApiOperation({

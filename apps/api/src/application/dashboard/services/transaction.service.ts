@@ -291,12 +291,11 @@ export class TransactionService {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
-    // The personal ledger is the caller's own rows. The family panel lists
+    // The personal ledger is the caller's own rows. The family panel reads
     // the members' rows, narrowed to the ones they published, so a private
     // movement never shows up in somebody else's list.
     const group = isGroupScope(scope);
-    const groupIds = group ? await this.family.groupMemberIds(userId) : [];
-    const userIds = groupIds.length ? groupIds : [userId];
+    const userIds = await this.readScopeUserIds(userId, scope);
 
     // Query the database directly instead of relying on an eager-loaded relation.
     // Phase 3 (T3.3): forward the optional `type` filter to the repository,
@@ -336,6 +335,19 @@ export class TransactionService {
    * transactions page applies in the browser. Used by the export so the file
    * matches the table on screen (same family visibility, same criteria).
    */
+  /**
+   * The accounts a read covers: the family's when asking for the group panel,
+   * the caller alone otherwise (and when the family cannot be resolved).
+   */
+  private async readScopeUserIds(
+    userId: number,
+    scope: DashboardScope,
+  ): Promise<number[]> {
+    if (!isGroupScope(scope)) return [userId];
+    const groupIds = await this.family.groupMemberIds(userId);
+    return groupIds.length ? groupIds : [userId];
+  }
+
   async getTransactionsForExport(
     userId: number,
     filters: TransactionExportFilters,
@@ -349,8 +361,7 @@ export class TransactionService {
     // The file mirrors the surface that asked for it: a personal export is
     // the caller's own ledger, a family one is the members' published rows.
     const group = isGroupScope(scope);
-    const groupIds = group ? await this.family.groupMemberIds(userId) : [];
-    const userIds = groupIds.length ? groupIds : [userId];
+    const userIds = await this.readScopeUserIds(userId, scope);
 
     const rows = await this.transactionRepo.findForExport({
       userIds,
