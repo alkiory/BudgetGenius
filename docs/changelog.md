@@ -2,6 +2,15 @@
 
 ---
 
+## [v1.20.2] — 2026-12-08
+
+### Fixed
+
+- redirect Android browsers to APK for family invites (`ad06e5d`)
+- production family invite URLs, APK deep link and auto-update, rename family panel (`f137073`)
+
+---
+
 ## [v1.20.1] — 2026-12-08
 
 ### Fixed
