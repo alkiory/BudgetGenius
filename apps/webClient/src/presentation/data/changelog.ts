@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.37",
+    version: "1.38",
     date: "2026-12-08",
     highlight: true,
+    title: {
+      en: "Your profile tells you when our email cannot reach you",
+      es: "Tu perfil te avisa cuando nuestros correos no te llegan",
+    },
+    description: {
+      en: "If an email we send to your address bounces back, your profile now shows it, with the date and whether the rejection was permanent or temporary, so a reset link that never arrives stops looking like a slow server. If you marked one of our emails as spam, the profile says that too and how to keep our notices out of the spam folder.",
+      es: "Si un correo que te enviamos rebota, tu perfil te lo dice, con la fecha y si el rechazo fue permanente o temporal, para que un enlace de recuperación que nunca llega deje de parecer un servidor lento. Si marcaste uno de nuestros correos como spam, el perfil también lo indica y explica cómo evitar que nuestros avisos caigan en la carpeta de spam.",
+    },
+  },
+  {
+    version: "1.37",
+    date: "2026-12-08",
     title: {
       en: "Your family now has its own panel",
       es: "Tu familia ya tiene su propio panel",

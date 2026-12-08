@@ -26,6 +26,15 @@ export interface PublicUser {
   role: string;
   /** `/api/media/<file>` of the profile photo, or null when there is none. */
   imageUrl?: string | null;
+  /**
+   * Last delivery problem Resend reported (11.5). The profile shows a notice
+   * while `emailBouncedAt` or `emailComplainedAt` is set, because mail that
+   * never arrives is invisible to the reader otherwise.
+   */
+  emailBouncedAt?: Date | null;
+  /** Resend's bounce type: `Permanent` or `Transient`. */
+  emailBounceType?: string | null;
+  emailComplainedAt?: Date | null;
   isPremium: boolean;
   createdAt?: Date;
   updatedAt?: Date;
@@ -51,6 +60,9 @@ export const toPublicUser = (
     authProvider: user.authProvider,
     role: user.role,
     imageUrl: user.imageUrl ?? null,
+    emailBouncedAt: user.emailBouncedAt ?? null,
+    emailBounceType: user.emailBounceType ?? null,
+    emailComplainedAt: user.emailComplainedAt ?? null,
     isPremium: user.isPremium ?? true,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
