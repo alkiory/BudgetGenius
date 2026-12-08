@@ -5,6 +5,7 @@ import { AppModule as AppModuleEntity } from '@domain/superadmin/app-module.enti
 import { AppNotification } from '@domain/superadmin/app-notification.entity';
 import { AppProviderKey } from '@domain/superadmin/app-provider-key.entity';
 import { EmailCampaign } from '@domain/superadmin/email-campaign.entity';
+import { EmailCampaignDelivery } from '@domain/superadmin/email-campaign-delivery.entity';
 import { Budget } from '@domain/dashboard/budget.entity';
 import { ExpenseCategory } from '@domain/dashboard/expense-category.entity';
 import { Transaction } from '@domain/dashboard/transaction.entity';
@@ -24,6 +25,7 @@ import { AppNotificationController } from '@adapters/superadmin/http/app-notific
 import { AppProviderKeyController } from '@adapters/superadmin/http/app-provider-key.controller';
 import { EmailCampaignController } from '@adapters/superadmin/http/email-campaign.controller';
 import { EmailCampaignRecipientsRepository } from '@adapters/superadmin/persistence/email-campaign-recipients.repository';
+import { EmailCampaignDeliveriesRepository } from '@adapters/superadmin/persistence/email-campaign-deliveries.repository';
 import { EmailHealthRepository } from '@adapters/superadmin/persistence/email-health.repository';
 import { EmailHealthController } from '@adapters/superadmin/http/email-health.controller';
 import { EmailHealthService } from '@application/superadmin/email-health.service';
@@ -49,6 +51,7 @@ import { MediaModule } from '@infrastructure/media/media.module';
       AppNotification,
       AppProviderKey,
       EmailCampaign,
+      EmailCampaignDelivery,
       User,
       UserSettings,
       Transaction,
@@ -73,6 +76,7 @@ import { MediaModule } from '@infrastructure/media/media.module';
     AppProviderKeyService,
     EmailCampaignService,
     EmailCampaignRecipientsRepository,
+    EmailCampaignDeliveriesRepository,
     SuperAdminOverviewService,
     EmailHealthRepository,
     EmailHealthService,

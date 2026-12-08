@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
+import { EmailCampaignDeliveriesRepository } from '@adapters/superadmin/persistence/email-campaign-deliveries.repository';
 
 /**
  * How old a signed webhook may be before it is refused. Resend retries a
@@ -108,6 +109,7 @@ export class ResendWebhookService {
   constructor(
     private readonly logger: LoggingService,
     private readonly users: UserRepositoryImpl,
+    private readonly deliveries: EmailCampaignDeliveriesRepository,
   ) {}
 
   async handle(event: ResendWebhookEvent): Promise<{ handled: boolean }> {
@@ -129,14 +131,18 @@ export class ResendWebhookService {
         this.logger.warn(
           `⚠️ Resend bounce (${bounce?.type ?? 'unknown'}/${bounce?.subType ?? 'unknown'}) for ${recipient} (id: ${emailId}) — ${bounce?.message ?? 'no detail'}`,
         );
-        await this.markBounce(recipients, bounce?.type);
+        await this.markBounce(
+          recipients,
+          bounce?.type,
+          await this.campaignFor(emailId),
+        );
         break;
       }
       case 'email.complained':
         this.logger.error(
           `🚨 Resend spam complaint from ${recipient} (id: ${emailId}) — stop marketing mail to this address`,
         );
-        await this.markComplaint(recipients);
+        await this.markComplaint(recipients, await this.campaignFor(emailId));
         break;
       case 'email.delivery_delayed':
         this.logger.warn(
@@ -158,9 +164,29 @@ export class ResendWebhookService {
     return { handled: true };
   }
 
+  /**
+   * Which campaign this message belonged to (11.8).
+   *
+   * Exact on the Resend message id: a password reset that bounces must not be
+   * blamed on whatever campaign last went to that address. A lookup failure
+   * records the issue without a campaign instead of dropping the event.
+   */
+  private async campaignFor(emailId: string): Promise<number | null> {
+    if (!emailId || emailId === 'unknown') return null;
+    try {
+      return await this.deliveries.findCampaignByMessageId(emailId);
+    } catch (error) {
+      this.logger.error(
+        `Could not resolve the campaign of mail ${emailId}: ${(error as Error).message}`,
+      );
+      return null;
+    }
+  }
+
   private async markBounce(
     recipients: string[],
-    bounceType?: string,
+    bounceType: string | undefined,
+    campaignId: number | null,
   ): Promise<void> {
     const at = new Date();
     for (const email of recipients) {
@@ -168,6 +194,7 @@ export class ResendWebhookService {
         await this.users.markEmailIssue(email, {
           bouncedAt: at,
           bounceType: bounceType ?? null,
+          campaignId,
         });
       } catch (error) {
         this.logger.error(
@@ -177,11 +204,14 @@ export class ResendWebhookService {
     }
   }
 
-  private async markComplaint(recipients: string[]): Promise<void> {
+  private async markComplaint(
+    recipients: string[],
+    campaignId: number | null,
+  ): Promise<void> {
     const at = new Date();
     for (const email of recipients) {
       try {
-        await this.users.markEmailIssue(email, { complainedAt: at });
+        await this.users.markEmailIssue(email, { complainedAt: at, campaignId });
       } catch (error) {
         this.logger.error(
           `Could not record complaint for ${email}: ${(error as Error).message}`,

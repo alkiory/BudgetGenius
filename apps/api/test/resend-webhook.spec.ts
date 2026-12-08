@@ -2,6 +2,7 @@ import { createHmac } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
+import { EmailCampaignDeliveriesRepository } from '@adapters/superadmin/persistence/email-campaign-deliveries.repository';
 import {
   ResendWebhookService,
   verifyResendSignature,
@@ -117,6 +118,7 @@ describe('verifyResendSignature', () => {
 describe('ResendWebhookController', () => {
   let logger: jest.Mocked<LoggingService>;
   let users: { markEmailIssue: jest.Mock; clearEmailBounce: jest.Mock };
+  let deliveries: { findCampaignByMessageId: jest.Mock };
   let service: ResendWebhookService;
 
   const controllerWith = (secret?: string) =>
@@ -135,9 +137,11 @@ describe('ResendWebhookController', () => {
       markEmailIssue: jest.fn().mockResolvedValue(undefined),
       clearEmailBounce: jest.fn().mockResolvedValue(undefined),
     };
+    deliveries = { findCampaignByMessageId: jest.fn().mockResolvedValue(null) };
     service = new ResendWebhookService(
       logger,
       users as unknown as UserRepositoryImpl,
+      deliveries as unknown as EmailCampaignDeliveriesRepository,
     );
   });
 
@@ -192,6 +196,29 @@ describe('ResendWebhookController', () => {
     expect(users.markEmailIssue).toHaveBeenCalledWith('someone@example.com', {
       bouncedAt: expect.any(Date),
       bounceType: 'Permanent',
+      campaignId: null,
+    });
+  });
+
+  it('attributes the bounce to the campaign Resend delivered it for', async () => {
+    deliveries.findCampaignByMessageId.mockResolvedValue(42);
+    const payload = JSON.stringify(bouncedEvent());
+    const signed = signEvent(payload);
+
+    await controllerWith(SECRET).handle(
+      { rawBody: Buffer.from(payload) } as never,
+      signed.id,
+      signed.timestamp,
+      signed.signature,
+    );
+
+    expect(deliveries.findCampaignByMessageId).toHaveBeenCalledWith(
+      '4ef9a417-02e9-4d39-ad75-9611e0fcc33c',
+    );
+    expect(users.markEmailIssue).toHaveBeenCalledWith('someone@example.com', {
+      bouncedAt: expect.any(Date),
+      bounceType: 'Permanent',
+      campaignId: 42,
     });
   });
 
@@ -214,6 +241,7 @@ describe('ResendWebhookController', () => {
     );
     expect(users.markEmailIssue).toHaveBeenCalledWith('angry@example.com', {
       complainedAt: expect.any(Date),
+      campaignId: null,
     });
   });
 
@@ -241,6 +269,7 @@ describe('ResendWebhookController', () => {
 describe('ResendWebhookService', () => {
   let logger: jest.Mocked<LoggingService>;
   let users: { markEmailIssue: jest.Mock; clearEmailBounce: jest.Mock };
+  let deliveries: { findCampaignByMessageId: jest.Mock };
   let service: ResendWebhookService;
 
   beforeEach(() => {
@@ -253,10 +282,45 @@ describe('ResendWebhookService', () => {
       markEmailIssue: jest.fn().mockResolvedValue(undefined),
       clearEmailBounce: jest.fn().mockResolvedValue(undefined),
     };
+    deliveries = { findCampaignByMessageId: jest.fn().mockResolvedValue(null) };
     service = new ResendWebhookService(
       logger,
       users as unknown as UserRepositoryImpl,
+      deliveries as unknown as EmailCampaignDeliveriesRepository,
     );
+  });
+
+  it('records the bounce without a campaign when the lookup fails', async () => {
+    deliveries.findCampaignByMessageId.mockRejectedValueOnce(
+      new Error('db down'),
+    );
+
+    await expect(service.handle(bouncedEvent())).resolves.toEqual({
+      handled: true,
+    });
+    expect(users.markEmailIssue).toHaveBeenCalledWith('someone@example.com', {
+      bouncedAt: expect.any(Date),
+      bounceType: 'Permanent',
+      campaignId: null,
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('Could not resolve the campaign'),
+    );
+  });
+
+  it('does not look up a campaign for an event without a message id', async () => {
+    const payload = {
+      type: 'email.complained',
+      data: { to: ['noid@example.com'], email_id: 'unknown' },
+    } as ResendWebhookEvent;
+
+    await service.handle(payload);
+
+    expect(deliveries.findCampaignByMessageId).not.toHaveBeenCalled();
+    expect(users.markEmailIssue).toHaveBeenCalledWith('noid@example.com', {
+      complainedAt: expect.any(Date),
+      campaignId: null,
+    });
   });
 
   it('ignores events that are not about an email', async () => {

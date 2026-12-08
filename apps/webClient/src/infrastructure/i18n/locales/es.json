@@ -1703,6 +1703,7 @@
       "marketingOn": "Marketing activo",
       "marketingOff": "Marketing de baja",
       "unknownAccount": "Cuenta sin nombre",
+      "campaign": "Campaña: «{{subject}}»",
       "clearBounce": "Limpiar rebote",
       "clearBounceHint": "Borra el rebote cuando ya sabes que la dirección funciona; el próximo rebote lo vuelve a marcar.",
       "optOut": "Baja de marketing",

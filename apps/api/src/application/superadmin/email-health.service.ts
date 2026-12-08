@@ -17,6 +17,12 @@ export interface EmailHealthAccount {
   complainedAt: string | null;
   /** False once the operator (or the account) turned marketing email off. */
   marketingEmails: boolean;
+  /**
+   * Subject of the campaign that produced this bounce or complaint. Null when
+   * the event came from account mail (a reset link) or the message id was not
+   * one of ours.
+   */
+  lastCampaign: string | null;
 }
 
 export interface EmailHealthReport {
@@ -92,6 +98,7 @@ export class EmailHealthService {
       bounceType: row.bounceType ?? null,
       complainedAt: toIso(row.complainedAt),
       marketingEmails: Boolean(row.marketingEmails),
+      lastCampaign: row.campaignSubject ?? null,
     };
   }
 }

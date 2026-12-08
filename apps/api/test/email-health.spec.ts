@@ -24,6 +24,7 @@ const account = (overrides: Record<string, unknown> = {}) => ({
   bounceType: 'Permanent',
   complainedAt: null,
   marketingEmails: true,
+  campaignSubject: null,
   ...overrides,
 });
 
@@ -58,6 +59,30 @@ describe('EmailHealthService', () => {
     expect(row.bounceType).toBe('Permanent');
   });
 
+  it('names the campaign behind the bounce', async () => {
+    const repository = repositoryWith([
+      account({ campaignSubject: 'Novedades de diciembre' }),
+    ]);
+
+    const [row] = (
+      await new EmailHealthService(repository).getReport()
+    ).accounts;
+
+    expect(row.lastCampaign).toBe('Novedades de diciembre');
+  });
+
+  it('leaves the campaign empty when the mail was not a campaign', async () => {
+    const repository = repositoryWith([
+      account({ complainedAt: new Date(), campaignSubject: null }),
+    ]);
+
+    const [row] = (
+      await new EmailHealthService(repository).getReport()
+    ).accounts;
+
+    expect(row.lastCampaign).toBeNull();
+  });
+
   it('keeps an account without a bounce readable', async () => {
     const repository = repositoryWith([
       account({
@@ -82,6 +107,7 @@ describe('EmailHealthService', () => {
       bounceType: null,
       complainedAt: '2026-12-06T08:30:00.000Z',
       marketingEmails: false,
+      lastCampaign: null,
     });
   });
 

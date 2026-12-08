@@ -1699,6 +1699,7 @@
       "marketingOn": "Marketing on",
       "marketingOff": "Marketing off",
       "unknownAccount": "Unnamed account",
+      "campaign": "Campaign: “{{subject}}”",
       "clearBounce": "Clear bounce",
       "clearBounceHint": "Removes the bounce once you know the address works; the next bounce stamps it again.",
       "optOut": "Turn off marketing",

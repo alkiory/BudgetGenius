@@ -167,7 +167,13 @@ export class UserRepositoryImpl implements UserRepositoryPort {
    */
   async markEmailIssue(
     email: string,
-    issue: { bouncedAt?: Date; bounceType?: string | null; complainedAt?: Date },
+    issue: {
+      bouncedAt?: Date;
+      bounceType?: string | null;
+      complainedAt?: Date;
+      /** Campaign behind this issue, resolved from the Resend message id. */
+      campaignId?: number | null;
+    },
   ): Promise<void> {
     const patch: QueryDeepPartialEntity<User> = {};
     if (issue.bouncedAt) {
@@ -176,6 +182,12 @@ export class UserRepositoryImpl implements UserRepositoryPort {
     }
     if (issue.complainedAt) {
       patch.emailComplainedAt = issue.complainedAt;
+    }
+    // Written even when null: the column must describe this issue, not the
+    // previous one. `undefined` (callers that do not resolve campaigns) leaves
+    // the stored value alone.
+    if (issue.campaignId !== undefined) {
+      patch.emailIssueCampaignId = issue.campaignId;
     }
     if (Object.keys(patch).length === 0) return;
 

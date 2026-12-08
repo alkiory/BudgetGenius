@@ -65,6 +65,8 @@ function AccountRow({ account }: { account: EmailHealthAccount }) {
       t("superadmin.emailHealth.complainedOn", {
         date: format(account.complainedAt),
       }),
+    account.lastCampaign &&
+      t("superadmin.emailHealth.campaign", { subject: account.lastCampaign }),
   ]
     .filter(Boolean)
     .join(" · ");

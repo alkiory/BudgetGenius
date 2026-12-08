@@ -92,6 +92,14 @@ export class User {
   @Column({ type: 'timestamptz', name: 'emailComplainedAt', nullable: true })
   emailComplainedAt?: Date | null;
 
+  /**
+   * Campaign behind the current bounce/complaint (11.8), resolved from the
+   * Resend message id. Overwritten by every new issue and NULL when the event
+   * cannot be traced to a campaign, so it never describes an older problem.
+   */
+  @Column({ type: 'int', name: 'emailIssueCampaignId', nullable: true })
+  emailIssueCampaignId?: number | null;
+
   @Column({ default: true })
   /** @deprecated — always true for MVP. Will be removed in post-MVP cleanup. */
   isPremium: boolean;

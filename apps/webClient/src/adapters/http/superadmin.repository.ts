@@ -171,6 +171,8 @@ export interface EmailHealthAccount {
   bounceType: string | null;
   complainedAt: string | null;
   marketingEmails: boolean;
+  /** Subject of the campaign behind the bounce/complaint, when known. */
+  lastCampaign: string | null;
 }
 
 /** `GET /superadmin/email-health`: counters over the whole table + top rows. */

@@ -21,6 +21,8 @@ import { UserSettings } from '@domain/user/user-settings.entity';
  * without a query builder.
  */
 export interface CampaignRecipient {
+  /** Kept so a delivery can be tied to the account, not only the address. */
+  userId: number | null;
   email: string;
   /** `user_settings.locale`, e.g. `es-CO` or `en-US`. */
   locale: string | null;
@@ -36,7 +38,11 @@ export class EmailCampaignRecipientsRepository {
     return this.users
       .createQueryBuilder('u')
       .innerJoin(UserSettings, 's', 's."userId" = u.id')
-      .select(['u.email AS email', 's.locale AS locale'])
+      .select([
+        'u.id AS "userId"',
+        'u.email AS email',
+        's.locale AS locale',
+      ])
       .where('s."marketingEmails" = true')
       .andWhere('u.role <> :role', { role: UserRole.SUPERADMIN })
       .orderBy('u.id', 'ASC')

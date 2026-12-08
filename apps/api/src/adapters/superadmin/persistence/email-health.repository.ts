@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '@domain/user/user.entity';
 import { UserSettings } from '@domain/user/user-settings.entity';
+import { EmailCampaign } from '@domain/superadmin/email-campaign.entity';
 
 /**
  * How many accounts one backoffice read may return. A bounce wave after a bad
@@ -21,6 +22,8 @@ export interface EmailHealthAccountRow {
   bounceType: string | null;
   complainedAt: Date | string | null;
   marketingEmails: boolean;
+  /** Subject of the campaign that caused this issue, when it is known. */
+  campaignSubject: string | null;
 }
 
 export interface EmailHealthCountsRow {
@@ -51,6 +54,7 @@ export class EmailHealthRepository {
     return this.users
       .createQueryBuilder('u')
       .leftJoin(UserSettings, 's', 's."userId" = u.id')
+      .leftJoin(EmailCampaign, 'c', 'c.id = u."emailIssueCampaignId"')
       .select('u.id', 'id')
       .addSelect('u.email', 'email')
       .addSelect('u.name', 'name')
@@ -58,6 +62,7 @@ export class EmailHealthRepository {
       .addSelect('u."emailBouncedAt"', 'bouncedAt')
       .addSelect('u."emailBounceType"', 'bounceType')
       .addSelect('u."emailComplainedAt"', 'complainedAt')
+      .addSelect('c.subject', 'campaignSubject')
       // Accounts without settings (never opened the app) still count as
       // "marketing off": they cannot be receiving a campaign.
       .addSelect('COALESCE(s."marketingEmails", false)', 'marketingEmails')
