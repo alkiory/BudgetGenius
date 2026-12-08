@@ -339,18 +339,23 @@ export class TransactionService {
   async getTransactionsForExport(
     userId: number,
     filters: TransactionExportFilters,
+    scope: DashboardScope = 'personal',
   ) {
     const user = await this.userRepo.findById(userId);
     if (!user) {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
-    // The export mirrors the table, and the table is the caller's own ledger.
-    const userIds = [userId];
+    // The file mirrors the surface that asked for it: a personal export is
+    // the caller's own ledger, a family one is the members' published rows.
+    const group = isGroupScope(scope);
+    const groupIds = group ? await this.family.groupMemberIds(userId) : [];
+    const userIds = groupIds.length ? groupIds : [userId];
 
     const rows = await this.transactionRepo.findForExport({
       userIds,
       filters,
+      sharedOnly: group,
     });
 
     // Keep the exported file in the same unit as the table. Otherwise a

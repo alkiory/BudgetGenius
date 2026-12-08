@@ -433,9 +433,12 @@ export class TransactionRepository {
   async findForExport({
     userIds,
     filters,
+    sharedOnly = false,
   }: {
     userIds: number[];
     filters: TransactionExportFilters;
+    /** Family panel: only the rows its owner published to the family. */
+    sharedOnly?: boolean;
   }) {
     const qb = this.repo
       .createQueryBuilder('transaction')
@@ -444,6 +447,10 @@ export class TransactionRepository {
       .where('transaction.userId IN (:...userIds)', { userIds })
       .orderBy('transaction.date', 'DESC')
       .addOrderBy('transaction.id', 'DESC');
+
+    if (sharedOnly) {
+      qb.andWhere('transaction.isShared = true');
+    }
 
     if (filters.type === 'income') {
       qb.andWhere('transaction.amount > 0');

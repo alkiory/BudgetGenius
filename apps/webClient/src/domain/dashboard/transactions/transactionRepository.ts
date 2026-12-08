@@ -73,5 +73,7 @@ export interface TransactionRepository {
     format: ExportFormat;
     locale?: ExportLocale;
     filters: TransactionExportFilters;
+    /** `group` downloads the family's published rows, not the caller's. */
+    scope?: "personal" | "group";
   }): Promise<Blob>;
 }

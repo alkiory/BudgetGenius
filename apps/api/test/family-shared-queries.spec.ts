@@ -149,6 +149,40 @@ describe('the family panel reads the published rows', () => {
     );
   });
 
+  it('exports the same shared rows the panel lists', async () => {
+    const txRepo = { findForExport: jest.fn().mockResolvedValue([]) };
+    const service = new TransactionService(
+      txRepo as never,
+      { findById: jest.fn().mockResolvedValue({ id: CALLER }) } as never,
+      familyOf([CALLER, SHARING_MEMBER]) as never,
+    );
+
+    await service.getTransactionsForExport(CALLER, {}, 'group');
+
+    expect(txRepo.findForExport).toHaveBeenCalledWith({
+      userIds: [CALLER, SHARING_MEMBER],
+      filters: {},
+      sharedOnly: true,
+    });
+  });
+
+  it('keeps a personal export on the caller alone', async () => {
+    const txRepo = { findForExport: jest.fn().mockResolvedValue([]) };
+    const service = new TransactionService(
+      txRepo as never,
+      { findById: jest.fn().mockResolvedValue({ id: CALLER }) } as never,
+      familyOf([CALLER, SHARING_MEMBER]) as never,
+    );
+
+    await service.getTransactionsForExport(CALLER, {});
+
+    expect(txRepo.findForExport).toHaveBeenCalledWith({
+      userIds: [CALLER],
+      filters: {},
+      sharedOnly: false,
+    });
+  });
+
   it('lists the family budgets and feeds their progress from the members', async () => {
     const repo = {
       findByUsers: jest

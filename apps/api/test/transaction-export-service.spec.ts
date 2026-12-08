@@ -26,6 +26,48 @@ const rows = [
   },
 ];
 
+/**
+ * The text lines of the PDF, decompressed.
+ *
+ * PDFKit writes each line as hex chunks interleaved with kerning numbers
+ * (`[<4d79> 20 <...>] TJ`), so the chunks are decoded and the numbers dropped
+ * to recover whole words.
+ */
+function pdfText(buffer: Buffer): string {
+  const raw = buffer.toString('latin1');
+  const streams: string[] = [];
+  let index = raw.indexOf('stream');
+  while (index !== -1) {
+    let start = index + 'stream'.length;
+    if (raw[start] === '\r') start += 1;
+    if (raw[start] === '\n') start += 1;
+    const end = raw.indexOf('endstream', start);
+    if (end === -1) break;
+    try {
+      streams.push(inflateSync(buffer.subarray(start, end)).toString('latin1'));
+    } catch {
+      streams.push(raw.slice(start, end));
+    }
+    index = raw.indexOf('stream', end + 'endstream'.length);
+  }
+
+  const lines: string[] = [];
+  for (const stream of streams) {
+    const show = /\[([^\]]*)\]\s*TJ/g;
+    let match: RegExpExecArray | null;
+    while ((match = show.exec(stream)) !== null) {
+      lines.push(
+        match[1]
+          .replace(/<([0-9a-fA-F]+)>/g, (_chunk, hex: string) =>
+            Buffer.from(hex, 'hex').toString('latin1'),
+          )
+          .replace(/-?\d+(\.\d+)?/g, ''),
+      );
+    }
+  }
+  return lines.join('\n');
+}
+
 async function setup() {
   const transactionService = {
     getTransactionsForExport: jest.fn().mockResolvedValue(rows),
@@ -65,6 +107,7 @@ describe('TransactionExportService', () => {
     expect(transactionService.getTransactionsForExport).toHaveBeenCalledWith(
       USER_ID,
       filters,
+      'personal',
     );
     expect(payload.filename).toMatch(/^transactions-\d{4}-\d{2}-\d{2}\.xlsx$/);
     expect(payload.contentType).toBe(
@@ -131,6 +174,29 @@ describe('TransactionExportService', () => {
       expect(content).not.toContain('NaN');
       index = raw.indexOf('stream', end + 'endstream'.length);
     }
+  });
+
+  it('forwards the family scope and names the shared ledger in the footer', async () => {
+    const { service, transactionService } = await setup();
+
+    const payload = await service.export(USER_ID, {}, 'pdf', 'en-US', 'group');
+
+    expect(transactionService.getTransactionsForExport).toHaveBeenCalledWith(
+      USER_ID,
+      {},
+      'group',
+    );
+    // The footer is the only place the file says where the rows came from; a
+    // family download must not claim they are the reader's own movements.
+    expect(pdfText(payload.buffer)).toContain('shared');
+  });
+
+  it('keeps the personal footer on a personal export', async () => {
+    const { service } = await setup();
+
+    const payload = await service.export(USER_ID, {}, 'pdf', 'en-US');
+
+    expect(pdfText(payload.buffer)).not.toContain('shared');
   });
 
   it('renders a PDF scoped to the user currency', async () => {

@@ -1,15 +1,23 @@
+import { HttpTransactionRepository } from "@adapters/http/transaction.repository";
 import { useLocale } from "@adapters/hooks/useLocale";
 import { useUserSettings } from "@adapters/hooks/useUserSettings";
 import { useFetchTransactions } from "@adapters/query/dashboard";
 import { RootState } from "@adapters/store/rootStore";
+import type {
+  ExportFormat,
+  ExportLocale,
+} from "@domain/dashboard/reports/reports.repository";
 import Loader from "@presentation/components/loader";
+import { ExportMenu } from "@presentation/components/dashboard/export-menu";
 import { AnimatedNumber } from "@presentation/components/ui/animated-number";
 import { Button } from "@presentation/components/ui/button";
 import { TransactionTypeBadge } from "@presentation/components/ui/transaction-type-badge";
+import { useFileDownload } from "@presentation/hooks/useFileDownload";
 import { currencyService, toCurrency } from "@presentation/utils/currencyService";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
+import toast from "react-hot-toast";
 
 /** One page of a card this size; the whole list never loads at once. */
 const PAGE_SIZE = 5;
@@ -23,14 +31,16 @@ const PAGE_SIZE = 5;
  * the API returns, so a long family history costs the same as a short one.
  */
 export function SharedTransactions() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const locale = useLocale();
   const user = useSelector((state: RootState) => state.auth.user);
+  const downloadFile = useFileDownload();
 
   const settings = useUserSettings();
   const currency = toCurrency(settings?.currency);
 
   const [page, setPage] = useState(1);
+  const [isExporting, setIsExporting] = useState<ExportFormat | null>(null);
   const { data, isLoading, isFetching } = useFetchTransactions(
     (page - 1) * PAGE_SIZE,
     PAGE_SIZE,
@@ -55,14 +65,51 @@ export function SharedTransactions() {
   const money = (value: number) =>
     currencyService.formatCurrency(value, currency).formatted;
 
+  /**
+   * The file holds the whole shared ledger, not the page on screen, and comes
+   * from the same export pipeline as the transactions page (PDF / Excel, the
+   * reader's currency, the owner column that the personal file leaves empty).
+   */
+  const handleExport = async (format: ExportFormat) => {
+    if (isExporting || total === 0) return;
+    setIsExporting(format);
+    try {
+      const blob = await HttpTransactionRepository.exportTransactions({
+        format,
+        locale: i18n.language as ExportLocale | undefined,
+        filters: { categories: [] },
+        scope: "group",
+      });
+      const extension = format === "pdf" ? "pdf" : "xlsx";
+      await downloadFile(
+        blob,
+        `family-transactions-${new Date().toISOString().slice(0, 10)}.${extension}`,
+      );
+    } catch (error) {
+      console.error("Family transactions export failed:", error);
+      toast.error(t("common.exportError"));
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
   return (
     <section className="glass-panel rounded-xl p-6">
-      <h2 className="text-lg font-semibold">
-        {t("groupDashboard.sharedTransactions")}
-      </h2>
-      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-        {t("groupDashboard.sharedTransactionsHint")}
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold">
+            {t("groupDashboard.sharedTransactions")}
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {t("groupDashboard.sharedTransactionsHint")}
+          </p>
+        </div>
+        <ExportMenu
+          isExporting={isExporting}
+          onExport={handleExport}
+          disabled={total === 0}
+        />
+      </div>
 
       {showLoader && <Loader />}
 
