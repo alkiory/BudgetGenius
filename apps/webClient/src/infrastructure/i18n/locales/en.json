@@ -1676,14 +1676,32 @@
   "superadmin": {
     "navLabel": "Backoffice",
     "title": "Backoffice",
-    "subtitle": "Run the product: modules, API keys, announcements and aggregate usage. No personal data.",
+    "subtitle": "Run the product: modules, API keys, announcements, campaigns, aggregate usage and email health.",
     "error": "The operation could not be completed",
     "tabs": {
       "overview": "Overview",
       "modules": "Modules",
       "apiKeys": "API keys",
       "notifications": "Announcements",
-      "campaigns": "Campaigns"
+      "campaigns": "Campaigns",
+      "emailHealth": "Email health"
+    },
+    "emailHealth": {
+      "accounts": "Affected accounts",
+      "bounced": "Bounced",
+      "complained": "Complained",
+      "bouncedBadge": "Bounce",
+      "complainedBadge": "Spam complaint",
+      "permanent": "Permanent bounce",
+      "transient": "Temporary bounce",
+      "bouncedOn": "Bounce: {{date}}",
+      "complainedOn": "Complaint: {{date}}",
+      "marketingOn": "Marketing on",
+      "marketingOff": "Marketing off",
+      "unknownAccount": "Unnamed account",
+      "hint": "What Resend reports over the webhook: a bounce clears as soon as a delivery to that address succeeds; a complaint stays until the account withdraws it.",
+      "empty": "No account has a pending bounce or complaint.",
+      "hidden": "+{{count}} more accounts not shown"
     },
     "overview": {
       "users": "Users",

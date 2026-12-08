@@ -1680,14 +1680,32 @@
   "superadmin": {
     "navLabel": "Backoffice",
     "title": "Backoffice",
-    "subtitle": "Administra la app: módulos, claves de API, avisos y uso agregado. Sin datos personales.",
+    "subtitle": "Administra la app: módulos, claves de API, avisos, campañas, uso agregado y salud de email.",
     "error": "No se pudo completar la operación",
     "tabs": {
       "overview": "Resumen",
       "modules": "Módulos",
       "apiKeys": "API keys",
       "notifications": "Avisos",
-      "campaigns": "Campañas"
+      "campaigns": "Campañas",
+      "emailHealth": "Salud de email"
+    },
+    "emailHealth": {
+      "accounts": "Cuentas afectadas",
+      "bounced": "Con rebote",
+      "complained": "Con queja",
+      "bouncedBadge": "Rebote",
+      "complainedBadge": "Queja por spam",
+      "permanent": "Rebote permanente",
+      "transient": "Rebote temporal",
+      "bouncedOn": "Rebote: {{date}}",
+      "complainedOn": "Queja: {{date}}",
+      "marketingOn": "Marketing activo",
+      "marketingOff": "Marketing de baja",
+      "unknownAccount": "Cuenta sin nombre",
+      "hint": "Lo que Resend reporta por webhook: el rebote se borra en cuanto llega un envío correcto a esa dirección; la queja se queda hasta que la cuenta la retira.",
+      "empty": "Ninguna cuenta tiene rebotes ni quejas pendientes.",
+      "hidden": "+{{count}} cuentas más sin mostrar"
     },
     "overview": {
       "users": "Usuarios",
