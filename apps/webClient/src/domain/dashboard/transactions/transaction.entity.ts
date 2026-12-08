@@ -14,6 +14,11 @@ export type Transaction = {
   currency?: Currency;
   recurrence: string | null;
   /**
+   * Published to the family panel. The personal ledger never mixes another
+   * member's rows, so this is what opts an entry into the group\'s view.
+   */
+  isShared?: boolean;
+  /**
    * Account the row belongs to. The list can include rows published by other
    * family members, so the label says whose line it is.
    */

@@ -185,8 +185,11 @@
     "budgetProgress": "Progreso del Presupuesto",
     "monthPace": {
       "title": "Ritmo del mes",
-      "subtitle": "Cómo va el mes frente a tus presupuestos activos.",
+      "subtitle": "Cómo va el gasto del mes frente a los presupuestos de gasto que caen en él. Las metas de ahorro no entran.",
       "info": {
+        "open": "Qué mide el ritmo del mes",
+        "scope": "Solo cuentan los presupuestos de gasto —tuyos o compartidos contigo— y solo la parte que cae dentro de este mes. Las metas de ahorro no entran.",
+        "detailsLink": "Ver el detalle en Presupuestos",
         "method": "Compara el gasto del mes (el mismo importe que Gastos Totales) con la parte de tus presupuestos de gasto que cae en este mes.",
         "spent": "Gasto del mes en curso. Es el mismo importe que Gastos Totales y no incluye aportes a metas de ahorro.",
         "budget": "Parte de tus presupuestos de gasto que cae en este mes. Un presupuesto anual aporta su parte proporcional por días.",
@@ -209,7 +212,7 @@
       "askFinny": "Preguntar a Finny",
       "finnyPrompt": "¿Cómo va mi mes? Llevo gastado {{spent}} de {{budget}} presupuestado, quedan {{days}} días y el cierre estimado es {{projected}}.",
       "emptyTitle": "Sin presupuesto activo este mes",
-      "emptyBody": "Crea un presupuesto de gasto para seguir el ritmo del mes.",
+      "emptyBody": "Crea un presupuesto de gasto para seguir el ritmo del mes. Las metas de ahorro no entran en este cálculo.",
       "createBudget": "Crear presupuesto"
     },
     "expenseBreakdown": "Desglose de Gastos",
@@ -236,6 +239,8 @@
     "addMovement": "Registrar un movimiento"
   },
   "transactions": {
+    "shareWithGroup": "Compartir con la familia",
+    "shareWithGroupHint": "Aparecerá en el panel de la familia. Tu panel personal no cambia.",
     "title": "Transacciones",
     "member": "Miembro",
     "description": "Descripción",
@@ -293,12 +298,24 @@
     }
   },
   "budgets": {
+    "shareWithGroup": "Compartir con la familia",
+    "shareWithGroupHint": "La familia podrá ver este presupuesto y sus gastos. Solo tú puedes editarlo.",
     "sharedBy": "Compartido por {{name}}",
     "ownerOnlyHint": "Solo {{owner}} puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
     "ownerOnlyHintGeneric": "Solo el creador puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
     "ownerOnlyAction": "No tienes permiso para editar o eliminar este presupuesto: solo lo puede hacer quien lo creó. Puedes seguir añadiendo gastos.",
     "title": "Presupuestos",
     "description": "Planifica tus gastos y tus metas de ahorro en un solo lugar.",
+    "monthPaceDetail": {
+      "title": "Cómo se calcula el ritmo del mes",
+      "intro": "El panel compara el gasto del mes en curso con la parte de tus presupuestos de gasto que corresponde a estos días. Este es el detalle completo.",
+      "spent": "<highlight>Gasto del mes:</highlight> los gastos registrados este mes, incluidos los movimientos que tu familia comparte contigo. Los ingresos y los aportes a metas de ahorro no cuentan.",
+      "proportional": "<highlight>Presupuesto del mes:</highlight> un presupuesto mensual aporta su límite completo; uno anual, su parte diaria (31/365 en diciembre); uno que empieza o acaba a mitad de mes, solo los días que coinciden.",
+      "projection": "<highlight>Cierre estimado:</highlight> el gasto se divide entre los días transcurridos y se multiplica por los días del mes. Es una proyección lineal, no una predicción.",
+      "savings": "<highlight>Las metas de ahorro nunca entran:</highlight> su progreso es un objetivo, no un límite de gasto.",
+      "shared": "Solo suman los presupuestos y movimientos que puedes ver. Lo que otra persona no comparte no entra, y los importes de otra moneda se convierten a la tuya.",
+      "backToDashboard": "Volver al panel"
+    },
     "createBudget": "Crear Presupuesto",
     "editBudget": "Editar Presupuesto",
     "createSuccess": "Presupuesto creado exitosamente",
@@ -780,7 +797,24 @@
     "saving": "Guardando…",
     "cancel": "Cancelar"
   },
+  "groupDashboard": {
+    "title": "Panel de la familia",
+    "description": "Lo que comparten {{family}} y tú. Aquí solo aparecen los movimientos y presupuestos marcados para compartir.",
+    "descriptionNoFamily": "Los movimientos y presupuestos que sus miembros marquen para compartir aparecerán aquí.",
+    "notInGroupTitle": "Todavía no perteneces a ninguna familia",
+    "notInGroupBody": "Crea una familia o únete con un código para ver aquí lo que compartan sus miembros.",
+    "notInGroupCta": "Ir a Familia",
+    "howToShare": "Marca «Compartir con la familia» al crear un movimiento o un presupuesto para que aparezca en este panel. Tu panel personal sigue mostrando solo lo tuyo.",
+    "sharedTransactions": "Movimientos compartidos",
+    "sharedTransactionsHint": "Todo lo que la familia marcó para compartir, del más reciente al más antiguo.",
+    "noSharedTransactions": "Todavía no hay movimientos compartidos en la familia.",
+    "showingRange": "Mostrando {{from}}–{{to}} de {{total}}",
+    "sharedBudgets": "Presupuestos compartidos",
+    "sharedBudgetsHint": "Ábrelo para ver sus categorías y añadir un gasto. Solo quien lo creó puede editar su estructura.",
+    "noSharedBudgets": "Todavía no hay presupuestos compartidos en la familia."
+  },
   "sidebar": {
+    "groupDashboard": "Panel de la familia",
     "family": "Familia",
     "investments": "Inversiones",
     "savings": "Ahorros",
@@ -923,9 +957,9 @@
     "sharingTitle": "Qué compartes",
     "sharingDescription": "Solo se ve lo que cada persona activa. Puedes cambiarlo en cualquier momento.",
     "shareTransactionsLabel": "Mis transacciones",
-    "shareTransactionsHint": "Tus ingresos y gastos suman al panel común.",
+    "shareTransactionsHint": "Decide el valor inicial de «Compartir con la familia» al crear un movimiento. Nada de lo ya guardado cambia.",
     "shareBudgetsLabel": "Mis presupuestos",
-    "shareBudgetsHint": "Tus presupuestos aparecen en la lista, con o sin sus gastos.",
+    "shareBudgetsHint": "Decide el valor inicial de «Compartir con la familia» al crear un presupuesto. Nada de lo ya guardado cambia.",
     "sharingSaved": "Visibilidad actualizada.",
     "inviteTitle": "Invitar a alguien",
     "inviteDescription": "Un código de un solo uso, válido siete días.",
@@ -1413,7 +1447,11 @@
     "cookiePolicyWhatBody": "Una cookie es un archivo pequeño que un sitio guarda en tu navegador. Permite que el sitio recuerde algo entre páginas o visitas, por ejemplo si has iniciado sesión. Las tecnologías similares —el almacenamiento local, por ejemplo— cumplen la misma función sin un archivo por cada valor.",
     "cookiePolicyUseTitle": "Cookies que usa My Kinyuu",
     "cookiePolicyUseIntro": "La lista es corta a propósito. Estas son las cookies que puedes encontrar hoy:",
-    "cookiePolicyTableHead": ["Nombre", "Para qué", "Duración"],
+    "cookiePolicyTableHead": [
+      "Nombre",
+      "Para qué",
+      "Duración"
+    ],
     "cookiePolicyRows": [
       [
         "accessToken",

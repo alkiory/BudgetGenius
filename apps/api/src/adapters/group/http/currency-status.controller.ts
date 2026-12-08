@@ -19,11 +19,12 @@ export class CurrencyStatusController {
   @Get('status')
   async status(@Req() req) {
     const userId = req.user.userId;
-    const [transactionIds, budgetIds] = await Promise.all([
-      this.family.visibleUserIds(userId, 'transactions'),
-      this.family.visibleUserIds(userId, 'budgets'),
-    ]);
-    const userIds = [...new Set([...transactionIds, ...budgetIds])];
+    // The group panel converts whatever it lists from the owner's currency to
+    // the reader's, so the notice follows the group membership rather than a
+    // per-row flag: a family that mixes currencies gets warned before anything
+    // is published.
+    const groupIds = (await this.family.groupMemberIds?.(userId)) ?? [];
+    const userIds = [...new Set([userId, ...groupIds])];
     const rates = await this.family.ratesFor(userId, userIds);
     const conversionActive = [...rates.values()].some(
       (rate) => Math.abs(rate - 1) > 1e-9,

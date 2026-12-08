@@ -197,9 +197,15 @@ export class BudgetRepository {
    * chose to publish. The ids come from `FamilyScopeService`, so a member who
    * kept budgets private is simply not in this list.
    */
-  async findByUsers(userIds: number[]): Promise<Budget[]> {
+  async findByUsers(
+    userIds: number[],
+    sharedOnly = false,
+  ): Promise<Budget[]> {
     return this.repo.find({
-      where: { user: { id: In(userIds) } },
+      where: {
+        user: { id: In(userIds) },
+        ...(sharedOnly ? { isShared: true } : {}),
+      },
       // `user` is loaded for the label only, and the select limits it to the
       // name: the owner's password hash and refresh token must not reach the
       // family list response.
@@ -212,6 +218,7 @@ export class BudgetRepository {
         endDate: true,
         type: true,
         goalKey: true,
+        isShared: true,
         totalAllocated: true,
         totalSpent: true,
         createdAt: true,

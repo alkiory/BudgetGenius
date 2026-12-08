@@ -49,9 +49,19 @@ function exportParams({
 // so existing callers (transactionPage) that pass no `type` continue
 // to receive the full transaction list untouched.
 export const HttpTransactionRepository: TransactionRepository = {
-  async getAll(offset: number, limit: number, type?: TransactionTypeFilter) {
+  async getAll(
+    offset: number,
+    limit: number,
+    type?: TransactionTypeFilter,
+    scope?: "personal" | "group",
+  ) {
     const response = await api.get("/transactions", {
-      params: { offset, limit, ...(type ? { type } : {}) },
+      params: {
+        offset,
+        limit,
+        ...(type ? { type } : {}),
+        ...(scope === "group" ? { scope } : {}),
+      },
     });
     return response.data;
   },
@@ -101,11 +111,16 @@ export const HttpTransactionRepository: TransactionRepository = {
     return response.data;
   },
 
-  async exportTransactions({ format, locale, filters }) {
+  async exportTransactions({ format, locale, filters, scope }) {
     // `responseType: "blob"` must stay in sync with the controller's binary
     // response; otherwise axios tries to JSON-parse the file stream.
     const response = await api.get<Blob>("/transactions/export", {
-      params: exportParams({ format, locale, filters }),
+      params: {
+        ...exportParams({ format, locale, filters }),
+        // The family panel downloads what it lists; a personal export omits
+        // the parameter so older servers keep their default.
+        ...(scope === "group" ? { scope } : {}),
+      },
       responseType: "blob",
     });
     return response.data;

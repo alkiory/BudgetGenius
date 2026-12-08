@@ -1,4 +1,5 @@
 import { useDecimalInput } from "@adapters/hooks/useDecimalInput";
+import { useFetchFamily } from "@adapters/query/family";
 import { RootState } from "@adapters/store/rootStore";
 import {
   DEFAULT_TRANSACTION_CATEGORIES,
@@ -11,6 +12,7 @@ import { Button } from "@presentation/components/ui/button";
 import { Input } from "@presentation/components/ui/input";
 import { Label } from "@presentation/components/ui/label";
 import { Select } from "@presentation/components/ui/select";
+import { Switch } from "@presentation/components/ui/switch";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { errorToast } from "@presentation/utils/toast";
 import { useCallback, useState, useEffect } from "react";
@@ -45,6 +47,7 @@ export function TransactionForm({
 }: TransactionFormProps) {
   const { t } = useTranslation();
   const userSetting = useSelector((state: RootState) => state.userSettings);
+  const user = useSelector((state: RootState) => state.auth.user);
   const targetCurrency = (userSetting?.settings?.currency || "EUR") as Currency;
 
   const [transactionType, setTransactionType] = useState<"income" | "expense">(
@@ -58,6 +61,15 @@ export function TransactionForm({
     amount: undefined as unknown as number,
     recurrence: null,
   });
+
+  // A movement is only shared when there is a family to share it with, so the
+  // switch stays hidden for everybody else.
+  const { data: family } = useFetchFamily({ live: false });
+  // "My transactions are shared" in the family panel is the default for a new
+  // row; the box starts there and can be changed for this one.
+  const defaultShared =
+    family?.members?.find((member) => member.userId === user?.id)?.sharing
+      .transactions ?? false;
 
   const amountInput = useDecimalInput({
     initial: undefined,
@@ -141,6 +153,7 @@ export function TransactionForm({
       description: formData.description,
       amount: signedAmount,
       recurrence,
+      isShared: formData.isShared ?? defaultShared,
     });
   };
 
@@ -157,6 +170,7 @@ export function TransactionForm({
       description: transaction.description,
       amount: currencyService.roundAmount(abs, targetCurrency),
       recurrence: transaction.recurrence ?? null,
+      isShared: transaction.isShared ?? false,
     });
     // Amounts are persisted without currency conversion, so seed the
     // editor with the stored magnitude, rounded to two decimals. Only
@@ -289,6 +303,26 @@ export function TransactionForm({
           {t("transactions.amountHint")}
         </p>
       </div>
+
+      {family && (
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200/80 p-3 dark:border-white/10">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">
+              {t("transactions.shareWithGroup")}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t("transactions.shareWithGroupHint")}
+            </p>
+          </div>
+          <Switch
+            checked={formData.isShared ?? defaultShared}
+            aria-label={t("transactions.shareWithGroup")}
+            onChange={(checked) =>
+              setFormData((previous) => ({ ...previous, isShared: checked }))
+            }
+          />
+        </div>
+      )}
 
       {transactionType === "income" && (
         <div className="space-y-2">

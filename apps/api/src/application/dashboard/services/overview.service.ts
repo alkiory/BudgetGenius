@@ -13,6 +13,7 @@ import {
   DashboardPeriodQuery,
   resolveDashboardPeriod,
 } from './dashboard-period';
+import { DashboardScope, isGroupScope } from './dashboard-scope';
 
 const roundMoney = (value: number): number =>
   Math.round((value + Number.EPSILON) * 100) / 100;
@@ -48,9 +49,16 @@ export class OverviewService {
     return resolveDashboardPeriod(query, settings.timezone);
   }
 
+  /** Every member id in the caller's family, or the caller alone. */
+  private async groupIds(userId: number): Promise<number[]> {
+    const ids = await this.family.groupMemberIds(userId);
+    return ids.length ? ids : [userId];
+  }
+
   async getOverview(
     userId: number,
     periodQuery: DashboardPeriodQuery = {},
+    scope: DashboardScope = 'personal',
   ): Promise<{
     income: number;
     expenses: number;
@@ -59,10 +67,10 @@ export class OverviewService {
   }> {
     const period = await this.resolvePeriod(userId, periodQuery);
     const { start, end } = period;
-    // The caller's own numbers plus whatever their family published about
-    // transactions; a member who kept them private is not in this list, so
-    // their rows are never summed here.
-    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+    const group = isGroupScope(scope);
+    // A personal read never sees another account. The family panel reads the
+    // members' rows, narrowed below to the ones each member published.
+    const userIds = group ? await this.groupIds(userId) : [userId];
     const rates = await this.family.ratesFor?.(userId, userIds);
 
     if (!rates || !needsConversion(rates)) {
@@ -73,6 +81,7 @@ export class OverviewService {
         .select('SUM(t.amount)', 'income')
         .where('t.userId = ANY(:userIds) AND t.amount > 0', { userIds })
         .andWhere('t.date >= :start AND t.date <= :end', { start, end })
+        .andWhere(group ? 't."isShared" = true' : 'TRUE')
         .getRawOne();
 
       // sum of expenses (negative amounts)
@@ -87,6 +96,7 @@ export class OverviewService {
         .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
         .where('t.userId = ANY(:userIds) AND t.amount < 0', { userIds })
         .andWhere('t.date >= :start AND t.date <= :end', { start, end })
+        .andWhere(group ? 't."isShared" = true' : 'TRUE')
         .andWhere('t."isSavingsDeposit" = false')
         .andWhere("(b.type IS NULL OR b.type <> 'savings')")
         .getRawOne();
@@ -110,6 +120,7 @@ export class OverviewService {
         .addSelect('SUM(t.amount)', 'income')
         .where('t.userId = ANY(:userIds) AND t.amount > 0', { userIds })
         .andWhere('t.date >= :start AND t.date <= :end', { start, end })
+        .andWhere(group ? 't."isShared" = true' : 'TRUE')
         .groupBy('t.userId')
         .getRawMany<{ userId: string; income: string | null }>(),
       this.dataSource
@@ -121,6 +132,7 @@ export class OverviewService {
         .leftJoin(Budget, 'b', 'b.id = bc."budgetId"')
         .where('t.userId = ANY(:userIds) AND t.amount < 0', { userIds })
         .andWhere('t.date >= :start AND t.date <= :end', { start, end })
+        .andWhere(group ? 't."isShared" = true' : 'TRUE')
         .andWhere('t."isSavingsDeposit" = false')
         .andWhere("(b.type IS NULL OR b.type <> 'savings')")
         .groupBy('t.userId')
@@ -153,7 +165,7 @@ export class OverviewService {
   ) {
     const period = await this.resolvePeriod(userId, periodQuery);
     const { start, end } = period;
-    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+    const userIds = [userId];
     const rates = await this.family.ratesFor?.(userId, userIds);
     let byCat: Array<{ name: string; value: number }>;
 
@@ -223,15 +235,28 @@ export class OverviewService {
     userId: number,
     limit: number,
     periodQuery: DashboardPeriodQuery = {},
+    scope: DashboardScope = 'personal',
   ): Promise<RecentSummary> {
     const period = await this.resolvePeriod(userId, periodQuery);
-    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+    const group = isGroupScope(scope);
+    const userIds = group ? await this.groupIds(userId) : [userId];
     const rates = await this.family.ratesFor?.(userId, userIds);
 
     if (!rates || !needsConversion(rates)) {
       const [aggregate, { transactions }] = await Promise.all([
-        this.repo.getAggregate(userIds, period.start, period.end),
-        this.txRepo.findAndCount({ offset: 0, limit, userId, userIds }),
+        this.repo.getAggregate(
+          userIds,
+          period.start,
+          period.end,
+          group,
+        ),
+        this.txRepo.findAndCount({
+          offset: 0,
+          limit,
+          userId,
+          userIds,
+          sharedOnly: group,
+        }),
       ]);
       return { transactions, aggregate };
     }
@@ -242,8 +267,15 @@ export class OverviewService {
         userIds,
         period.start,
         period.end,
+        group,
       ),
-      this.txRepo.findAndCount({ offset: 0, limit, userId, userIds }),
+      this.txRepo.findAndCount({
+        offset: 0,
+        limit,
+        userId,
+        userIds,
+        sharedOnly: group,
+      }),
     ]);
     const income = buckets.reduce(
       (sum, bucket) => sum + bucket.income * rateOf(bucket.userId),

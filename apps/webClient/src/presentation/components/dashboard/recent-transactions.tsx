@@ -19,6 +19,7 @@ import {
   Activity,
 } from "@presentation/components/ui/animated-icons";
 import { AnimatedNumber } from "@presentation/components/ui/animated-number";
+import { TransactionTypeBadge } from "@presentation/components/ui/transaction-type-badge";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { RoutePaths } from "@presentation/utils/routes";
 import { useTranslation } from "react-i18next";
@@ -123,7 +124,10 @@ export function RecentTransactions() {
                       <IconComponent className={`h-5 w-5 ${color}`} />
                     </div>
                     <div>
-                      <p className="font-medium">{transaction.description}</p>
+                      <div className="flex items-center gap-2">
+                        <TransactionTypeBadge amount={transaction.amount} />
+                        <p className="font-medium">{transaction.description}</p>
+                      </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {transaction.category} •{" "}
                         {new Date(transaction.date).toLocaleDateString(locale, {

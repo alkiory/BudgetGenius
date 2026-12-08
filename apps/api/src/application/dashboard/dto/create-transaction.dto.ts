@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsDateString,
   IsNotEmpty,
   IsNumber,
@@ -44,6 +45,10 @@ export class CreateTransactionDto {
   @IsOptional()
   @IsString()
   recurrence?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isShared?: boolean;
 
   @CreateDateColumn({ type: 'timestamp' })
   createdAt: Date;

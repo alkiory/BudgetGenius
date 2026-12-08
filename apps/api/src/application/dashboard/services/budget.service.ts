@@ -28,6 +28,7 @@ import { User } from '@domain/user/user.entity';
 import { Transaction } from '@domain/dashboard/transaction.entity';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { FamilyScopeService } from '@application/group/family-scope.service';
+import { DashboardScope, isGroupScope } from './dashboard-scope';
 import { GroupEventsService } from '@application/group/group-events.service';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { ContributeSavingsDto } from '../dto/contribute-savings.dto';
@@ -106,8 +107,16 @@ export class BudgetService {
       updatedAt: new Date(),
     });
 
+    // Same rule as a movement: the family switch answers only when the form
+    // left the question open.
+    const isShared =
+      dto.isShared ??
+      (await this.family.sharesNewItemsByDefault?.(userId, 'budgets')) ??
+      false;
+
     const created = await this.repo.createBudget({
       ...dto,
+      isShared,
       type: budgetType,
       goalKey: dto.goalKey ?? null,
       totalSpent,
@@ -318,22 +327,24 @@ export class BudgetService {
     }
   }
 
-  async getBudgets(userId: number): Promise<Array<OwnedRow<Budget>>> {
+  async getBudgets(
+    userId: number,
+    scope: DashboardScope = 'personal',
+  ): Promise<Array<OwnedRow<Budget>>> {
     const user = await this.userRepo.findById(userId);
 
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    // Two lists, because the flags are independent: which budgets are shown
-    // and whose ledger rows feed their progress. A member who publishes
-    // budgets but keeps transactions private shows their allocations and
-    // manual baselines, never the spending behind them.
-    const [budgetUserIds, transactionUserIds] = await Promise.all([
-      this.family.visibleUserIds(userId, 'budgets'),
-      this.family.visibleUserIds(userId, 'transactions'),
-    ]);
-    const budgets = await this.repo.findByUsers(budgetUserIds);
+    // The budgets page is the caller's own plan. The family panel lists the
+    // budgets a member published, and their progress is fed by the same
+    // members' entries — the two surfaces never mix again.
+    const group = isGroupScope(scope);
+    const groupIds = group ? await this.family.groupMemberIds(userId) : [];
+    const budgetUserIds = groupIds.length ? groupIds : [userId];
+    const transactionUserIds = budgetUserIds;
+    const budgets = await this.repo.findByUsers(budgetUserIds, group);
 
     if (budgets.length === 0) {
       return [];
@@ -945,9 +956,23 @@ export class BudgetService {
     }
   }
 
+  /**
+   * Budgets the caller may reach on the contribution path: their own plus the
+   * ones the family published. The group panel and this check share the
+   * `isShared` rule, so what a member can open is exactly what they may add an
+   * expense to — there is no second, invisible list of "shared budgets".
+   */
   private async visibleBudgetsFor(userId: number): Promise<Budget[]> {
-    const visibleUserIds = await this.family.visibleUserIds(userId, 'budgets');
-    return (await this.repo.findByUsers(visibleUserIds)) ?? [];
+    const groupIds = (await this.family.groupMemberIds?.(userId)) ?? [];
+    const [own, shared] = await Promise.all([
+      this.repo.findByUsers([userId]),
+      groupIds.length ? this.repo.findByUsers(groupIds, true) : [],
+    ]);
+    const byId = new Map<number, Budget>();
+    for (const budget of [...(own ?? []), ...(shared ?? [])]) {
+      byId.set(Number(budget.id), budget);
+    }
+    return [...byId.values()];
   }
 
   /**
@@ -1007,7 +1032,13 @@ export class BudgetService {
       );
     }
 
-    const visibleUserIds = await this.family.visibleUserIds(userId, 'budgets');
+    // The category is written through a WHERE scoped to the owners the member
+    // may reach: their own, the budget's owner (the row being written), and
+    // every group member whose budget is published.
+    const groupIds = (await this.family.groupMemberIds?.(userId)) ?? [];
+    const visibleUserIds = [
+      ...new Set([userId, ownerId, ...groupIds]),
+    ];
     const updated = await this.repo.contributeToBudgetCategory(
       dto.id,
       visibleUserIds,

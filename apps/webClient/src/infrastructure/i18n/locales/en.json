@@ -186,8 +186,11 @@
     "budgetProgress": "Budget Progress",
     "monthPace": {
       "title": "Month pace",
-      "subtitle": "How the month is tracking against your active budgets.",
+      "subtitle": "How this month's spending is tracking against the spending budgets that fall inside it. Savings goals are not included.",
       "info": {
+        "open": "What month pace measures",
+        "scope": "Only spending budgets count —yours or shared with you— and only the part that falls inside this month. Savings goals are not part of it.",
+        "detailsLink": "See the full detail in Budgets",
         "method": "Compares the month's spending (the same figure as Total expenses) with the part of your spending budgets that falls inside this month.",
         "spent": "Spending for the current month. It is the same amount as Total expenses and excludes contributions to savings goals.",
         "budget": "The part of your spending budgets that falls inside this month. A yearly budget contributes its proportional daily share.",
@@ -210,7 +213,7 @@
       "askFinny": "Ask Finny",
       "finnyPrompt": "How is my month going? I have spent {{spent}} of {{budget}} budgeted, {{days}} days are left and the projected close is {{projected}}.",
       "emptyTitle": "No active budget this month",
-      "emptyBody": "Create a spending budget to follow how the month is tracking.",
+      "emptyBody": "Create a spending budget to follow how the month is tracking. Savings goals are not part of this calculation.",
       "createBudget": "Create budget"
     },
     "expenseBreakdown": "Expense Breakdown",
@@ -236,6 +239,8 @@
     "addMovement": "Record a movement"
   },
   "transactions": {
+    "shareWithGroup": "Share with family",
+    "shareWithGroupHint": "It will appear in the family panel. Your personal panel is unchanged.",
     "title": "Transactions",
     "member": "Member",
     "description": "Description",
@@ -302,12 +307,24 @@
     "Annually": "Annually"
   },
   "budgets": {
+    "shareWithGroup": "Share with family",
+    "shareWithGroupHint": "The family can see this budget and its spending. Only you can edit it.",
     "sharedBy": "Shared by {{name}}",
     "ownerOnlyHint": "Only {{owner}} can edit or delete this budget. You can still add expenses.",
     "ownerOnlyHintGeneric": "Only the creator can edit or delete this budget. You can still add expenses.",
     "ownerOnlyAction": "You do not have permission to edit or delete this budget: only the person who created it can. You can still add expenses.",
     "title": "Budgets",
     "description": "Plan your spending and savings goals in one place.",
+    "monthPaceDetail": {
+      "title": "How month pace is calculated",
+      "intro": "The dashboard compares this month's spending with the part of your spending budgets that belongs to these days. This is the full detail.",
+      "spent": "<highlight>Month spending:</highlight> the expenses recorded this month, including the movements your family shares with you. Income and contributions to savings goals do not count.",
+      "proportional": "<highlight>Month budget:</highlight> a monthly budget contributes its whole limit; a yearly one, its daily share (31/365 in December); one that starts or ends mid-month, only the days that overlap.",
+      "projection": "<highlight>Projected close:</highlight> spending is divided by the days elapsed and multiplied by the days in the month. It is a linear projection, not a forecast.",
+      "savings": "<highlight>Savings goals never count:</highlight> their progress is a target, not a spending limit.",
+      "shared": "Only the budgets and movements you can see are added. What someone else keeps private stays out, and amounts in another currency are converted into yours.",
+      "backToDashboard": "Back to the dashboard"
+    },
     "createBudget": "Create Budget",
     "editBudget": "Edit Budget",
     "createSuccess": "Budget created successfully",
@@ -780,7 +797,24 @@
     "saving": "Saving…",
     "cancel": "Cancel"
   },
+  "groupDashboard": {
+    "title": "Family panel",
+    "description": "What you and {{family}} share. Only the movements and budgets marked as shared appear here.",
+    "descriptionNoFamily": "The movements and budgets its members mark as shared will appear here.",
+    "notInGroupTitle": "You are not in a family yet",
+    "notInGroupBody": "Create a family or join one with a code to see what its members share here.",
+    "notInGroupCta": "Go to Family",
+    "howToShare": "Tick “Share with family” when you create a movement or a budget to list it here. Your personal panel keeps showing only your own.",
+    "sharedTransactions": "Shared movements",
+    "sharedTransactionsHint": "Everything the family marked as shared, newest first.",
+    "noSharedTransactions": "The family has no shared movements yet.",
+    "showingRange": "Showing {{from}}–{{to}} of {{total}}",
+    "sharedBudgets": "Shared budgets",
+    "sharedBudgetsHint": "Open one to see its categories and add an expense. Only its creator can change its structure.",
+    "noSharedBudgets": "The family has no shared budgets yet."
+  },
   "sidebar": {
+    "groupDashboard": "Family panel",
     "family": "Family",
     "investments": "Investments",
     "savings": "Savings",
@@ -923,9 +957,9 @@
     "sharingTitle": "What you share",
     "sharingDescription": "Only what each person turns on is visible. You can change it at any time.",
     "shareTransactionsLabel": "My transactions",
-    "shareTransactionsHint": "Your income and expenses add to the shared dashboard.",
+    "shareTransactionsHint": "Sets the default for “Share with family” when you create a movement. Nothing already saved changes.",
     "shareBudgetsLabel": "My budgets",
-    "shareBudgetsHint": "Your budgets appear in the list, with or without their spending.",
+    "shareBudgetsHint": "Sets the default for “Share with family” when you create a budget. Nothing already saved changes.",
     "sharingSaved": "Visibility updated.",
     "inviteTitle": "Invite someone",
     "inviteDescription": "A one-use code, valid for seven days.",

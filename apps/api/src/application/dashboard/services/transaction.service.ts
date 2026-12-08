@@ -15,6 +15,7 @@ import { ImportTransactionItemDto } from '../dto/import-transactions.dto';
 import { FamilyScopeService } from '@application/group/family-scope.service';
 import { GroupEventsService } from '@application/group/group-events.service';
 import { TransactionExportFilters } from '@domain/dashboard/transaction-export-filters';
+import { DashboardScope, isGroupScope } from './dashboard-scope';
 
 /**
  * Money is stored with two decimals. Historical rows written by the
@@ -82,11 +83,20 @@ export class TransactionService {
       explicitId: dto.budgetCategoryId,
     });
 
+    // The family panel is driven by this per-row flag. When the caller did not
+    // decide in the form, their "share my transactions" switch answers for
+    // them — the switch seeds new rows, it never rewrites old ones.
+    const isShared =
+      dto.isShared ??
+      (await this.family.sharesNewItemsByDefault?.(userId, 'transactions')) ??
+      false;
+
     // Normalize `recurrence` so the built object fully satisfies the entity's
     // nullable column contract — `Omit<Transaction, 'id'>` requires the field
     // (it can be `null`, but not `undefined`).
     const transaction = {
       ...dto,
+      isShared,
       budgetCategoryId,
       amount: roundToCents(dto.amount),
       recurrence: dto.recurrence ?? null,
@@ -267,11 +277,13 @@ export class TransactionService {
     offset,
     limit,
     type,
+    scope = 'personal',
   }: {
     userId: number;
     offset: number;
     limit: number;
     type?: 'income' | 'expense';
+    scope?: DashboardScope;
   }) {
     // Verify user exists — `findById` returns null if not found
     const user = await this.userRepo.findById(userId);
@@ -279,9 +291,11 @@ export class TransactionService {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
-    // The ledger the caller is allowed to list: their own rows plus the ones
-    // their family published. Private members never enter the query.
-    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+    // The personal ledger is the caller's own rows. The family panel reads
+    // the members' rows, narrowed to the ones they published, so a private
+    // movement never shows up in somebody else's list.
+    const group = isGroupScope(scope);
+    const userIds = await this.readScopeUserIds(userId, scope);
 
     // Query the database directly instead of relying on an eager-loaded relation.
     // Phase 3 (T3.3): forward the optional `type` filter to the repository,
@@ -294,6 +308,7 @@ export class TransactionService {
       userId,
       userIds,
       type,
+      sharedOnly: group,
     });
 
     // The list can mix rows saved in other members' currencies. The reader
@@ -320,20 +335,38 @@ export class TransactionService {
    * transactions page applies in the browser. Used by the export so the file
    * matches the table on screen (same family visibility, same criteria).
    */
+  /**
+   * The accounts a read covers: the family's when asking for the group panel,
+   * the caller alone otherwise (and when the family cannot be resolved).
+   */
+  private async readScopeUserIds(
+    userId: number,
+    scope: DashboardScope,
+  ): Promise<number[]> {
+    if (!isGroupScope(scope)) return [userId];
+    const groupIds = await this.family.groupMemberIds(userId);
+    return groupIds.length ? groupIds : [userId];
+  }
+
   async getTransactionsForExport(
     userId: number,
     filters: TransactionExportFilters,
+    scope: DashboardScope = 'personal',
   ) {
     const user = await this.userRepo.findById(userId);
     if (!user) {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
-    const userIds = await this.family.visibleUserIds(userId, 'transactions');
+    // The file mirrors the surface that asked for it: a personal export is
+    // the caller's own ledger, a family one is the members' published rows.
+    const group = isGroupScope(scope);
+    const userIds = await this.readScopeUserIds(userId, scope);
 
     const rows = await this.transactionRepo.findForExport({
-      userIds: userIds.length ? userIds : [userId],
+      userIds,
       filters,
+      sharedOnly: group,
     });
 
     // Keep the exported file in the same unit as the table. Otherwise a

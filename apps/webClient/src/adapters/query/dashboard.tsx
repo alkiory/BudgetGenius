@@ -2,6 +2,7 @@ import { HttpBudgetRepository } from "@adapters/http/budget.repository";
 import { HttpDashboardRepository } from "@adapters/http/dashboard.repository";
 import { HttpTransactionRepository } from "@adapters/http/transaction.repository";
 import { Budget } from "@domain/dashboard/budgets/budget.entity";
+import { DashboardScope } from "@domain/dashboard/dashboard.repository";
 import {
   QueryParam,
   SavingsContributionInput,
@@ -18,10 +19,10 @@ import {
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 1000 * 60 * 5;
 
-export const useFetchDashboard = () => {
+export const useFetchDashboard = (scope?: DashboardScope) => {
   return useQuery({
-    queryKey: ["dashboard"],
-    queryFn: HttpDashboardRepository.getAll,
+    queryKey: ["dashboard", scope ?? "personal"],
+    queryFn: () => HttpDashboardRepository.getAll(scope),
     // Invalidation after a mutation must keep the current figures on screen
     // until the new ones arrive; otherwise the page falls back to its skeleton
     // and the totals are repainted instead of counted to their new value.
@@ -46,12 +47,17 @@ export const useFetchTransactions = (
   offset: number,
   limit: number,
   type?: TransactionTypeFilter,
+  scope?: "personal" | "group",
 ) => {
   return useQuery({
-    queryKey: type
-      ? ["transactions", offset, limit, type]
-      : ["transactions", offset, limit],
-    queryFn: () => HttpTransactionRepository.getAll(offset, limit, type),
+    queryKey: [
+      "transactions",
+      offset,
+      limit,
+      ...(type ? [type] : []),
+      ...(scope ? [scope] : []),
+    ],
+    queryFn: () => HttpTransactionRepository.getAll(offset, limit, type, scope),
     placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
@@ -59,10 +65,10 @@ export const useFetchTransactions = (
   });
 };
 
-export const useFetchBudgets = () => {
+export const useFetchBudgets = (scope?: DashboardScope) => {
   return useQuery({
-    queryKey: ["budgets"],
-    queryFn: HttpBudgetRepository.getAll,
+    queryKey: ["budgets", scope ?? "personal"],
+    queryFn: () => HttpBudgetRepository.getAll(scope),
     placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,

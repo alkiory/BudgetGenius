@@ -26,6 +26,29 @@ const rows = [
   },
 ];
 
+/**
+ * The visible text of the PDF. PDFKit deflates its streams and writes each
+ * line as hex chunks interleaved with kerning numbers (`[<4d79> 20 <...>] TJ`),
+ * so both layers are undone here.
+ */
+function pdfText(buffer: Buffer): string {
+  const raw = buffer.toString('latin1');
+  const hexToText = (_: string, hex: string) =>
+    Buffer.from(hex, 'hex').toString('latin1');
+
+  return raw
+    .replace(/stream\r?\n([\s\S]*?)endstream/g, (_: string, body: string) => {
+      try {
+        return inflateSync(Buffer.from(body, 'latin1')).toString('latin1');
+      } catch {
+        return body;
+      }
+    })
+    .replace(/\[([^\]]*)\]\s*TJ/g, (_: string, line: string) =>
+      line.replace(/<([0-9a-fA-F]+)>/g, hexToText).replace(/-?\d+(\.\d+)?/g, ''),
+    );
+}
+
 async function setup() {
   const transactionService = {
     getTransactionsForExport: jest.fn().mockResolvedValue(rows),
@@ -65,6 +88,7 @@ describe('TransactionExportService', () => {
     expect(transactionService.getTransactionsForExport).toHaveBeenCalledWith(
       USER_ID,
       filters,
+      'personal',
     );
     expect(payload.filename).toMatch(/^transactions-\d{4}-\d{2}-\d{2}\.xlsx$/);
     expect(payload.contentType).toBe(
@@ -131,6 +155,29 @@ describe('TransactionExportService', () => {
       expect(content).not.toContain('NaN');
       index = raw.indexOf('stream', end + 'endstream'.length);
     }
+  });
+
+  it('forwards the family scope and names the shared ledger in the footer', async () => {
+    const { service, transactionService } = await setup();
+
+    const payload = await service.export(USER_ID, {}, 'pdf', 'en-US', 'group');
+
+    expect(transactionService.getTransactionsForExport).toHaveBeenCalledWith(
+      USER_ID,
+      {},
+      'group',
+    );
+    // The footer is the only place the file says where the rows came from; a
+    // family download must not claim they are the reader's own movements.
+    expect(pdfText(payload.buffer)).toContain('shared');
+  });
+
+  it('keeps the personal footer on a personal export', async () => {
+    const { service } = await setup();
+
+    const payload = await service.export(USER_ID, {}, 'pdf', 'en-US');
+
+    expect(pdfText(payload.buffer)).not.toContain('shared');
   });
 
   it('renders a PDF scoped to the user currency', async () => {

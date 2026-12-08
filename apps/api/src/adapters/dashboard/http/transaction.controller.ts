@@ -192,6 +192,13 @@ export class TransactionController {
     enum: ['income', 'expense'],
     example: 'income',
   })
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    enum: ['personal', 'group'],
+    description:
+      'personal (default) lists the caller\'s own rows; group lists the rows a family member published.',
+  })
   @ApiResponse({
     status: 200,
     description: 'Transactions retrieved successfully',
@@ -223,6 +230,7 @@ export class TransactionController {
     @Query('offset') offset = 0,
     @Query('limit') limit = 50,
     @Query('type') type?: 'income' | 'expense',
+    @Query('scope') scope?: string,
   ) {
     const userId = req.user.userId;
     return this.transactionService.getTransactionsByUser({
@@ -230,13 +238,15 @@ export class TransactionController {
       offset,
       limit,
       type,
+      scope: scope === 'group' ? 'group' : 'personal',
     });
   }
   /**
    * Downloads the ledger as PDF or Excel, narrowed by the same filters the
    * transactions table applies in the browser (inclusive dates, category
-   * names, signed amount bounds). Rows follow the family visibility rules of
-   * the list; the user id always comes from the JWT.
+   * names, signed amount bounds). `scope` picks which ledger the rows come
+   * from, exactly like the list: the caller's own by default, the family's
+   * published rows for `group`. The user id always comes from the JWT.
    */
   @Get('export')
   @ApiOperation({
@@ -254,6 +264,13 @@ export class TransactionController {
   @ApiQuery({ name: 'minAmount', required: false, type: Number })
   @ApiQuery({ name: 'maxAmount', required: false, type: Number })
   @ApiQuery({ name: 'type', required: false, enum: ['income', 'expense'] })
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    enum: ['personal', 'group'],
+    description:
+      'personal (default) exports the caller\'s rows; group exports the family\'s published ones.',
+  })
   @ApiResponse({
     status: 200,
     description: 'Binary file stream (Content-Disposition: attachment)',
@@ -270,6 +287,7 @@ export class TransactionController {
     @Query('minAmount') minAmount?: string,
     @Query('maxAmount') maxAmount?: string,
     @Query('type') type?: string,
+    @Query('scope') scope?: string,
   ): Promise<void> {
     const normalized = (format ?? '').toLowerCase() as ExportFormat;
     if (normalized !== 'pdf' && normalized !== 'excel') {
@@ -326,6 +344,7 @@ export class TransactionController {
       },
       normalized,
       locale,
+      scope === 'group' ? 'group' : 'personal',
     );
 
     res.setHeader('Content-Type', payload.contentType);

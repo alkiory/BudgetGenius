@@ -13,10 +13,12 @@ import { ConfirmModal } from "@presentation/components/modal/confirm-modal";
 import { ListChecks, Plus } from "@presentation/components/ui/animated-icons";
 import { Button } from "@presentation/components/ui/button";
 import { PageHeader } from "@presentation/components/ui/page-header";
+import { RoutePaths } from "@presentation/utils/routes";
 import { errorToast, successToast } from "@presentation/utils/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 export default function BudgetsPage() {
   const { t } = useTranslation();
@@ -154,6 +156,51 @@ export default function BudgetsPage() {
           )}
         </div>
       </div>
+
+      {/*
+        The dashboard card gives the hint; the whole rule lives here so the
+        card can stay short and the reader can audit the number in one place.
+        `scroll-mt` keeps the heading visible when a bubble links to the anchor.
+      */}
+      <section
+        id="ritmo-del-mes"
+        className="glass-panel scroll-mt-24 rounded-xl p-6"
+      >
+        <h2 className="text-lg font-semibold">
+          {t("budgets.monthPaceDetail.title")}
+        </h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {t("budgets.monthPaceDetail.intro")}
+        </p>
+        <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          {(
+            [
+              "spent",
+              "proportional",
+              "projection",
+              "savings",
+              "shared",
+            ] as const
+          ).map((key) => (
+            <li key={key}>
+              <Trans
+                i18nKey={`budgets.monthPaceDetail.${key}`}
+                components={{
+                  highlight: (
+                    <strong className="font-semibold text-slate-900 dark:text-slate-100" />
+                  ),
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+        <Link
+          to={`${RoutePaths.App}/${RoutePaths.Dashboard}`}
+          className="mt-4 inline-flex text-sm font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
+        >
+          {t("budgets.monthPaceDetail.backToDashboard")}
+        </Link>
+      </section>
 
       <BudgetModal
         isOpen={isModalOpen}

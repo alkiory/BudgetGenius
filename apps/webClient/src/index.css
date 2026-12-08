@@ -47,9 +47,10 @@ html {
   --neutral: 15 23 42;
   --neutral-50: 241 245 249;
 
-  /* Finny's launcher and the cookie notice share one edge: the notice sits on
-     top of the launcher, so moving Finny moves the notice with it. The launcher
-     is 3rem tall; the notice adds its own 0.5rem of air above that. */
+  /* Mobile bottom-right floating stack (menu 3rem, quick-add 3.5rem, Finny
+     3rem, plus the cookie notice above Finny). */
+  --floating-menu-bottom: max(env(safe-area-inset-bottom), 1rem);
+  --floating-quick-add-bottom: calc(max(env(safe-area-inset-bottom), 1rem) + 4rem);
   --floating-finny-bottom: calc(max(env(safe-area-inset-bottom), 1rem) + 9rem);
   --floating-stack-top: calc(var(--floating-finny-bottom) + 3rem);
 }

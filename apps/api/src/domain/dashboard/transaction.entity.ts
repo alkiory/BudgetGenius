@@ -58,6 +58,11 @@ export class Transaction {
   @Column({ type: 'boolean', default: false })
   isSavingsDeposit: boolean;
 
+  // Optional in the type so the many fixtures and partial reads that predate
+  // the column keep compiling; the column itself is NOT NULL with a default.
+  @Column({ type: 'boolean', default: false, nullable: false })
+  isShared?: boolean;
+
   /**
    * Receipt of the import that created this row (`NULL` for rows typed in by
    * hand). Kept on the row so a replayed upload can tell which of its rows are

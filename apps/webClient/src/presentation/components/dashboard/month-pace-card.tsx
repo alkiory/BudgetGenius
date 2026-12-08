@@ -6,6 +6,7 @@ import {
   Sparkles,
 } from "@presentation/components/ui/animated-icons";
 import { AnimatedNumber } from "@presentation/components/ui/animated-number";
+import { InfoBubble } from "@presentation/components/ui/info-bubble";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { openFinny } from "@presentation/utils/finny-events";
 import {
@@ -167,7 +168,23 @@ export function MonthPaceCard({ monthSpent }: { monthSpent: number }) {
             <h2 className="text-lg font-semibold">
               {t("dashboard.monthPace.title")}
             </h2>
-            <InfoHint text={t("dashboard.monthPace.info.method")} />
+            <InfoBubble
+              label={t("dashboard.monthPace.info.method")}
+              triggerLabel={t("dashboard.monthPace.info.open")}
+            >
+              <span className="block font-semibold text-slate-800 dark:text-slate-100">
+                {t("dashboard.monthPace.info.scope")}
+              </span>
+              <span className="mt-1 block">
+                {t("dashboard.monthPace.info.method")}
+              </span>
+              <Link
+                to={`${RoutePaths.App}/${RoutePaths.Budgets}#ritmo-del-mes`}
+                className="mt-2 inline-flex font-semibold text-teal-700 hover:underline dark:text-teal-300"
+              >
+                {t("dashboard.monthPace.info.detailsLink")}
+              </Link>
+            </InfoBubble>
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {t("dashboard.monthPace.subtitle")}

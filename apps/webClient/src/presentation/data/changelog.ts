@@ -67,9 +67,33 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.37",
+    date: "2026-12-08",
+    highlight: true,
+    title: {
+      en: "Your family now has its own panel",
+      es: "Tu familia ya tiene su propio panel",
+    },
+    description: {
+      en: "Your panel shows your numbers and only your numbers again: joining a family no longer mixes anyone else's movements into your totals, and Informes reads only your own ledger too. When you belong to a family, a Family panel appears in the menu with what its members share: every movement they marked, not just the latest three, and their budgets, which you can open to add an expense. Tick Share with family when you create a budget or a movement and it appears there, and only there; the switches in the family panel decide what that box starts as for new entries. You can also download the whole shared history as PDF or Excel from that panel, with a column that names the member each movement belongs to.",
+      es: "Tu panel vuelve a mostrar tus números y solo los tuyos: entrar en una familia ya no mezcla los movimientos de nadie más en tus totales, e Informes también lee solo tus movimientos. Cuando perteneces a una familia, aparece un Panel de la familia en el menú con lo que comparten sus miembros: todos los movimientos que marcaron, no solo los tres últimos, y sus presupuestos, que puedes abrir para añadir un gasto. Marca «Compartir con la familia» al crear un presupuesto o un movimiento y aparecerá ahí, y solo ahí; los interruptores del panel de familia deciden con qué valor empieza esa casilla en lo nuevo. Además puedes descargar todo el historial compartido en PDF o Excel desde ese panel, con una columna que dice de qué miembro es cada movimiento.",
+    },
+  },
+  {
+    version: "1.36",
+    date: "2026-12-07",
+    title: {
+      en: "Every movement says whether it is income or expense",
+      es: "Cada movimiento dice si es ingreso o gasto",
+    },
+    description: {
+      en: "The movements list and the recent movements card now label each line as Income or Expense, including the lines your family shares with you, so the type no longer depends on the colour or the plus sign. The month pace card also says what it measures: spending against the spending budgets that fall inside this month, yours or shared with you, and never your savings goals. Its info bubble opens with a tap as well as a mouse and links to the complete explanation in the Budgets page, where every rule is written out: which spending counts, how a yearly budget contributes its daily share, how the projected close is worked out, and what stays out.",
+      es: "La lista de movimientos y la tarjeta de movimientos recientes ahora etiquetan cada línea como Ingreso o Gasto, también las que tu familia comparte contigo, así que el tipo ya no depende del color ni del signo. La tarjeta de ritmo del mes también aclara qué mide: el gasto frente a los presupuestos de gasto que caen en este mes, tuyos o compartidos contigo, y nunca tus metas de ahorro. Su nube informativa se abre con un toque además de con el ratón y lleva a la explicación completa en la página de Presupuestos, donde queda escrito cada criterio: qué gasto cuenta, cómo aporta un presupuesto anual su parte diaria, cómo se calcula el cierre estimado y qué queda fuera.",
+    },
+  },
+  {
     version: "1.35",
     date: "2026-12-07",
-    highlight: true,
     title: {
       en: "Finny gets out of your way",
       es: "Finny deja de estorbar",

@@ -433,9 +433,12 @@ export class TransactionRepository {
   async findForExport({
     userIds,
     filters,
+    sharedOnly = false,
   }: {
     userIds: number[];
     filters: TransactionExportFilters;
+    /** Family panel: only the rows its owner published to the family. */
+    sharedOnly?: boolean;
   }) {
     const qb = this.repo
       .createQueryBuilder('transaction')
@@ -444,6 +447,10 @@ export class TransactionRepository {
       .where('transaction.userId IN (:...userIds)', { userIds })
       .orderBy('transaction.date', 'DESC')
       .addOrderBy('transaction.id', 'DESC');
+
+    if (sharedOnly) {
+      qb.andWhere('transaction.isShared = true');
+    }
 
     if (filters.type === 'income') {
       qb.andWhere('transaction.amount > 0');
@@ -505,6 +512,7 @@ export class TransactionRepository {
       recurrence,
       budgetCategoryId,
       isSavingsDeposit,
+      isShared,
     } = data;
     // findOneOrFail with the userId where-clause: throws
     // EntityNotFoundError if the row does not belong to the user — the
@@ -534,6 +542,9 @@ export class TransactionRepository {
     }
     if (isSavingsDeposit !== undefined) {
       transaction.isSavingsDeposit = isSavingsDeposit;
+    }
+    if (isShared !== undefined) {
+      transaction.isShared = isShared;
     }
     await this.repo.save(transaction);
     return transaction;
@@ -574,26 +585,31 @@ export class TransactionRepository {
     userId,
     userIds,
     type,
+    sharedOnly,
   }: {
     offset: number;
     limit: number;
     userId: number;
     userIds?: number[];
     type?: 'income' | 'expense';
+    /** Group panel: only rows its owner published to the family. */
+    sharedOnly?: boolean;
   }) {
     // Phase 3 (T3.3): apply a sign-convention where-clause only when the
     // controller forwarded an explicit `type` filter. Omitting the key
     // when `type` is undefined preserves every existing caller's
     // behavior (transactionPage passes no `type` and expects the full
     // unfiltered list).
-    const where: Record<string, unknown> = {
+    const baseWhere: Record<string, unknown> = {
       user: { id: In(userIds?.length ? userIds : [userId]) },
     };
     if (type === 'income') {
-      where.amount = MoreThan(0);
+      baseWhere.amount = MoreThan(0);
     } else if (type === 'expense') {
-      where.amount = LessThan(0);
+      baseWhere.amount = LessThan(0);
     }
+
+    const where = sharedOnly ? { ...baseWhere, isShared: true } : baseWhere;
 
     const [rows, total] = await this.repo.findAndCount({
       where,
@@ -618,6 +634,7 @@ export class TransactionRepository {
         amount: true,
         recurrence: true,
         isSavingsDeposit: true,
+        isShared: true,
         importReceiptId: true,
         importSourceKey: true,
         createdAt: true,
