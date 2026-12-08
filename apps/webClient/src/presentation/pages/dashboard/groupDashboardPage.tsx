@@ -36,7 +36,10 @@ export default function GroupDashboardPage() {
       <div className="space-y-6">
         <PageHeader
           title={t("groupDashboard.title")}
-          description={t("groupDashboard.description")}
+          // The shared copy interpolates the family name, which does not exist
+          // for this account; a separate string keeps the placeholder from
+          // reaching the screen.
+          description={t("groupDashboard.descriptionNoFamily")}
         />
         <div className="glass-panel space-y-3 rounded-xl p-6">
           <p className="font-medium">{t("groupDashboard.notInGroupTitle")}</p>

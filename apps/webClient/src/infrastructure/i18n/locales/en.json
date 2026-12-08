@@ -239,8 +239,8 @@
     "addMovement": "Record a movement"
   },
   "transactions": {
-    "shareWithGroup": "Share with group",
-    "shareWithGroupHint": "It will appear in the group panel. Your personal panel is unchanged.",
+    "shareWithGroup": "Share with family",
+    "shareWithGroupHint": "It will appear in the family panel. Your personal panel is unchanged.",
     "title": "Transactions",
     "member": "Member",
     "description": "Description",
@@ -307,8 +307,8 @@
     "Annually": "Annually"
   },
   "budgets": {
-    "shareWithGroup": "Share with group",
-    "shareWithGroupHint": "The group can see this budget and its spending. Only you can edit it.",
+    "shareWithGroup": "Share with family",
+    "shareWithGroupHint": "The family can see this budget and its spending. Only you can edit it.",
     "sharedBy": "Shared by {{name}}",
     "ownerOnlyHint": "Only {{owner}} can edit or delete this budget. You can still add expenses.",
     "ownerOnlyHintGeneric": "Only the creator can edit or delete this budget. You can still add expenses.",
@@ -798,22 +798,23 @@
     "cancel": "Cancel"
   },
   "groupDashboard": {
-    "title": "Group panel",
+    "title": "Family panel",
     "description": "What you and {{family}} share. Only the movements and budgets marked as shared appear here.",
-    "notInGroupTitle": "You are not in a group yet",
-    "notInGroupBody": "Create a group or join one with a code to see what its members share here.",
+    "descriptionNoFamily": "The movements and budgets its members mark as shared will appear here.",
+    "notInGroupTitle": "You are not in a family yet",
+    "notInGroupBody": "Create a family or join one with a code to see what its members share here.",
     "notInGroupCta": "Go to Family",
-    "howToShare": "Tick “Share with group” when you create a movement or a budget to list it here. Your personal panel keeps showing only your own.",
+    "howToShare": "Tick “Share with family” when you create a movement or a budget to list it here. Your personal panel keeps showing only your own.",
     "sharedTransactions": "Shared movements",
-    "sharedTransactionsHint": "Everything the group marked as shared, newest first.",
-    "noSharedTransactions": "The group has no shared movements yet.",
+    "sharedTransactionsHint": "Everything the family marked as shared, newest first.",
+    "noSharedTransactions": "The family has no shared movements yet.",
     "showingRange": "Showing {{from}}–{{to}} of {{total}}",
     "sharedBudgets": "Shared budgets",
     "sharedBudgetsHint": "Open one to see its categories and add an expense. Only its creator can change its structure.",
-    "noSharedBudgets": "The group has no shared budgets yet."
+    "noSharedBudgets": "The family has no shared budgets yet."
   },
   "sidebar": {
-    "groupDashboard": "Group panel",
+    "groupDashboard": "Family panel",
     "family": "Family",
     "investments": "Investments",
     "savings": "Savings",
@@ -956,9 +957,9 @@
     "sharingTitle": "What you share",
     "sharingDescription": "Only what each person turns on is visible. You can change it at any time.",
     "shareTransactionsLabel": "My transactions",
-    "shareTransactionsHint": "Sets the default for “Share with group” when you create a movement. Nothing already saved changes.",
+    "shareTransactionsHint": "Sets the default for “Share with family” when you create a movement. Nothing already saved changes.",
     "shareBudgetsLabel": "My budgets",
-    "shareBudgetsHint": "Sets the default for “Share with group” when you create a budget. Nothing already saved changes.",
+    "shareBudgetsHint": "Sets the default for “Share with family” when you create a budget. Nothing already saved changes.",
     "sharingSaved": "Visibility updated.",
     "inviteTitle": "Invite someone",
     "inviteDescription": "A one-use code, valid for seven days.",

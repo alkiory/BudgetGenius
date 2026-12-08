@@ -239,8 +239,8 @@
     "addMovement": "Registrar un movimiento"
   },
   "transactions": {
-    "shareWithGroup": "Compartir con el grupo",
-    "shareWithGroupHint": "Aparecerá en el panel del grupo. Tu panel personal no cambia.",
+    "shareWithGroup": "Compartir con la familia",
+    "shareWithGroupHint": "Aparecerá en el panel de la familia. Tu panel personal no cambia.",
     "title": "Transacciones",
     "member": "Miembro",
     "description": "Descripción",
@@ -298,8 +298,8 @@
     }
   },
   "budgets": {
-    "shareWithGroup": "Compartir con el grupo",
-    "shareWithGroupHint": "El grupo podrá ver este presupuesto y sus gastos. Solo tú puedes editarlo.",
+    "shareWithGroup": "Compartir con la familia",
+    "shareWithGroupHint": "La familia podrá ver este presupuesto y sus gastos. Solo tú puedes editarlo.",
     "sharedBy": "Compartido por {{name}}",
     "ownerOnlyHint": "Solo {{owner}} puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
     "ownerOnlyHintGeneric": "Solo el creador puede editar o eliminar este presupuesto. Puedes seguir añadiendo gastos.",
@@ -798,22 +798,23 @@
     "cancel": "Cancelar"
   },
   "groupDashboard": {
-    "title": "Panel del grupo",
+    "title": "Panel de la familia",
     "description": "Lo que comparten {{family}} y tú. Aquí solo aparecen los movimientos y presupuestos marcados para compartir.",
-    "notInGroupTitle": "Todavía no estás en un grupo",
-    "notInGroupBody": "Crea un grupo o únete con un código para ver aquí lo que compartan sus miembros.",
+    "descriptionNoFamily": "Los movimientos y presupuestos que sus miembros marquen para compartir aparecerán aquí.",
+    "notInGroupTitle": "Todavía no perteneces a ninguna familia",
+    "notInGroupBody": "Crea una familia o únete con un código para ver aquí lo que compartan sus miembros.",
     "notInGroupCta": "Ir a Familia",
-    "howToShare": "Marca «Compartir con el grupo» al crear un movimiento o un presupuesto para que aparezca en este panel. Tu panel personal sigue mostrando solo lo tuyo.",
+    "howToShare": "Marca «Compartir con la familia» al crear un movimiento o un presupuesto para que aparezca en este panel. Tu panel personal sigue mostrando solo lo tuyo.",
     "sharedTransactions": "Movimientos compartidos",
-    "sharedTransactionsHint": "Todo lo que el grupo marcó para compartir, del más reciente al más antiguo.",
-    "noSharedTransactions": "Todavía no hay movimientos compartidos en el grupo.",
+    "sharedTransactionsHint": "Todo lo que la familia marcó para compartir, del más reciente al más antiguo.",
+    "noSharedTransactions": "Todavía no hay movimientos compartidos en la familia.",
     "showingRange": "Mostrando {{from}}–{{to}} de {{total}}",
     "sharedBudgets": "Presupuestos compartidos",
     "sharedBudgetsHint": "Ábrelo para ver sus categorías y añadir un gasto. Solo quien lo creó puede editar su estructura.",
-    "noSharedBudgets": "Todavía no hay presupuestos compartidos en el grupo."
+    "noSharedBudgets": "Todavía no hay presupuestos compartidos en la familia."
   },
   "sidebar": {
-    "groupDashboard": "Panel del grupo",
+    "groupDashboard": "Panel de la familia",
     "family": "Familia",
     "investments": "Inversiones",
     "savings": "Ahorros",
@@ -956,9 +957,9 @@
     "sharingTitle": "Qué compartes",
     "sharingDescription": "Solo se ve lo que cada persona activa. Puedes cambiarlo en cualquier momento.",
     "shareTransactionsLabel": "Mis transacciones",
-    "shareTransactionsHint": "Decide el valor inicial de «Compartir con el grupo» al crear un movimiento. Nada de lo ya guardado cambia.",
+    "shareTransactionsHint": "Decide el valor inicial de «Compartir con la familia» al crear un movimiento. Nada de lo ya guardado cambia.",
     "shareBudgetsLabel": "Mis presupuestos",
-    "shareBudgetsHint": "Decide el valor inicial de «Compartir con el grupo» al crear un presupuesto. Nada de lo ya guardado cambia.",
+    "shareBudgetsHint": "Decide el valor inicial de «Compartir con la familia» al crear un presupuesto. Nada de lo ya guardado cambia.",
     "sharingSaved": "Visibilidad actualizada.",
     "inviteTitle": "Invitar a alguien",
     "inviteDescription": "Un código de un solo uso, válido siete días.",
