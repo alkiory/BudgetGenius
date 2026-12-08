@@ -301,7 +301,7 @@ export function CardsPanel() {
                   type="button"
                   onClick={() => openEdit(card)}
                   aria-label={t("cards.editCard")}
-                  className="rounded-full p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                  className="shrink-0 rounded-full p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
@@ -309,7 +309,7 @@ export function CardsPanel() {
                   type="button"
                   onClick={() => handleDelete(card)}
                   aria-label={t("cards.deleteCard")}
-                  className="rounded-full p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                  className="shrink-0 rounded-full p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

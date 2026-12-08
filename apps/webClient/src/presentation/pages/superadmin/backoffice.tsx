@@ -35,7 +35,7 @@ export default function SuperAdminBackofficePage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
+        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
           <Building className="h-5 w-5" />
         </span>
         <div>
