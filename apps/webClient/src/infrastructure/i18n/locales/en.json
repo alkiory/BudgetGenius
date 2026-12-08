@@ -804,6 +804,10 @@
     "notInGroupBody": "Create a group or join one with a code to see what its members share here.",
     "notInGroupCta": "Go to Family",
     "howToShare": "Tick “Share with group” when you create a movement or a budget to list it here. Your personal panel keeps showing only your own.",
+    "sharedTransactions": "Shared movements",
+    "sharedTransactionsHint": "Everything the group marked as shared, newest first.",
+    "noSharedTransactions": "The group has no shared movements yet.",
+    "loadMore": "Load more ({{shown}} of {{total}})",
     "sharedBudgets": "Shared budgets",
     "sharedBudgetsHint": "Open one to see its categories and add an expense. Only its creator can change its structure.",
     "noSharedBudgets": "The group has no shared budgets yet."

@@ -340,7 +340,7 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
     expect(Number(contributed?.manualSpent)).toBe(10);
   });
 
-  it('same currency — overview, recent summary and reports agree', async () => {
+  it('same currency — the family panel and the caller\'s own report agree with the signs', async () => {
     const overview = await request(server())
       .get('/dashboard/overview?start=2026-12-01&end=2026-12-31&scope=group')
       .set('Authorization', `Bearer ${tokenB}`)
@@ -366,17 +366,38 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
     );
     expect(recentIncome?.amount).toBe(100);
 
-    const reports = await request(server())
+    // Informes keeps to the caller's own ledger: B owns nothing in December,
+    // so their report is empty while the dashboard above was not.
+    const reportsForB = await request(server())
       .get('/reports/overview?start=2026-12-01&end=2027-01-01')
       .set('Authorization', `Bearer ${tokenB}`)
       .expect(200);
 
-    const december = (
-      reports.body as Array<{ monthKey: string; income: number; expenses: number }>
+    const decemberForB = (
+      reportsForB.body as Array<{
+        monthKey: string;
+        income: number;
+        expenses: number;
+      }>
+    ).find((row) => row.monthKey === '2026-12');
+    expect(decemberForB?.income ?? 0).toBe(0);
+    expect(decemberForB?.expenses ?? 0).toBe(0);
+
+    const reportsForA = await request(server())
+      .get('/reports/overview?start=2026-12-01&end=2027-01-01')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .expect(200);
+
+    const decemberForA = (
+      reportsForA.body as Array<{
+        monthKey: string;
+        income: number;
+        expenses: number;
+      }>
     ).find((row) => row.monthKey === '2026-12');
 
-    expect(december?.income).toBe(100);
-    expect(december?.expenses).toBe(40);
+    expect(decemberForA?.income).toBe(100);
+    expect(decemberForA?.expenses).toBe(40);
   });
 
   it('different currency — B switches to USD (no history yet) and records the January pair', async () => {
@@ -437,17 +458,39 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
     expect(overview.body.expenses).toBe(40 * FIXED_RATE);
     expect(overview.body.balance).toBe(60 * FIXED_RATE);
 
-    const reports = await request(server())
+    // The family panel converts B's dollars; Informes reports them in B's own
+    // unit, and A's report stays empty for a month A did not write.
+    const reportsForB = await request(server())
+      .get('/reports/overview?start=2027-01-01&end=2027-02-01')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(200);
+
+    const januaryForB = (
+      reportsForB.body as Array<{
+        monthKey: string;
+        income: number;
+        expenses: number;
+      }>
+    ).find((row) => row.monthKey === '2027-01');
+
+    expect(januaryForB?.income).toBe(100);
+    expect(januaryForB?.expenses).toBe(40);
+
+    const reportsForA = await request(server())
       .get('/reports/overview?start=2027-01-01&end=2027-02-01')
       .set('Authorization', `Bearer ${tokenA}`)
       .expect(200);
 
-    const january = (
-      reports.body as Array<{ monthKey: string; income: number; expenses: number }>
+    const januaryForA = (
+      reportsForA.body as Array<{
+        monthKey: string;
+        income: number;
+        expenses: number;
+      }>
     ).find((row) => row.monthKey === '2027-01');
 
-    expect(january?.income).toBe(100 * FIXED_RATE);
-    expect(january?.expenses).toBe(40 * FIXED_RATE);
+    expect(januaryForA?.income ?? 0).toBe(0);
+    expect(januaryForA?.expenses ?? 0).toBe(0);
 
     // The author still reads their own numbers in their own unit and sign.
     const own = await request(server())

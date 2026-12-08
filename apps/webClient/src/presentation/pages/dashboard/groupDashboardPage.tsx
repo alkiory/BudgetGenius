@@ -4,7 +4,7 @@ import { useGetSettings } from "@adapters/query/userQuery";
 import { SharedBudgets } from "@presentation/components/dashboard/budgets/shared-budgets";
 import DashboardLoading from "@presentation/components/dashboard/dashboard-loading";
 import { OverviewCard } from "@presentation/components/dashboard/overview/overview-card";
-import { RecentTransactions } from "@presentation/components/dashboard/recent-transactions";
+import { SharedTransactions } from "@presentation/components/dashboard/shared-transactions";
 import { PageHeader } from "@presentation/components/ui/page-header";
 import { toCurrency } from "@presentation/utils/currencyService";
 import { APP_PATHS } from "@presentation/utils/routes";
@@ -74,7 +74,7 @@ export default function GroupDashboardPage() {
       </p>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <RecentTransactions scope="group" />
+        <SharedTransactions />
         <SharedBudgets />
       </div>
     </div>

@@ -804,6 +804,10 @@
     "notInGroupBody": "Crea un grupo o únete con un código para ver aquí lo que compartan sus miembros.",
     "notInGroupCta": "Ir a Familia",
     "howToShare": "Marca «Compartir con el grupo» al crear un movimiento o un presupuesto para que aparezca en este panel. Tu panel personal sigue mostrando solo lo tuyo.",
+    "sharedTransactions": "Movimientos compartidos",
+    "sharedTransactionsHint": "Todo lo que el grupo marcó para compartir, del más reciente al más antiguo.",
+    "noSharedTransactions": "Todavía no hay movimientos compartidos en el grupo.",
+    "loadMore": "Ver más ({{shown}} de {{total}})",
     "sharedBudgets": "Presupuestos compartidos",
     "sharedBudgetsHint": "Ábrelo para ver sus categorías y añadir un gasto. Solo quien lo creó puede editar su estructura.",
     "noSharedBudgets": "Todavía no hay presupuestos compartidos en el grupo."

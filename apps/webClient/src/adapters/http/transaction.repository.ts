@@ -49,9 +49,19 @@ function exportParams({
 // so existing callers (transactionPage) that pass no `type` continue
 // to receive the full transaction list untouched.
 export const HttpTransactionRepository: TransactionRepository = {
-  async getAll(offset: number, limit: number, type?: TransactionTypeFilter) {
+  async getAll(
+    offset: number,
+    limit: number,
+    type?: TransactionTypeFilter,
+    scope?: "personal" | "group",
+  ) {
     const response = await api.get("/transactions", {
-      params: { offset, limit, ...(type ? { type } : {}) },
+      params: {
+        offset,
+        limit,
+        ...(type ? { type } : {}),
+        ...(scope === "group" ? { scope } : {}),
+      },
     });
     return response.data;
   },

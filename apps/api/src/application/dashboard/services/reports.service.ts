@@ -1,5 +1,4 @@
 import { ReportRepository } from '@adapters/dashboard/persistence/reports.repository';
-import { FamilyScopeService } from '@application/group/family-scope.service';
 import { Injectable } from '@nestjs/common';
 
 type MonthlyRow = {
@@ -20,26 +19,18 @@ type CategoryRow = {
  * OpenAI's API; `/reports/insights` now returns the metrics below, and Finny is
  * the only place that talks to an AI provider (through the backoffice keys).
  *
- * Every read uses the same family scope as the dashboard: the caller's rows
- * plus the rows their relatives chose to share. When those relatives use a
- * different profile currency, each owner's bucket is converted to the reader's
- * currency before the buckets are added. This is what makes the historical
- * total in Informes agree with the total the dashboard used to show.
+ * Every read uses the caller's own ledger, the same rule as the personal
+ * dashboard: joining a family must not change what "my reports" say. What the
+ * family shares lives in the group panel, and the two surfaces never mix.
  */
 @Injectable()
 export class ReportService {
-  constructor(
-    private repo: ReportRepository,
-    private readonly family: FamilyScopeService,
-  ) {}
+  constructor(private repo: ReportRepository) {}
 
   private async scope(userId: number) {
-    const userIds = await this.family.visibleUserIds(userId, 'transactions');
-    const rates = await this.family.ratesFor?.(userId, userIds);
-    return {
-      userIds,
-      rateOf: (ownerId: number) => rates?.get(ownerId) ?? 1,
-    };
+    // One owner, so there is nothing to convert: the rows are already in the
+    // caller's currency.
+    return { userIds: [userId], rateOf: (_ownerId: number) => 1 };
   }
 
   private mergeMonthly(

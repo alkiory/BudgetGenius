@@ -67,12 +67,7 @@ const CATEGORY_STYLES: Record<string, { color: string; bg: string }> = {
   Healthcare: { color: "text-rose-500", bg: "bg-rose-100 dark:bg-rose-900" },
 };
 
-export function RecentTransactions({
-  scope,
-}: {
-  /** `group` reads the rows the family published instead of the caller's. */
-  scope?: "personal" | "group";
-} = {}) {
+export function RecentTransactions() {
   const { t } = useTranslation();
   const getTransactionIcon = (category: string) => {
     const IconComponent = CATEGORY_ICONS[category] || Plus;
@@ -81,7 +76,7 @@ export function RecentTransactions({
   };
 
   // Recent slice returned by GET /dashboard/recent-summary (already DESC).
-  const { data, isSuccess } = useFetchRecentSummary(50, scope);
+  const { data, isSuccess } = useFetchRecentSummary(50);
 
   // One Redux subscription covers both fields the card needs:
   // `settings?.currency` for the per-transaction amount formatter
@@ -104,14 +99,12 @@ export function RecentTransactions({
         <h2 className="text-lg font-semibold">
           {t("dashboard.recentTransactions")}
         </h2>
-        {scope !== "group" && (
-          <Link
-            to={`${RoutePaths.App}/${RoutePaths.Transactions}`}
-            className="text-xs font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
-          >
-            {t("common.viewAll")}
-          </Link>
-        )}
+        <Link
+          to={`${RoutePaths.App}/${RoutePaths.Transactions}`}
+          className="text-xs font-medium text-teal-600 transition hover:text-teal-500 hover:underline dark:text-teal-300"
+        >
+          {t("common.viewAll")}
+        </Link>
       </div>
 
       <div className="space-y-4">

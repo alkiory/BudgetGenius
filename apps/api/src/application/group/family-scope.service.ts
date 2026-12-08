@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { GroupMember } from '@domain/group/group-member.entity';
 import { CurrencyService } from '@infrastructure/currency/currency.service';
 import { UserSettingsService } from '@application/user/user-settings.service';
@@ -9,13 +9,13 @@ import { UserSettingsService } from '@application/user/user-settings.service';
 export type SharedResource = 'transactions' | 'budgets';
 
 /**
- * Turns a caller into the list of accounts a query may read.
+ * The family membership rule, in one place.
  *
- * The caller always sees their own rows. Another member appears only when
- * their flag for the resource at hand is on, so a private member is not
- * filtered out later: their id never reaches the query in the first place.
- * That is the whole privacy rule, kept in one place so every dashboard and
- * list cannot invent a different version of it.
+ * Personal screens read only the caller's own rows; the group panel reads the
+ * rows its members marked with `isShared`. The per-member switches no longer
+ * gate data — they only decide what a newly created item starts as — so every
+ * dashboard and list resolves membership here instead of inventing its own
+ * version of who sees what.
  */
 @Injectable()
 export class FamilyScopeService {
@@ -30,8 +30,9 @@ export class FamilyScopeService {
    * The family channel this account may publish a change to, if any.
    *
    * A member who keeps the resource private still sees their own data, but
-   * nobody else does, so there is no family stream to wake. Kept next to
-   * `visibleUserIds` so publishing and reading use the same privacy rule.
+   * nothing of theirs reaches the group panel, so there is no family stream to
+   * wake. Kept next to `sharesNewItemsByDefault` so the switch that seeds a
+   * new item and the one that wakes the family read the same setting.
    */
   async groupIdForSharing(
     userId: number,
@@ -58,28 +59,6 @@ export class FamilyScopeService {
     resource: SharedResource,
   ): Promise<boolean> {
     return (await this.groupIdForSharing(userId, resource)) !== null;
-  }
-
-  async visibleUserIds(
-    userId: number,
-    resource: SharedResource,
-  ): Promise<number[]> {
-    const membership = await this.members.findOne({ where: { userId } });
-    if (!membership) return [userId];
-
-    const where: FindOptionsWhere<GroupMember> = {
-      groupId: membership.groupId,
-    };
-    if (resource === 'transactions') {
-      where.sharesTransactions = true;
-    } else {
-      where.sharesBudgets = true;
-    }
-
-    const shared = await this.members.find({ where, select: { userId: true } });
-    const ids = new Set<number>([userId]);
-    for (const member of shared) ids.add(member.userId);
-    return [...ids];
   }
 
   /**

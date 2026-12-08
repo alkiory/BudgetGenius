@@ -64,7 +64,7 @@ export function TransactionForm({
 
   // A movement is only shared when there is a family to share it with, so the
   // switch stays hidden for everybody else.
-  const { data: family } = useFetchFamily();
+  const { data: family } = useFetchFamily({ live: false });
   // "My transactions are shared" in the family panel is the default for a new
   // row; the box starts there and can be changed for this one.
   const defaultShared =

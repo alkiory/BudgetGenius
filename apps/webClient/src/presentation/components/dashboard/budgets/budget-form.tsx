@@ -45,7 +45,7 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
 
   // Only a group asks the question: with no family there is nowhere to share
   // a budget, so the switch would be a dead control.
-  const { data: family } = useFetchFamily();
+  const { data: family } = useFetchFamily({ live: false });
   const user = useSelector((state: RootState) => state.auth.user);
 
   // "My budgets are shared" in the family panel is the default for a new

@@ -142,7 +142,7 @@ export function DashboardSidebar() {
 
   // The family panel only exists for a member: with no family there is nothing
   // shared to list, so the entry is not offered.
-  const { data: family } = useFetchFamily();
+  const { data: family } = useFetchFamily({ live: false });
 
   const navItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const [activeIndicator, setActiveIndicator] = useState({

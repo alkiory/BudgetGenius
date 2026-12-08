@@ -21,9 +21,9 @@ export const HttpDashboardRepository: DashboardRepository = {
     return response.data;
   },
 
-  async getRecentSummary(limit = DEFAULT_RECENT_SUMMARY_LIMIT, scope) {
+  async getRecentSummary(limit = DEFAULT_RECENT_SUMMARY_LIMIT) {
     const response = await api.get("/dashboard/recent-summary", {
-      params: { limit, ...scopeParams(scope) },
+      params: { limit },
     });
     return response.data;
   },

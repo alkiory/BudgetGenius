@@ -47,12 +47,17 @@ export const useFetchTransactions = (
   offset: number,
   limit: number,
   type?: TransactionTypeFilter,
+  scope?: "personal" | "group",
 ) => {
   return useQuery({
-    queryKey: type
-      ? ["transactions", offset, limit, type]
-      : ["transactions", offset, limit],
-    queryFn: () => HttpTransactionRepository.getAll(offset, limit, type),
+    queryKey: [
+      "transactions",
+      offset,
+      limit,
+      ...(type ? [type] : []),
+      ...(scope ? [scope] : []),
+    ],
+    queryFn: () => HttpTransactionRepository.getAll(offset, limit, type, scope),
     placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,
@@ -128,13 +133,10 @@ export const useFetchBudgetCategories = ({ budgetId, name }: QueryParam) => {
   });
 };
 
-export const useFetchRecentSummary = (
-  limit: number = 50,
-  scope?: DashboardScope,
-) => {
+export const useFetchRecentSummary = (limit: number = 50) => {
   return useQuery({
-    queryKey: ["recent-summary", limit, scope ?? "personal"],
-    queryFn: () => HttpDashboardRepository.getRecentSummary(limit, scope),
+    queryKey: ["recent-summary", limit],
+    queryFn: () => HttpDashboardRepository.getRecentSummary(limit),
     placeholderData: keepPreviousData,
     retry: shouldRetryQuery,
     staleTime: STALE_TIME_MS,

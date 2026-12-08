@@ -37,7 +37,7 @@ const invalidateFamilyData = (queryClient: QueryClient) => {
   }
 };
 
-export const useFetchFamily = () => {
+export const useFetchFamily = ({ live = true }: { live?: boolean } = {}) => {
   return useQuery({
     queryKey: ["family"],
     queryFn: getFamily,
@@ -48,7 +48,11 @@ export const useFetchFamily = () => {
     // WebView has no cookie channel for SSE and a second API replica would not
     // share the in-process channel, so a family change is never more than this
     // far away.
-    refetchInterval: 15_000,
+    //
+    // Only the family panel needs that cadence. The sidebar entry and the
+    // forms read the membership once per cache window (`live: false`), so
+    // opening any page does not start a poll every fifteen seconds.
+    refetchInterval: live ? 15_000 : false,
     refetchIntervalInBackground: false,
   });
 };

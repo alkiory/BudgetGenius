@@ -38,6 +38,8 @@ export interface TransactionRepository {
     offset: number,
     limit: number,
     type?: TransactionTypeFilter,
+    /** `group` lists the rows the family published; omitted is the caller's. */
+    scope?: "personal" | "group",
   ): Promise<RootPromise>;
   createTransaction({
     dto,

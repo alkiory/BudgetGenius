@@ -2,10 +2,10 @@ import { SyncService } from '@application/sync/sync.service';
 
 /**
  * The revision has to change when a relative publishes a transaction: the
- * caller does not own that row, but it is part of the dashboard and reports
- * they are looking at. Before this regression test the SQL only filtered by
- * the caller's `userId`, so the other member's write was invisible until a
- * full page reload.
+ * caller does not own that row, but it is part of the group panel they are
+ * looking at. It follows the same predicate as that panel — the caller's own
+ * rows plus everything a member marked `isShared` — so a row the relative
+ * kept private stays invisible here too.
  */
 describe('SyncService family scope', () => {
   function makeService() {
@@ -29,9 +29,7 @@ describe('SyncService family scope', () => {
       set: jest.fn().mockResolvedValue(undefined),
     };
     const family = {
-      visibleUserIds: jest.fn(async (id: number, resource: string) =>
-        resource === 'transactions' ? [id, 8] : [id],
-      ),
+      groupMemberIds: jest.fn().mockResolvedValue([7, 8]),
     };
     const service = new SyncService(
       { options: { schema: 'bg_public' }, query } as never,
@@ -41,18 +39,20 @@ describe('SyncService family scope', () => {
     return { service, query, family };
   }
 
-  it('reads the ledger and budgets through the caller family scope', async () => {
+  it('reads the ledger and budgets through the group predicate', async () => {
     const { service, query, family } = makeService();
 
     await service.getRevision(7);
 
-    expect(family.visibleUserIds).toHaveBeenCalledWith(7, 'transactions');
-    expect(family.visibleUserIds).toHaveBeenCalledWith(7, 'budgets');
+    expect(family.groupMemberIds).toHaveBeenCalledWith(7);
     expect(query).toHaveBeenCalledTimes(1);
     const [sql, parameters] = query.mock.calls[0];
-    expect(sql).toContain('"userId" = ANY($1::int[])');
-    expect(sql).toContain('"userId" = ANY($2::int[])');
-    expect(parameters).toEqual([[7, 8], [7], 7]);
+    expect(sql).toContain('"userId" = $2');
+    expect(sql).toContain('"userId" = ANY($1::int[]) AND "isShared" = true');
+    expect(sql).toContain(
+      'b."userId" = ANY($1::int[]) AND b."isShared" = true',
+    );
+    expect(parameters).toEqual([[7, 8], 7]);
   });
 
   it('changes when a relative adds a shared transaction', async () => {

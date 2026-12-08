@@ -13,8 +13,5 @@ export type DashboardScope = "personal" | "group";
 export interface DashboardRepository {
   getAll(scope?: DashboardScope): Promise<DashboardOverview>;
   getExpenseCategorys(): Promise<ExpenseBreakdown>;
-  getRecentSummary(
-    limit?: number,
-    scope?: DashboardScope,
-  ): Promise<RecentSummary>;
+  getRecentSummary(limit?: number): Promise<RecentSummary>;
 }
