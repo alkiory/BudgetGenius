@@ -2,6 +2,7 @@ import { RootState } from "@adapters/store/rootStore";
 import LoadingPage from "@presentation/pages/loading";
 import { APP_PATHS, RoutePaths } from "@presentation/utils/routes";
 import { useSelector } from "react-redux";
+import { useEffect } from "react";
 import { Navigate, useParams } from "react-router";
 
 /**
@@ -21,11 +22,30 @@ export default function JoinInvitePage() {
   const user = useSelector((state: RootState) => state.auth.user);
   const authReady = useSelector((state: RootState) => state.auth.authReady);
 
+  const clean = code.trim().toUpperCase();
+
+  // On Android browsers, hand the invitation off to the installed APK when
+  // possible. The intent URL opens the app if it is installed and falls back
+  // to this same page otherwise, so web visitors still see the invitation.
+  useEffect(() => {
+    if (!authReady || !clean) return;
+    const runningInApp =
+      typeof window !== "undefined" &&
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+        .Capacitor?.isNativePlatform?.() === true;
+    const isAndroidBrowser =
+      typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+    if (isAndroidBrowser && !runningInApp) {
+      const fallback = `${window.location.origin}/join/${encodeURIComponent(clean)}`;
+      const intentUrl = `intent://join/${encodeURIComponent(clean)}#Intent;scheme=bgg;package=com.budgetgenius.mobile;S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+      window.location.replace(intentUrl);
+    }
+  }, [authReady, clean]);
+
   if (!authReady) {
     return <LoadingPage />;
   }
 
-  const clean = code.trim().toUpperCase();
   if (!clean) {
     return <Navigate to={RoutePaths.Home} replace />;
   }
