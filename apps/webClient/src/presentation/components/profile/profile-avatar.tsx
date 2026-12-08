@@ -1,6 +1,7 @@
 import { BrandDots } from "@presentation/components/loader";
 import { Camera } from "@presentation/components/ui/animated-icons";
 import type React from "react";
+import { resolveMediaUrl } from "@infrastructure/media-url";
 import { useEffect, useState } from "react";
 
 interface ProfileAvatarProps {
@@ -62,7 +63,7 @@ export function ProfileAvatar({
     <div className="relative h-24 w-24 overflow-hidden rounded-full">
       {previewUrl ? (
         <img
-          src={previewUrl || "/placeholder.svg"}
+          src={previewUrl ? resolveMediaUrl(previewUrl) : "/placeholder.svg"}
           alt={name}
           className="h-full w-full object-cover"
         />

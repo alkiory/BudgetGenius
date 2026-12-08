@@ -40,6 +40,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { FamilyPhoto, initialsOf } from "./family-photo";
+import { resolveMediaUrl } from "@infrastructure/media-url";
 
 type PendingConfirmation =
   | { kind: "remove"; member: FamilyMember }
@@ -71,7 +72,7 @@ function MemberRow({
       <div className="flex min-w-0 items-center gap-3">
         {member.imageUrl ? (
           <img
-            src={member.imageUrl}
+            src={resolveMediaUrl(member.imageUrl)}
             alt={member.name}
             className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/10"
           />

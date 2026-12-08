@@ -36,6 +36,7 @@ import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Logo } from "../logo";
+import { resolveMediaUrl } from "@infrastructure/media-url";
 import { NewFeatureBadge } from "../ui/new-feature-badge";
 import { VersionBadge } from "../version-badge";
 
@@ -427,10 +428,18 @@ export function DashboardSidebar() {
             onClick={handleLogout}
           >
             <div className="flex items-center">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-500/15 font-medium text-teal-700 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
-                {(user?.name?.charAt(0).toUpperCase() ?? "") +
-                  (user?.surname?.charAt(0).toUpperCase() ?? "")}
-              </div>
+              {user?.imageUrl ? (
+                <img
+                  src={resolveMediaUrl(user.imageUrl)}
+                  alt=""
+                  className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-inset ring-teal-500/25"
+                />
+              ) : (
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-500/15 font-medium text-teal-700 ring-1 ring-inset ring-teal-500/25 dark:bg-teal-400/10 dark:text-teal-300">
+                  {(user?.name?.charAt(0).toUpperCase() ?? "") +
+                    (user?.surname?.charAt(0).toUpperCase() ?? "")}
+                </div>
+              )}
               {!isCollapsed && (
                 <div className="ml-3">
                   <p className="text-sm font-medium">

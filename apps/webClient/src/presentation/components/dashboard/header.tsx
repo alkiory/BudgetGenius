@@ -1,4 +1,5 @@
 import { useOptionalFinnyVisibility } from "@adapters/hooks/finnyVisibilityContext";
+import { resolveMediaUrl } from "@infrastructure/media-url";
 import { RootState } from "@adapters/store/rootStore";
 import { RoutePaths } from "@presentation/utils/routes";
 import { useTranslation } from "react-i18next";
@@ -61,7 +62,7 @@ export function DashboardHeader() {
                 >
                   {user?.imageUrl ? (
                     <img
-                      src={user.imageUrl}
+                      src={resolveMediaUrl(user.imageUrl)}
                       alt=""
                       className="h-full w-full object-cover"
                     />
