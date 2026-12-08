@@ -1,5 +1,6 @@
 import { RootState } from "@adapters/store/rootStore";
 import { AccountSettings } from "@presentation/components/profile/account-settings";
+import { EmailDeliveryNotice } from "@presentation/components/profile/email-delivery-notice";
 import { NotificationSettings } from "@presentation/components/profile/notification-settings";
 import { PersonalInfoForm } from "@presentation/components/profile/personal-info-form";
 import { PrivacySettings } from "@presentation/components/profile/privacy-settings";
@@ -46,6 +47,8 @@ export default function Profile() {
         title={t("profile.title")}
         description={t("profile.description")}
       />
+
+      <EmailDeliveryNotice />
 
       <Tabs
         defaultValue={DEFAULT_TAB}

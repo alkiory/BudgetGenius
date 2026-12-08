@@ -16,7 +16,11 @@ import {
   CreateEmailCampaignDto,
   UpdateEmailCampaignDto,
 } from '@application/superadmin/dto/email-campaign.dto';
-import { EmailCampaignRecipientsRepository } from '@adapters/superadmin/persistence/email-campaign-recipients.repository';
+import {
+  CampaignRecipient,
+  EmailCampaignRecipientsRepository,
+} from '@adapters/superadmin/persistence/email-campaign-recipients.repository';
+import { EmailCampaignDeliveriesRepository } from '@adapters/superadmin/persistence/email-campaign-deliveries.repository';
 import { ResendMailerService } from '@infrastructure/mail/resend-mailer.service';
 import { LoggingService } from '@infrastructure/log/logger.service';
 
@@ -53,6 +57,7 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
     @InjectRepository(EmailCampaign)
     private readonly repo: Repository<EmailCampaign>,
     private readonly recipients: EmailCampaignRecipientsRepository,
+    private readonly deliveries: EmailCampaignDeliveriesRepository,
     private readonly mailer: ResendMailerService,
     private readonly logging: LoggingService,
   ) {}
@@ -229,12 +234,15 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
         english && campaign.subjectEn ? campaign.subjectEn : campaign.subject;
       const body = english && campaign.bodyEn ? campaign.bodyEn : campaign.body;
       try {
-        await this.mailer.sendCampaign(
+        const messageId = await this.mailer.sendCampaign(
           recipient.email,
           subject,
           body,
           english ? 'en' : 'es',
         );
+        // Remember which campaign this message was, so a later bounce can
+        // name it instead of only naming the address (11.8).
+        await this.recordDelivery(campaign.id, recipient, messageId);
         delivered++;
       } catch {
         // The mailer already logged the reason with its counters; keep going
@@ -259,6 +267,29 @@ export class EmailCampaignService implements OnModuleInit, OnModuleDestroy {
       );
     }
     return saved;
+  }
+
+  /**
+   * Bookkeeping must never turn a delivered email into a reported failure: the
+   * operator would resend the whole campaign and duplicate it.
+   */
+  private async recordDelivery(
+    campaignId: number,
+    recipient: CampaignRecipient,
+    providerMessageId: string,
+  ): Promise<void> {
+    try {
+      await this.deliveries.record({
+        campaignId,
+        userId: recipient.userId ?? null,
+        email: recipient.email,
+        providerMessageId,
+      });
+    } catch (error) {
+      this.logging.warn(
+        `Could not record delivery of campaign ${campaignId} to ${recipient.email}: ${(error as Error).message}`,
+      );
+    }
   }
 
   private async findRow(id: number): Promise<EmailCampaign> {

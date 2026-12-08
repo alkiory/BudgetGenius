@@ -74,6 +74,25 @@ volumen persistente y una sola instancia que sirva la descarga;
 `PUBLIC_API_URL` debe estar configurado o el enlace caerá a
 `http://localhost:5000`.
 
+## Previsualizar y enviar de muestra (11.7)
+
+Las plantillas son HTML renderizado por `email-templates.ts`, no componentes de
+React Email, así que no hay dev server que arrancar. `pnpm --filter api
+mail:preview` renderiza todas con datos de ejemplo en archivos reales dentro de
+`<tmp>/mykinyuu-mail-preview/` (imprime la ruta) y añade el envoltorio de
+campaña, para revisar el diseño en el navegador sin tocar la base de datos.
+
+Con `--send=<dirección>` envía además ese mismo juego a la dirección indicada
+(asunto prefijado `[preview]`), usando `RESEND_API_KEY` y `MAIL_FROM` del
+entorno. El destino natural es el alias de pruebas `mykinyuu@alkiory.com`. Si
+`MAIL_FROM` sigue en `@resend.dev` el script avisa: ese remitente solo entrega
+al dueño de la cuenta de Resend.
+
+```bash
+pnpm --filter api mail:preview
+pnpm --filter api mail:preview -- --send=mykinyuu@alkiory.com
+```
+
 ## Estado de los registros DNS
 
 Estado declarado en la épica al escribir este documento (2026-12-05):
@@ -110,3 +129,41 @@ Mientras no exista, el remitente funciona pero sin política de alineación; un
 El servicio cuenta intentos, éxitos y fallos, y registra cada fallo con el
 motivo (`Resend API:` o `Network/SDK:`). Al llegar al umbral configurado emite
 una línea `📊 Mailer counter milestone` con los totales acumulados del proceso.
+
+## Webhooks de entrega y rebote (11.5)
+
+Hasta ahora solo se registraba lo que la API entregaba a Resend: un rebote o
+una queja por spam posterior no llegaba a ningún sitio. `POST
+/api/mail/resend/webhook` recibe esos eventos y los escribe en el log.
+
+La ruta es pública porque Resend no puede presentar una sesión: la firma es la
+autenticación. Resend firma con Svix (`svix-id`, `svix-timestamp`,
+`svix-signature`) y el cuerpo exacto que envió, así que `main.ts` guarda el
+buffer crudo de esa ruta antes del parser JSON global —reserializar el objeto
+cambiaría el orden de claves y la firma no cuadraría—. `ResendWebhookService`
+comprueba el HMAC-SHA256 con `RESEND_WEBHOOK_SECRET` y rechaza firmas
+inválidas (401) y peticiones con más de 5 minutos de antigüedad (replay).
+
+| Variable | Qué hace |
+|---|---|
+| `RESEND_WEBHOOK_SECRET` | Secreto de firma del webhook (`whsec_…`, en Resend → Webhooks). Si falta, la ruta responde 503 en vez de aceptar eventos sin verificar. |
+
+Qué se registra, por tipo de evento:
+
+| Evento | Nivel | Línea |
+|---|---|---|
+| `email.delivered` | info | `✅ Resend delivered to …` |
+| `email.bounced` | warn | `⚠️ Resend bounce (tipo/subtipo) for … — detalle` |
+| `email.complained` | error | `🚨 Resend spam complaint from …` |
+| `email.delivery_delayed` | warn | `⏳ Resend delivery delayed for …` |
+| otro `email.*` | info | `📨 Resend event <tipo> for …` |
+| no `email.*` | info | `📭 Resend webhook ignored …` |
+
+Los rebotes y las quejas van por encima de `info` para que un dominio de envío
+en problemas aparezca en `logs/error.log`, no enterrado en el flujo de éxitos.
+Una queja pide además dar de baja esa dirección del correo de marketing, que
+sigue siendo opt-in (`user_settings.marketingEmails`).
+
+Para probarlo: `curl` sin firma debe responder 401, con el secreto sin
+configurar 503, y desde Resend → Webhooks el botón *Send test event* deja la
+línea correspondiente en el log de la API.

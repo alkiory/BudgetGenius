@@ -21,6 +21,11 @@ export type User = {
   phone?: string;
   address?: string;
   imageUrl?: string;
+  /** Last delivery problem Resend reported (11.5); the profile shows a notice
+   *  while either timestamp is set. */
+  emailBouncedAt?: string | null;
+  emailBounceType?: string | null;
+  emailComplainedAt?: string | null;
 };
 
 export function ensureUserIsValid({

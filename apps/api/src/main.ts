@@ -5,7 +5,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { accessLogMiddleware } from '@infrastructure/log/access-log.middleware';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import cookieParser from 'cookie-parser';
-import { json, urlencoded } from 'express';
+import { json, urlencoded, type Request } from 'express';
 import helmet from 'helmet';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { buildAllowedOrigins, buildCorsOptions } from './cors';
@@ -50,6 +50,20 @@ async function bootstrap() {
   // The family photo travels the same way, so it needs the same ceiling.
   app.use('/api/groups/image', json({ limit: '8mb' }));
   app.use('/api/transactions/import', json({ limit: '2mb' }));
+  // Resend signs the exact bytes it sent with Svix, so this route keeps them:
+  // parsing to JSON first and re-serialising would change key order and
+  // escaping, and the HMAC would never match.
+  app.use(
+    '/api/mail/resend/webhook',
+    json({
+      limit: '100kb',
+      verify: (req, _res, buffer) => {
+        (
+          req as unknown as Request & { rawBody?: Buffer }
+        ).rawBody = Buffer.from(buffer);
+      },
+    }),
+  );
   app.use(json({ limit: '100kb' }));
   app.use(urlencoded({ extended: true, limit: '100kb' }));
 

@@ -157,6 +157,30 @@ export interface AppNotificationRow {
   updatedAt: string;
 }
 
+/**
+ * One account the Resend webhook flagged (bounce or spam complaint).
+ * The backoffice only sees deliverability fields, never finance data.
+ */
+export interface EmailHealthAccount {
+  id: number;
+  email: string;
+  name: string;
+  surname: string | null;
+  bouncedAt: string | null;
+  /** `Permanent` or `Transient`, as Resend labels it. */
+  bounceType: string | null;
+  complainedAt: string | null;
+  marketingEmails: boolean;
+  /** Subject of the campaign behind the bounce/complaint, when known. */
+  lastCampaign: string | null;
+}
+
+/** `GET /superadmin/email-health`: counters over the whole table + top rows. */
+export interface EmailHealthReport {
+  counts: { bounced: number; complained: number; accounts: number };
+  accounts: EmailHealthAccount[];
+}
+
 export type EmailCampaignStatus = "draft" | "scheduled" | "sending" | "sent";
 
 /** One campaign email, with the delivery counters of its last run. */
@@ -345,6 +369,25 @@ export const superAdminRepository = {
   },
   async deleteNotification(id: number): Promise<void> {
     await api.delete(`/superadmin/notifications/${id}`);
+  },
+
+  async getEmailHealth(): Promise<EmailHealthReport> {
+    const { data } = await api.get("/superadmin/email-health");
+    return data;
+  },
+  /** Operator marks a bounce as no longer true for that address. */
+  async clearEmailBounce(id: number): Promise<{ ok: boolean; id: number }> {
+    const { data } = await api.post(
+      `/superadmin/email-health/${id}/clear-bounce`,
+    );
+    return data;
+  },
+  /** Stops campaign email only; account and security mail keep flowing. */
+  async optOutMarketing(id: number): Promise<{ ok: boolean; id: number }> {
+    const { data } = await api.post(
+      `/superadmin/email-health/${id}/opt-out-marketing`,
+    );
+    return data;
   },
 
   async listEmailCampaigns(): Promise<EmailCampaignRow[]> {
