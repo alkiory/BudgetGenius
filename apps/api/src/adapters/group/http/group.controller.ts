@@ -3,15 +3,18 @@ import {
   Controller,
   Delete,
   Get,
+  HttpStatus,
   MessageEvent,
   Param,
   ParseIntPipe,
   Patch,
   Post,
   Req,
+  Res,
   Sse,
   UseGuards,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { Observable } from 'rxjs';
 import { GroupService } from '@application/group/group.service';
 import { CreateGroupDto } from '@application/group/dto/create-group.dto';
@@ -30,9 +33,18 @@ import { JwtAuthGuard } from '@infrastructure/auth/guards/jwt-auth.guard';
 export class GroupController {
   constructor(private readonly groups: GroupService) {}
 
+  /**
+   * The caller's family, or a literal `null`.
+   *
+   * Written to the response by hand on purpose: Nest's Express adapter turns a
+   * `null` return value into a `200` with an empty body, which axios hands to
+   * the client as `""` and then any property access explodes. A `null` in the
+   * body is valid JSON and reads the same in every client.
+   */
   @Get('me')
-  getMine(@Req() req) {
-    return this.groups.getMine(req.user.userId);
+  async getMine(@Req() req, @Res() res: Response) {
+    const family = await this.groups.getMine(req.user.userId);
+    res.status(HttpStatus.OK).json(family ?? null);
   }
 
   @Post()
