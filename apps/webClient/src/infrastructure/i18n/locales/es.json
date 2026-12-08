@@ -1703,6 +1703,12 @@
       "marketingOn": "Marketing activo",
       "marketingOff": "Marketing de baja",
       "unknownAccount": "Cuenta sin nombre",
+      "clearBounce": "Limpiar rebote",
+      "clearBounceHint": "Borra el rebote cuando ya sabes que la dirección funciona; el próximo rebote lo vuelve a marcar.",
+      "optOut": "Baja de marketing",
+      "optOutHint": "Deja de enviar campañas a esta cuenta; los avisos de cuenta y seguridad siguen llegando.",
+      "bounceCleared": "Rebote limpiado",
+      "marketingOffToast": "Marketing dado de baja",
       "hint": "Lo que Resend reporta por webhook: el rebote se borra en cuanto llega un envío correcto a esa dirección; la queja se queda hasta que la cuenta la retira.",
       "empty": "Ninguna cuenta tiene rebotes ni quejas pendientes.",
       "hidden": "+{{count}} cuentas más sin mostrar"

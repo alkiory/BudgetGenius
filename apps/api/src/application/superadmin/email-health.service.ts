@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   EmailHealthAccountRow,
   EmailHealthRepository,
@@ -38,8 +38,10 @@ const toIso = (value: Date | string | null): string | null => {
  * data into a list: which accounts are currently unreachable and which ones
  * marked us as spam, with the counters on top.
  *
- * Read-only on purpose: the operator acts on a specific account with the
- * existing tools, and a mislabeled bulk "clean" would hide a real bounce.
+ * Two operator actions live here, both per account and never in bulk: clear a
+ * bounce that is no longer true, and turn marketing email off for an address
+ * that complained. A bulk "clean" would hide a real bounce; these are the two
+ * decisions an operator actually makes while reading the list.
  */
 @Injectable()
 export class EmailHealthService {
@@ -55,6 +57,29 @@ export class EmailHealthService {
       counts,
       accounts: rows.map((row) => this.toAccount(row)),
     };
+  }
+
+  /** Clears the bounce on one account; the list decides what "done" means. */
+  async clearBounce(id: number): Promise<{ ok: true; id: number }> {
+    await this.requireAccount(id);
+    await this.emailHealth.clearBounce(id);
+    return { ok: true, id };
+  }
+
+  /** Turns campaign email off for one account. */
+  async optOutMarketing(id: number): Promise<{ ok: true; id: number }> {
+    await this.requireAccount(id);
+    await this.emailHealth.disableMarketing(id);
+    return { ok: true, id };
+  }
+
+  private async requireAccount(id: number): Promise<void> {
+    const found = await this.emailHealth.findAccountId(id);
+    if (found === null) {
+      // Same answer for "never existed" and "deleted since the list loaded":
+      // the operator only needs to reload.
+      throw new NotFoundException('Account not found');
+    }
   }
 
   private toAccount(row: EmailHealthAccountRow): EmailHealthAccount {

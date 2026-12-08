@@ -41,6 +41,8 @@ export interface EmailHealthCountsRow {
 export class EmailHealthRepository {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(UserSettings)
+    private readonly settings: Repository<UserSettings>,
   ) {}
 
   async findAccountsWithIssues(
@@ -69,6 +71,31 @@ export class EmailHealthRepository {
       )
       .limit(limit)
       .getRawMany<EmailHealthAccountRow>();
+  }
+
+  /** Existence check for the two operator actions. */
+  async findAccountId(id: number): Promise<number | null> {
+    const row = await this.users.findOne({ where: { id }, select: ['id'] });
+    return row ? row.id : null;
+  }
+
+  /**
+   * Clears the bounce once the operator knows the address works again (the
+   * account replied, or a delivery succeeded and the webhook has not arrived
+   * yet). A later bounce simply stamps it again.
+   */
+  async clearBounce(id: number): Promise<void> {
+    await this.users.update(
+      { id },
+      { emailBouncedAt: null, emailBounceType: null },
+    );
+  }
+
+  /** Stops campaign email for this account; account and security mail stay on. */
+  async disableMarketing(id: number): Promise<void> {
+    // The entity exposes the relation, not a `userId` column (see the
+    // @JoinColumn note in user-settings.entity.ts).
+    await this.settings.update({ user: { id } }, { marketingEmails: false });
   }
 
   async countIssues(): Promise<EmailHealthCountsRow> {

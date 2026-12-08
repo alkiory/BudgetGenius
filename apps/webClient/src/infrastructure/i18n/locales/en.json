@@ -1699,6 +1699,12 @@
       "marketingOn": "Marketing on",
       "marketingOff": "Marketing off",
       "unknownAccount": "Unnamed account",
+      "clearBounce": "Clear bounce",
+      "clearBounceHint": "Removes the bounce once you know the address works; the next bounce stamps it again.",
+      "optOut": "Turn off marketing",
+      "optOutHint": "Stops campaign email for this account; account and security mail keep flowing.",
+      "bounceCleared": "Bounce cleared",
+      "marketingOffToast": "Marketing turned off",
       "hint": "What Resend reports over the webhook: a bounce clears as soon as a delivery to that address succeeds; a complaint stays until the account withdraws it.",
       "empty": "No account has a pending bounce or complaint.",
       "hidden": "+{{count}} more accounts not shown"

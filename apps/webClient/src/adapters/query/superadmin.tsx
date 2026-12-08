@@ -303,6 +303,30 @@ export function useEmailHealth() {
   });
 }
 
+/** Both actions rewrite the list, so they share its invalidation. */
+const invalidateEmailHealth = (
+  queryClient: ReturnType<typeof useQueryClient>,
+) => {
+  queryClient.invalidateQueries({ queryKey: KEYS.emailHealth });
+  queryClient.invalidateQueries({ queryKey: KEYS.overview });
+};
+
+export function useClearEmailBounce() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.clearEmailBounce(id),
+    onSuccess: () => invalidateEmailHealth(queryClient),
+  });
+}
+
+export function useOptOutMarketing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => superAdminRepository.optOutMarketing(id),
+    onSuccess: () => invalidateEmailHealth(queryClient),
+  });
+}
+
 /**
  * Campaigns change on their own: the dispatcher picks up a scheduled one
  * within a minute, so the list refreshes instead of waiting for a remount.

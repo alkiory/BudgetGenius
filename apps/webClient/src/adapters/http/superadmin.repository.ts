@@ -373,6 +373,20 @@ export const superAdminRepository = {
     const { data } = await api.get("/superadmin/email-health");
     return data;
   },
+  /** Operator marks a bounce as no longer true for that address. */
+  async clearEmailBounce(id: number): Promise<{ ok: boolean; id: number }> {
+    const { data } = await api.post(
+      `/superadmin/email-health/${id}/clear-bounce`,
+    );
+    return data;
+  },
+  /** Stops campaign email only; account and security mail keep flowing. */
+  async optOutMarketing(id: number): Promise<{ ok: boolean; id: number }> {
+    const { data } = await api.post(
+      `/superadmin/email-health/${id}/opt-out-marketing`,
+    );
+    return data;
+  },
 
   async listEmailCampaigns(): Promise<EmailCampaignRow[]> {
     const { data } = await api.get("/superadmin/email-campaigns");

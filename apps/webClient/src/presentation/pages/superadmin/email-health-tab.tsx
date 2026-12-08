@@ -1,8 +1,14 @@
 import { EmailHealthAccount } from "@adapters/http/superadmin.repository";
-import { useEmailHealth } from "@adapters/query/superadmin";
+import {
+  useClearEmailBounce,
+  useEmailHealth,
+  useOptOutMarketing,
+} from "@adapters/query/superadmin";
 import Loader from "@presentation/components/loader";
+import { Button } from "@presentation/components/ui/button";
+import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { panel } from "./shared";
+import { panel, useMutationError } from "./shared";
 
 const badge = {
   permanent:
@@ -28,6 +34,9 @@ function Counter({ label, value }: { label: string; value: number }) {
 
 function AccountRow({ account }: { account: EmailHealthAccount }) {
   const { t, i18n } = useTranslation();
+  const clearBounce = useClearEmailBounce();
+  const optOut = useOptOutMarketing();
+  const onError = useMutationError();
 
   const format = (iso: string) =>
     new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
@@ -43,9 +52,7 @@ function AccountRow({ account }: { account: EmailHealthAccount }) {
         ? t("superadmin.emailHealth.transient")
         : t("superadmin.emailHealth.bouncedBadge");
   const bounceStyle =
-    account.bounceType === "Permanent"
-      ? badge.permanent
-      : badge.transient;
+    account.bounceType === "Permanent" ? badge.permanent : badge.transient;
 
   const name = [account.name, account.surname].filter(Boolean).join(" ");
   const details = [
@@ -63,7 +70,7 @@ function AccountRow({ account }: { account: EmailHealthAccount }) {
     .join(" · ");
 
   return (
-    <div className="flex flex-col gap-1 border-t border-slate-200/70 py-3 first:border-t-0 dark:border-white/[0.06] sm:flex-row sm:items-start sm:gap-3">
+    <div className="flex flex-col gap-2 border-t border-slate-200/70 py-3 first:border-t-0 dark:border-white/[0.06] sm:flex-row sm:items-start sm:gap-3">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate text-sm font-medium text-slate-900 dark:text-white">
@@ -88,13 +95,52 @@ function AccountRow({ account }: { account: EmailHealthAccount }) {
           {details}
         </p>
       </div>
+
       {/* On narrow screens this drops under the account instead of sitting at
           the right edge, where the floating action buttons cover it. */}
-      <span className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:ml-auto sm:shrink-0">
-        {account.marketingEmails
-          ? t("superadmin.emailHealth.marketingOn")
-          : t("superadmin.emailHealth.marketingOff")}
-      </span>
+      <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+        <span className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          {account.marketingEmails
+            ? t("superadmin.emailHealth.marketingOn")
+            : t("superadmin.emailHealth.marketingOff")}
+        </span>
+        {account.bouncedAt && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={clearBounce.isPending}
+            title={t("superadmin.emailHealth.clearBounceHint")}
+            onClick={() =>
+              clearBounce.mutate(account.id, {
+                onSuccess: () =>
+                  toast.success(t("superadmin.emailHealth.bounceCleared")),
+                onError,
+              })
+            }
+          >
+            {t("superadmin.emailHealth.clearBounce")}
+          </Button>
+        )}
+        {account.marketingEmails && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={optOut.isPending}
+            title={t("superadmin.emailHealth.optOutHint")}
+            onClick={() =>
+              optOut.mutate(account.id, {
+                onSuccess: () =>
+                  toast.success(t("superadmin.emailHealth.marketingOffToast")),
+                onError,
+              })
+            }
+          >
+            {t("superadmin.emailHealth.optOut")}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
