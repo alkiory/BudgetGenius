@@ -49,7 +49,7 @@ export default function AddTransactionForm({
   // "my transactions are shared" answer in the family panel.
   const { data: family } = useFetchFamily({ live: false });
   const defaultShared =
-    family?.members.find((member) => member.userId === user?.id)?.sharing
+    family?.members?.find((member) => member.userId === user?.id)?.sharing
       .transactions ?? false;
   const { data: importedCategories = [] } = useQuery({
     queryKey: ["user-expense-categories"],

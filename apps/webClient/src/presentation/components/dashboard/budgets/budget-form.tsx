@@ -51,7 +51,7 @@ export function BudgetForm({ budget, onSubmit, onCancel }: BudgetFormProps) {
   // "My budgets are shared" in the family panel is the default for a new
   // budget; this box starts there and can be changed for this one.
   const defaultShared =
-    family?.members.find((member) => member.userId === user?.id)?.sharing
+    family?.members?.find((member) => member.userId === user?.id)?.sharing
       .budgets ?? false;
 
   const isSavings = formData.type === "savings";

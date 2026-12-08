@@ -9,7 +9,10 @@ import api from "@infrastructure/api.config";
 export const HttpFamilyRepository: FamilyRepository = {
   async getMine() {
     const response = await api.get<Family | null>("/groups/me");
-    return response.data;
+    // An account without a family gets `200` with an empty body, which axios
+    // hands back as `""`. Normalise it here so every caller can treat "no
+    // family" as `null` instead of having to guard for a string.
+    return response.data || null;
   },
 
   async create(name: string) {

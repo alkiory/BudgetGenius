@@ -68,7 +68,7 @@ export function TransactionForm({
   // "My transactions are shared" in the family panel is the default for a new
   // row; the box starts there and can be changed for this one.
   const defaultShared =
-    family?.members.find((member) => member.userId === user?.id)?.sharing
+    family?.members?.find((member) => member.userId === user?.id)?.sharing
       .transactions ?? false;
 
   const amountInput = useDecimalInput({
