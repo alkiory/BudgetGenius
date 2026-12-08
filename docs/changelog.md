@@ -2,6 +2,97 @@
 
 ---
 
+## [v1.20.0] — 2026-12-08
+
+### Added
+
+- la salud de email dice qué campaña causó el rebote (MYKIN-107) (`f9c9900`)
+- baja de marketing y limpiar rebote desde salud de email (MYKIN-107) (`3c5136a`)
+- salud de email con rebotes y quejas por cuenta (MYKIN-107) (`1e6d501`)
+- avisa de rebotes y quejas de email y prueba el arranque del webhook (MYKIN-59) (`91132ca`)
+- webhooks de Resend para entregas, rebotes y quejas (MYKIN-59) (`09a4527`)
+- el panel de la familia exporta sus movimientos (`75ec743`)
+- give the family its own panel and keep personal totals private (`e4e339a`)
+- add isShared flag to budgets and transactions for group dashboard visibility (`566d95f`)
+- label movement type and explain month pace (MYKIN-98) (`1dcfcac`)
+- let users hide, summon and wake Finny (MYKIN-89) (`b052b6b`)
+- persist visibility across open, minimized and hidden (MYKIN-95) (`c374e74`)
+- add month pace card and rank budgets by urgency (MYKIN-80) (`3c82d11`)
+- show the current month and align reports (MYKIN-80) (`b42454b`)
+- convert shared money and let owners remove members (`9ed55db`)
+- gate Finny behind consent and deliver a real data export (MYKIN-63) (`56655e4`)
+- email a 7-day download link when an export is ready (MYKIN-58) (`ce4a2be`)
+- welcome email with a 24 h mailbox confirmation link (MYKIN-56) (`5f75a44`)
+- add typed transactional templates and brand the reset email (MYKIN-55) (`85775b7`)
+- track SPA route changes as page_view (MYKIN-50) (`1f1935a`)
+- add the scheduled payments section (MYKIN-46) (`ec8c086`)
+- add the family section (MYKIN-45) (`fc906e3`)
+- add the module hover and the hero pointer glow (`fab9f0f`)
+- add the live dashboard module (`dea1863`)
+- animate money totals with AnimatedNumber (`c2d8ac7`)
+- replace the mobile screenshot with a live phone showcase (`325d281`)
+- rebuild the transaction demo as a dashboard miniature (`7fda43a`)
+- add interactive module shell and transaction demo (`0a91305`)
+- highlight unseen features with a new badge (`370604d`)
+- guard and recover campaign sends (`279d2e7`)
+- add the campaigns tab to the backoffice (`a1db6b3`)
+- add scheduled email campaigns (`5f0c364`)
+- persist the profile notification preferences (`0f0c2cb`)
+- record paid scheduled occurrences in the ledger (`0f8734e`)
+- export the filtered transactions as PDF or Excel (`37396c8`)
+- let payment schedules be paused and resumed (`1044a12`)
+- schedule repeating payments and payroll (`7570f6a`)
+- let each user track their own cards by hand (`1ed10e0`)
+- invite the family with a QR and show its photos (`6277c71`)
+- give the family a place to join, share and leave (`af427d1`)
+- name the owner of every family list row (`b84dd06`)
+- read the dashboard and the lists through the sharing flags (`5172c74`)
+- let each family member choose what to share (`4887d5b`)
+- add families, their members and one-use invites (`ba431af`)
+- link the legal pages to each other (`9af298b`)
+- record the cookie notice and share the floating stack offsets (`40d9d8a`)
+
+### Changed
+
+- restore email-health backoffice files removed during branch switch (`2b548b8`)
+- el export de la familia comparte la resolución de alcance (`37d4415`)
+- pagina los movimientos compartidos y usa un switch real (`598137a`)
+- share a single ResendMailerService across modules (`f1b0644`)
+- show page skeletons and split heavy dashboard panels (`417ebf9`)
+- slim the API image and move migrations out of boot (`76dfcea`)
+- defer i18n, Firebase, charts and tour data out of the entry (`5ea1d75`)
+- keep only the shared edge the notice needs (`06fa9f9`)
+
+### Fixed
+
+- los iconos redondos vuelven a ser círculos (`7812e33`)
+- /groups/me responde un null JSON en vez de un cuerpo vacío (`ef63564`)
+- el panel sin familia ya no imprime el placeholder y unifica el nombre (`924f802`)
+- una cuenta sin familia ya no rompe los formularios (`2c78c90`)
+- el alta ofrece compartir y el panel lista todos los movimientos (`bdfec8f`)
+- make the sharing switches seed new items and restore contributions (`c121293`)
+- show negative balance sign and stack mobile FABs (`9dac38c`)
+- portal InfoBubble within viewport and keep pinned on click (`8a34727`)
+- highlight month pace titles and hide foreign row actions (`4971d6b`)
+- explain owner-only edits on shared budgets (MYKIN-80) (`f0b3d2e`)
+- confirm deletions in the app dialog and restyle notifications (`2702103`)
+- base month pace on monthly spend and prorated budgets (MYKIN-80) (`ff63154`)
+- update shared budgets in real time (MYKIN-80) (`cfc8514`)
+- sync shared family movements in real time (MYKIN-80) (`06fc811`)
+- stop logging the reset URL outside development (MYKIN-57) (`7bfc458`)
+- store reset tokens as SHA-256 hashes (MYKIN-57) (`3b60fa8`)
+- keep the reset token TTL timezone-safe (MYKIN-57) (`602ae63`)
+- consume the reset token atomically so the link is single-use (MYKIN-57) (`be72584`)
+- commit the landing brand module imported by sitemap, robots and llms (MYKIN-4) (`95ef477`)
+- count refreshed totals and highlight the whole hovered row (`0215b6e`)
+- stop accounts from creating more than four cards (`e3a47d0`)
+- require the occurrence date when marking a payment paid (`1ebd132`)
+- reach the legal pages from the landing in development (`b28e77b`)
+- keep a family alive when its owner account goes (`25373da`)
+- finish the rename on the splash and loading screens (`52e6fa4`)
+
+---
+
 ## [v1.19.0] — 2026-12-02
 
 ### Added
