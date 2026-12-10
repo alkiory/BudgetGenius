@@ -106,6 +106,8 @@ describeDb('Scheduled payment automation (database)', () => {
     amount: number;
     cardId: number | null;
     active?: boolean;
+    /** Days from the UTC day; -1 means yesterday, the usual case. */
+    dueOffset?: number;
   }): Promise<number> => {
     const [row] = await query<{ id: number }>(
       `INSERT INTO "bg_public"."scheduled_payments"
@@ -118,7 +120,7 @@ describeDb('Scheduled payment automation (database)', () => {
         values.name,
         values.direction,
         values.amount,
-        isoDay(-1),
+        isoDay(values.dueOffset ?? -1),
         values.cardId,
         values.active ?? true,
       ],
@@ -253,6 +255,7 @@ describeDb('Scheduled payment automation (database)', () => {
         `DELETE FROM "bg_public"."scheduled_payment_runs" WHERE "userId" = $1`,
         `DELETE FROM "bg_public"."scheduled_payments" WHERE "userId" = $1`,
         `DELETE FROM "bg_public"."cards" WHERE "userId" = $1`,
+        `DELETE FROM "bg_public"."user_settings" WHERE "userId" = $1`,
         `DELETE FROM "bg_public"."users" WHERE "id" = $1`,
       ];
       for (const sql of steps) {
@@ -496,5 +499,42 @@ describeDb('Scheduled payment automation (database)', () => {
     expect(listed.find((item) => item.id === scheduleId)?.lastRun?.status).toBe(
       'paid',
     );
+  });
+
+  it('decides the day with the timezone of the owner instead of UTC', async () => {
+    // Kiritimati is UTC+14: at 23:30 UTC its calendar already shows tomorrow.
+    const lateUtc = new Date();
+    lateUtc.setUTCHours(23, 30, 0, 0);
+    await query(
+      `INSERT INTO "bg_public"."user_settings"
+         ("userId", "timezone", "currency", "locale", "createdAt", "updatedAt")
+       VALUES ($1, 'Pacific/Kiritimati', 'EUR', 'en-US', now(), now())`,
+      [userId],
+    );
+
+    const tomorrowId = await insertDueSchedule({
+      name: 'Mañana local',
+      direction: 'income',
+      amount: 10,
+      cardId: creditCardId,
+      dueOffset: 1,
+    });
+    const dayAfterId = await insertDueSchedule({
+      name: 'Pasado local',
+      direction: 'income',
+      amount: 10,
+      cardId: creditCardId,
+      dueOffset: 2,
+    });
+
+    await service.runDue(undefined, lateUtc);
+
+    // The owner's day is isoDay(1), so the occurrence due that day runs now…
+    const runs = await runsFor(tomorrowId);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ status: 'paid' });
+    // …and the one due the day after is still one local day away.
+    await expect(runsFor(dayAfterId)).resolves.toHaveLength(0);
+    await expect(transactionsFor(dayAfterId)).resolves.toBe(0);
   });
 });

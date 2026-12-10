@@ -6,9 +6,42 @@ import {
 } from '@nestjs/common';
 import { ScheduledPaymentRepository } from '@adapters/payments/persistence/scheduled-payment.repository';
 
-/** Local date as `YYYY-MM-DD`, the format `nextDueDate` is stored in. */
+/** UTC date as `YYYY-MM-DD`, the format `nextDueDate` is stored in. */
 export const todayIso = (date = new Date()): string =>
   date.toISOString().slice(0, 10);
+
+/**
+ * Calendar day of `now` in the owner's zone, as `YYYY-MM-DD`.
+ *
+ * A schedule is due on the day the owner sees on their calendar, not on the
+ * UTC day of the server: at 23:30 UTC a user in UTC+14 is already on tomorrow.
+ * An empty or stale zone name falls back to UTC instead of stopping the sweep.
+ */
+export const localDay = (
+  timeZone: string | null | undefined,
+  now: Date = new Date(),
+): string => {
+  if (!timeZone) {
+    return todayIso(now);
+  }
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+    const value = (type: string) =>
+      parts.find((part) => part.type === type)?.value ?? '';
+    const [year, month, day] = ['year', 'month', 'day'].map(value);
+    if (!year || !month || !day) {
+      return todayIso(now);
+    }
+    return `${year}-${month}-${day}`;
+  } catch {
+    return todayIso(now);
+  }
+};
 
 export interface AutomationSummary {
   paid: number;
@@ -82,10 +115,16 @@ export class ScheduledPaymentAutomationService
   }
 
   /**
-   * Executes every occurrence that is due on or before `today`. Re-entrant
-   * calls in the same process return at once instead of stacking sweeps.
+   * Executes every occurrence that is due for its owner. Re-entrant calls in
+   * the same process return at once instead of stacking sweeps.
+   *
+   * `fixedToday` pins the day for every owner (tests and one-off replays); the
+   * scheduled sweep passes nothing and each owner's timezone decides.
    */
-  async runDue(today: string = todayIso()): Promise<AutomationSummary> {
+  async runDue(
+    fixedToday?: string,
+    now: Date = new Date(),
+  ): Promise<AutomationSummary> {
     if (this.running) {
       return { paid: 0, failed: 0, skipped: 0, busy: true };
     }
@@ -100,11 +139,12 @@ export class ScheduledPaymentAutomationService
 
     try {
       const due = await this.repo.findDue(
-        today,
+        fixedToday ?? todayIso(now),
         ScheduledPaymentAutomationService.MAX_SCHEDULES_PER_SWEEP,
       );
 
       for (const schedule of due) {
+        const today = fixedToday ?? localDay(schedule.timezone, now);
         for (
           let attempt = 0;
           attempt <

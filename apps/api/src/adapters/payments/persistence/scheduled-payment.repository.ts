@@ -18,8 +18,15 @@ export type PayOccurrenceResult =
   | { status: 'paid'; payment: ScheduledPayment; card: Card | null }
   | { status: 'stale'; payment: ScheduledPayment };
 
-/** A schedule the sweep still has to visit, with its owner. */
-export type DueSchedule = { id: number; userId: number };
+/**
+ * A schedule the sweep still has to visit, with its owner and the zone that
+ * decides which calendar day counts as "today" for that owner.
+ */
+export type DueSchedule = {
+  id: number;
+  userId: number;
+  timezone: string | null;
+};
 
 /** Outcome of one automated occurrence. */
 export type DueOccurrenceResult =
@@ -119,15 +126,25 @@ export class ScheduledPaymentRepository {
     return this.cards.save(card);
   }
 
-  /** Active schedules whose pending occurrence is due on or before `today`. */
-  findDue(today: string, limit: number): Promise<DueSchedule[]> {
+  /**
+   * Active schedules that may be due, each with its owner's timezone.
+   *
+   * `utcToday` is only a coarse filter: a calendar day in any zone is at most
+   * one day ahead of the UTC day, so the query takes everything up to
+   * `utcToday + 1` and the sweep decides the real day per owner. Comparing
+   * against `utcToday` alone would charge a user west of UTC a day early and
+   * leave a user far east waiting hours longer than needed.
+   */
+  findDue(utcToday: string, limit: number): Promise<DueSchedule[]> {
     return this.repo.query(
-      `SELECT "id", "userId"
-         FROM "bg_public"."scheduled_payments"
-        WHERE "active" = true AND "nextDueDate" <= $1::date
-        ORDER BY "nextDueDate" ASC, "id" ASC
+      `SELECT s."id", s."userId", us."timezone"
+         FROM "bg_public"."scheduled_payments" s
+         LEFT JOIN "bg_public"."user_settings" us
+                ON us."userId" = s."userId"
+        WHERE s."active" = true AND s."nextDueDate" <= $1::date + 1
+        ORDER BY s."nextDueDate" ASC, s."id" ASC
         LIMIT $2`,
-      [today, limit],
+      [utcToday, limit],
     );
   }
 

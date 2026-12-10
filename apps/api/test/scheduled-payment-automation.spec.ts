@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { ScheduledPaymentRepository } from '@adapters/payments/persistence/scheduled-payment.repository';
 import {
+  localDay,
   ScheduledPaymentAutomationService,
   todayIso,
 } from '@application/payments/scheduled-payment-automation.service';
@@ -88,6 +89,23 @@ describe('todayIso', () => {
   });
 });
 
+describe('localDay', () => {
+  const late = new Date('2026-12-10T23:30:00Z');
+
+  it('uses the calendar day of the owner, not the UTC day', () => {
+    // UTC+14 is already on the next day at 23:30 UTC.
+    expect(localDay('Pacific/Kiritimati', late)).toBe('2026-12-11');
+    // UTC-5 is still on the same evening.
+    expect(localDay('America/Bogota', late)).toBe('2026-12-10');
+  });
+
+  it('treats a missing or stale zone as UTC instead of stopping the sweep', () => {
+    expect(localDay(null, late)).toBe('2026-12-10');
+    expect(localDay('', late)).toBe('2026-12-10');
+    expect(localDay('Mars/Olympus', late)).toBe('2026-12-10');
+  });
+});
+
 describe('ScheduledPaymentAutomationService', () => {
   it('executes a due occurrence without any manual step', async () => {
     const { service, repo } = await setup();
@@ -172,6 +190,35 @@ describe('ScheduledPaymentAutomationService', () => {
 
     expect(second).toMatchObject({ busy: true });
     expect(repo.executeDueOccurrence).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the timezone of each owner when no day is pinned', async () => {
+    const { service, repo } = await setup();
+    repo.findDue.mockResolvedValue([
+      { id: 1, userId: 7, timezone: 'Pacific/Kiritimati' },
+      { id: 2, userId: 8, timezone: 'America/Bogota' },
+    ]);
+    repo.executeDueOccurrence.mockResolvedValue({
+      status: 'skipped',
+      reason: 'not_due',
+    });
+
+    await service.runDue(undefined, new Date('2026-12-10T23:30:00Z'));
+
+    expect(repo.findDue).toHaveBeenCalledWith(
+      '2026-12-10',
+      ScheduledPaymentAutomationService.MAX_SCHEDULES_PER_SWEEP,
+    );
+    expect(repo.executeDueOccurrence).toHaveBeenNthCalledWith(1, {
+      userId: 7,
+      paymentId: 1,
+      today: '2026-12-11',
+    });
+    expect(repo.executeDueOccurrence).toHaveBeenNthCalledWith(2, {
+      userId: 8,
+      paymentId: 2,
+      today: '2026-12-10',
+    });
   });
 
   it('processes nothing when no schedule is due', async () => {
