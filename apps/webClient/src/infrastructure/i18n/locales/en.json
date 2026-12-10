@@ -137,6 +137,10 @@
     "emailVerifiedBody": "Your account is confirmed. You can start using My Kinyuu.",
     "verificationFailed": "We could not confirm your email. The link may have expired; sign in and request the email again.",
     "emailInUse": "That email already belongs to an account. Sign in with your password, or use a different address.",
+    "invalidCredentials": "Wrong email or password.",
+    "rateLimited": "Too many attempts. Wait about a minute and try again.",
+    "connectionError": "We could not reach the server. Check your connection and try again.",
+    "loginFailed": "We could not sign you in. Try again in a moment.",
     "accountReauth": {
       "title": "Google sign-in needs the SHA-1 to be registered",
       "body": "Your APK can't complete Google sign-in because the keystore SHA-1 isn't registered in Firebase / Google Cloud. Follow these steps to register it:",
