@@ -77,14 +77,24 @@ describeDb('Scheduled payment automation (database)', () => {
       status: string;
       reason: string | null;
       amount: string;
+      createdAt: string;
     }>
   > =>
     query(
       `SELECT "occurrenceDate"::text AS "occurrenceDate", "status", "reason",
-              "amount"
+              "amount", "createdAt"::text AS "createdAt"
          FROM "bg_public"."scheduled_payment_runs"
         WHERE "scheduledPaymentId" = $1
         ORDER BY "occurrenceDate" ASC`,
+      [scheduleId],
+    );
+
+  /** Moves the last failure to yesterday, as if a day had passed. */
+  const backdateFailure = (scheduleId: number) =>
+    query(
+      `UPDATE "bg_public"."scheduled_payment_runs"
+          SET "createdAt" = "createdAt" - interval '1 day'
+        WHERE "scheduledPaymentId" = $1 AND "status" = 'failed'`,
       [scheduleId],
     );
 
@@ -287,8 +297,31 @@ describeDb('Scheduled payment automation (database)', () => {
     await expect(transactionsFor(gymId)).resolves.toBe(3);
   });
 
-  it('retries the failed occurrence once the balance arrives', async () => {
-    await service.runDue(today);
+  it('does not retry a failed occurrence again on the same day', async () => {
+    // The payroll already landed, so a retry now would go through. The extra
+    // sweep must not try: one attempt per occurrence per day.
+    const before = await runsFor(rentId);
+    const summary = await service.runDue(today);
+
+    expect(summary).toMatchObject({ paid: 0, failed: 0 });
+    expect(summary.skipped).toBeGreaterThanOrEqual(1);
+
+    const after = await runsFor(rentId);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({
+      status: 'failed',
+      reason: 'insufficient_funds',
+    });
+    // Nothing was rewritten: the same failure row stays untouched.
+    expect(after[0].createdAt).toBe(before[0].createdAt);
+    await expect(transactionsFor(rentId)).resolves.toBe(0);
+    await expect(cardBalance(debitCardId)).resolves.toBe(2500);
+  });
+
+  it('retries the failed occurrence the next day', async () => {
+    await backdateFailure(rentId);
+
+    const summary = await service.runDue(today);
 
     const runs = await runsFor(rentId);
     // Same day, same row: promoted from failed to paid, not duplicated.
@@ -298,12 +331,14 @@ describeDb('Scheduled payment automation (database)', () => {
       status: 'paid',
       reason: null,
     });
+    expect(summary.paid).toBeGreaterThanOrEqual(1);
     await expect(transactionsFor(rentId)).resolves.toBe(1);
     // 2500 - 550. A debit expense lowers the available money.
     await expect(cardBalance(debitCardId)).resolves.toBe(1950);
   });
 
   it('retries the credit payment after the line grows and raises the debt', async () => {
+    await backdateFailure(creditPurchaseId);
     await query(
       `UPDATE "bg_public"."cards" SET "creditLimit" = 600 WHERE "id" = $1`,
       [creditCardId],

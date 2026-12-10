@@ -28,7 +28,8 @@ export interface AutomationSummary {
  * is current again, which covers users who did not open the app for a while.
  *
  * A payment that cannot be covered stops its own catch-up and keeps its due
- * date, so the next sweep retries it once the balance allows it.
+ * date. It is retried once a day, not on every sweep: in between there is no
+ * new information, only the same failing check.
  */
 @Injectable()
 export class ScheduledPaymentAutomationService

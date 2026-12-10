@@ -27,7 +27,7 @@ export type DueOccurrenceResult =
   | { status: 'failed'; occurrenceDate: string; reason: 'insufficient_funds' }
   | {
       status: 'skipped';
-      reason: 'inactive' | 'not_due' | 'already_ran';
+      reason: 'inactive' | 'not_due' | 'already_ran' | 'retried_today';
     };
 
 /**
@@ -228,6 +228,23 @@ export class ScheduledPaymentRepository {
         return { status: 'skipped' as const, reason: 'not_due' as const };
       }
 
+      // A failed occurrence is retried once a day: the sweeps in between add
+      // nothing new and would only rewrite the same row. Tomorrow can try
+      // again, with a fresh look at the balance.
+      const [recentFailure]: Array<{ id: number }> = await manager.query(
+        `SELECT "id"
+           FROM "bg_public"."scheduled_payment_runs"
+          WHERE "scheduledPaymentId" = $1
+            AND "occurrenceDate" = $2::date
+            AND "status" = 'failed'
+            AND "createdAt"::date >= $3::date
+          LIMIT 1`,
+        [payment.id, occurrence, today],
+      );
+      if (recentFailure) {
+        return { status: 'skipped' as const, reason: 'retried_today' as const };
+      }
+
       const now = new Date();
       const card = payment.cardId
         ? await this.lockCard(manager, payment.cardId, userId)
@@ -254,7 +271,8 @@ export class ScheduledPaymentRepository {
            ON CONFLICT ("scheduledPaymentId", "occurrenceDate") DO UPDATE
              SET "amount" = EXCLUDED."amount",
                  "cardId" = EXCLUDED."cardId",
-                 "reason" = EXCLUDED."reason"
+                 "reason" = EXCLUDED."reason",
+                 "createdAt" = EXCLUDED."createdAt"
              WHERE "scheduled_payment_runs"."status" = 'failed'
            RETURNING "id"`,
           runValues,
