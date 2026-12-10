@@ -78,9 +78,13 @@ jobs:
         if: steps.bump.outputs.bump == 'major' || steps.bump.outputs.bump == 'minor' || steps.bump.outputs.bump == 'patch'
         run: |
           set -euo pipefail
+          # The README badge and What's New copy follow the same release: the
+          # script reads the version just written to package.json and the
+          # newest public changelog entry, so the three cannot drift apart.
+          node scripts/sync-readme-release.mjs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json docs/changelog.md
+          git add package.json docs/changelog.md README.md
           git commit -m "chore: bump version to ${{ steps.bump.outputs.tag }}"
           git push origin HEAD:main
 

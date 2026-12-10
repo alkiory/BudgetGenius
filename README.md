@@ -1,6 +1,6 @@
 # BudgetGenius
 
-<img width="1267" height="819" alt="image" src="https://github.com/user-attachments/assets/be56e660-951f-4049-86dd-edd547757f1b" />
+<img width="1266" height="1245" alt="My Kinyuu landing page" src="./mykinyuu_landing_preview.png" />
 
 <p align="center">
   <strong>Smart personal finance management — track expenses, set budgets, and achieve your financial goals with AI-powered insights.</strong>
@@ -14,14 +14,13 @@
   <a href="https://paypal.me/SergioCampbelldev" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
 </p>
 
+<!-- whats-new:start -->
 ## ✨ What's New in v1.24.0
 
-- **Your own additions count in the budget period** — money you add to a category shows up in your movements and counts for the dates of that budget, even when those dates have already passed.
-- **Sign-in failures read as one sentence** — a rate limit or an unreachable server no longer prints a technical dump under the form; you get a short message that says what happened.
-- **Emails open the current address** — the welcome, mailbox confirmation and password reset links point at the My Kinyuu site, not at the old Firebase host.
-- **The category delete button says what it deletes** — it reads "Delete category" and asks for confirmation first, so it no longer looks like it removes your contribution.
+**Budgets and sign-in explain themselves** — When you add your own money to a budget category, the amount now shows up in your movements and counts for the dates of that budget, even if those dates have already passed. The delete button on a category now says what it deletes, so it no longer looks like it removes your contribution. When sign-in fails, you read one sentence that says what happened instead of a long technical message, and the emails My Kinyuu sends you (welcome and password reset) open it at its current address.
 
-From v1.23.0: a contribution is corrected from its category and the difference leaves or returns to the card. From v1.22.0: saving comes out of the card you choose. From v1.21.0: scheduled payments and payroll run on their due date without you pressing anything.
+From v1.23: Your contributions are easy to correct. From v1.22: Saving now leaves your account. From v1.21: Scheduled payments run on their own.
+<!-- whats-new:end -->
 
 Full history in [`docs/changelog.md`](docs/changelog.md).
 ---
