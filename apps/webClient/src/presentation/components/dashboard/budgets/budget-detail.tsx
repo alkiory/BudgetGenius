@@ -1,4 +1,5 @@
 import { HttpBudgetRepository } from "@adapters/http/budget.repository";
+import { useCards } from "@adapters/query/cards";
 import { useFetchBudgetCategories } from "@adapters/query/dashboard";
 import { RootState } from "@adapters/store/rootStore";
 import {
@@ -7,6 +8,7 @@ import {
   BudgetType,
 } from "@domain/dashboard/budgets/budget.entity";
 import Loader from "@presentation/components/loader";
+import { ConfirmModal } from "@presentation/components/modal/confirm-modal";
 import { Plus } from "@presentation/components/ui/animated-icons";
 import { Button } from "@presentation/components/ui/button";
 import { Currency, currencyService } from "@presentation/utils/currencyService";
@@ -46,6 +48,12 @@ export function BudgetDetail({
   const queryClient = useQueryClient();
 
   const activeBudget = selectedBudget?.id;
+  // A member pays a shared contribution from their own cards.
+  const { data: cards } = useCards();
+  const accounts = (cards ?? []).map((card) => ({
+    id: card.id,
+    name: card.name,
+  }));
   const isBudgetOwner =
     !selectedBudget?.owner ||
     selectedBudget.owner.userId == null ||
@@ -59,6 +67,8 @@ export function BudgetDetail({
     allocatedText: "0",
   });
   const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] =
+    useState<BudgetCategory | null>(null);
 
   const {
     data: categoryBudgets,
@@ -78,6 +88,9 @@ export function BudgetDetail({
     });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["budgets"] });
+    // A contribution is a ledger row, so the movements list must refetch too.
+    queryClient.invalidateQueries({ queryKey: ["transactions"] });
+    queryClient.invalidateQueries({ queryKey: ["recent-summary"] });
   }, [queryClient, activeBudget]);
 
   // Funciones de mutación optimizadas con useCallback
@@ -145,7 +158,10 @@ export function BudgetDetail({
     },
   });
 
-  const { mutate: deleteBudgetCategory } = useMutation({
+  const {
+    mutate: deleteBudgetCategory,
+    isPending: isDeletingCategory,
+  } = useMutation({
     mutationKey: ["delete-budget-category"],
     mutationFn: HttpBudgetRepository.deleteBudgetCategory,
     onSuccess: () => {
@@ -204,9 +220,20 @@ export function BudgetDetail({
   // it is a deposit toward the goal. Transaction spending is never
   // mutated here — the API layers it on top at read time.
   const onAddManualAmount = useCallback(
-    (categoryId: number, amount: number) => {
+    (categoryId: number, amount: number, cardId?: number) => {
       const category = displayedCategories?.find((c) => c.id === categoryId);
       if (!category) return;
+
+      // A family member contributes money from their own account: the amount
+      // is what leaves the card, not a new baseline for the owner's category.
+      if (!isBudgetOwner) {
+        if (!cardId) {
+          errorToast(t("budgets.noAccountsHint"), 5000, "budget-account");
+          return;
+        }
+        updateBudgetCategory({ id: categoryId, manualSpent: amount, cardId });
+        return;
+      }
 
       // Legacy API responses have no manualSpent: derive it from the
       // displayed total minus the transaction-derived portion.
@@ -243,7 +270,14 @@ export function BudgetDetail({
       }
       updateBudgetCategory({ id: categoryId, manualSpent: newManual });
     },
-    [updateBudgetCategory, displayedCategories, t, isSavings, targetCurrency],
+    [
+      updateBudgetCategory,
+      displayedCategories,
+      t,
+      isSavings,
+      targetCurrency,
+      isBudgetOwner,
+    ],
   );
 
   const handleAddCategoryClick = useCallback(() => {
@@ -287,13 +321,22 @@ export function BudgetDetail({
     });
   }, [isBudgetOwner, user, activeBudget, newCategory, addBudgetCategory]);
 
+  // Deleting a category removes it from the budget, not one contribution, so
+  // the button asks first instead of firing on the click.
   const onDeleteCategoryHandler = useCallback(
     (categoryToDelete: BudgetCategory) => {
       if (!isBudgetOwner) return;
-      deleteBudgetCategory(categoryToDelete.id as number);
+      setCategoryToDelete(categoryToDelete);
     },
-    [deleteBudgetCategory, isBudgetOwner],
+    [isBudgetOwner],
   );
+
+  const confirmDeleteCategory = useCallback(() => {
+    if (categoryToDelete?.id == null) return;
+    deleteBudgetCategory(Number(categoryToDelete.id), {
+      onSettled: () => setCategoryToDelete(null),
+    });
+  }, [categoryToDelete, deleteBudgetCategory]);
 
   const handleEditBudgetClick = useCallback(() => {
     if (activeBudget && selectedBudget) {
@@ -381,6 +424,8 @@ export function BudgetDetail({
             canManage={isBudgetOwner}
             onAddManualAmount={onAddManualAmount}
             onDeleteCategoryHandler={onDeleteCategoryHandler}
+            accounts={accounts}
+            requiresAccount={!isBudgetOwner}
           />
         ) : (
           <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center dark:border-white/10">
@@ -390,6 +435,19 @@ export function BudgetDetail({
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={categoryToDelete !== null}
+        onClose={() => setCategoryToDelete(null)}
+        title={t("budgets.deleteCategoryTitle")}
+        description={t("budgets.deleteCategoryConfirm", {
+          name: categoryToDelete?.name ?? "",
+        })}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("common.delete")}
+        isPending={isDeletingCategory}
+        onConfirm={confirmDeleteCategory}
+      />
     </div>
   );
 }

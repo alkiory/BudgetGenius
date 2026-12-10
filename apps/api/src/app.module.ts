@@ -59,8 +59,14 @@ import { MailWebhookModule } from '@adapters/mail/mail-webhook.module';
     ThrottlerModule.forRoot({
       throttlers: [
         {
-          limit: 4, // 4 requests per 10 seconds
-          ttl: seconds(10),
+          // One dashboard load fires a dozen calls (profile, settings, budgets,
+          // transactions, summaries…), so the old 4-per-10-seconds bucket
+          // answered a normal first paint with 429. The cap now stops a flood
+          // without throttling a real session; the routes that need a tighter
+          // limit (login, password reset) set their own bucket, and login keeps
+          // its per-email brute-force counter.
+          limit: 100,
+          ttl: seconds(60),
         },
       ],
       errorMessage:

@@ -25,6 +25,7 @@ erDiagram
   budget_categories ||--o{ transactions : "atribuye"
   cards ||--o{ scheduled_payments : "carga"
   scheduled_payments ||--o{ transactions : "genera"
+  scheduled_payments ||--o{ scheduled_payment_runs : "ejecuta"
   transaction_import_receipts ||--o{ transactions : "origina"
 
   groups ||--o{ group_members : "reúne"
@@ -110,6 +111,7 @@ erDiagram
     string last4
     numeric balance
     numeric creditLimit
+    string color
   }
 
   scheduled_payments {
@@ -196,13 +198,14 @@ erDiagram
 
 | Tabla | Propósito | Claves y reglas |
 |---|---|---|
-| `transactions` | Libro de movimientos. | `userId` es la frontera de tenencia. `budgetCategoryId` se congela al escribir y es `NULL` si no se pudo atribuir; al borrar la categoría queda `NULL`. `isSavingsDeposit` distingue aportes de ahorro de gastos. `importReceiptId` y `scheduledPaymentId` enlazan el origen sin borrar el histórico. |
+| `transactions` | Libro de movimientos. | `userId` es la frontera de tenencia. `budgetCategoryId` se congela al escribir y es `NULL` si no se pudo atribuir; al borrar la categoría queda `NULL`. `cardId` guarda la cuenta de la que salió (o entró) el dinero en un aporte a ahorro; al borrar la tarjeta queda `NULL`. `isSavingsDeposit` distingue aportes de ahorro de gastos. `importReceiptId` y `scheduledPaymentId` enlazan el origen sin borrar el histórico. Solo el autor edita su fila: la escritura filtra por `userId` y responde 404 al resto, incluido el creador del presupuesto compartido. |
 | `budgets` | Presupuesto con rango de fechas. | `type` es `spending` o `savings`; las **metas de ahorro son presupuestos savings**, no una tabla aparte. `goalKey` identifica metas del sistema (por ejemplo `emergency-fund`) sin depender del nombre. |
 | `budget_categories` | Límites o metas por categoría. | `allocated` es el objetivo; `manualSpent` es lo añadido a mano; `spent` es el valor persistido y la API lo enriquece con `transactionSpent`. Único por `(budgetId, name)`. `ON DELETE CASCADE` desde el presupuesto. |
 | `expense_categories` | Catálogo de categorías del usuario. | `value` es el importe de referencia de la categoría. No hay FK directa desde `transactions`; la atribución presupuestaria usa `budgetCategoryId`. |
 | `overview` | Resumen mensual materializado por usuario y periodo. | `period` es una fecha; `balance`, `income` y `expenses` son numéricos. |
-| `cards` | Tarjetas introducidas a mano. | `type` es `debit` o `credit`; `last4` nunca guarda el número completo; `creditLimit` solo aplica a crédito. |
+| `cards` | Tarjetas introducidas a mano. | `type` es `debit` o `credit`; `last4` nunca guarda el número completo; `creditLimit` solo aplica a crédito. `color` es opcional y guarda el color explícito de la tarjeta; null mantiene el color por defecto del tipo. `balance` es dinero disponible en débito y deuda pendiente en crédito: un gasto **baja** el saldo de débito y **sube** el de crédito; un ingreso hace lo contrario. |
 | `scheduled_payments` | Ingresos o gastos recurrentes. | `direction` (`expense`/`income`), `frequency` (`weekly`, `biweekly`, `monthly`, `yearly`), `nextDueDate`; `cardId` es opcional y `ON DELETE SET NULL`. |
+| `scheduled_payment_runs` | Registro de cada ejecución automática. | `occurrenceDate`, `amount`, `cardId`, `status` (`paid`/`failed`) y `reason` (`insufficient_funds`). `lastAttemptAt` es el último intento y decide el reintento diario; `createdAt` es solo cuándo apareció la fila. Único por `(scheduledPaymentId, occurrenceDate)`: es la garantía de idempotencia del proceso. `transactionId` enlaza la fila generada; borrar la programación deja `NULL`. |
 
 ### Importaciones
 

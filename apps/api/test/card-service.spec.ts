@@ -93,6 +93,82 @@ describe('CardService', () => {
     });
   });
 
+  it('stores the chosen color when creating a card', async () => {
+    const { service, repo } = await setup();
+    repo.create.mockImplementation(async (value: Partial<Card>) => value);
+
+    const created = await service.create(USER_ID, {
+      name: 'Visa',
+      type: 'credit',
+      color: 'blue',
+    });
+
+    expect(created).toMatchObject({ name: 'Visa', type: 'credit', color: 'blue' });
+  });
+
+  it.each([
+    'red',
+    'yellow',
+    'lime',
+    'emerald',
+    'violet',
+    'indigo',
+    'sky',
+    'rose',
+    'fuchsia',
+    'amber',
+    'teal',
+    'slate',
+    'gray',
+    'zinc',
+    'stone',
+    'sunset',
+    'ocean',
+    'aurora',
+    'fire',
+    'berry',
+    'midnight',
+    'tropical',
+    'lavender',
+  ])('stores %s color when creating a card', async (color) => {
+    const { service, repo } = await setup();
+    repo.create.mockImplementation(async (value: Partial<Card>) => value);
+
+    const created = await service.create(USER_ID, {
+      name: 'Savings',
+      type: 'debit',
+      color,
+    });
+
+    expect(created).toMatchObject({
+      name: 'Savings',
+      type: 'debit',
+      color,
+    });
+  });
+
+  it('keeps the stored color when no color arrives', async () => {
+    const { service, repo } = await setup();
+    const card = buildCard({ type: 'debit', color: 'purple' });
+    repo.findById.mockResolvedValue(card);
+    repo.update.mockImplementation(async (value: Partial<Card>) => value);
+
+    const updated = await service.update(USER_ID, 1, { name: 'Renamed' });
+
+    expect(updated).toMatchObject({ name: 'Renamed', color: 'purple' });
+  });
+
+  it('updates the color when it arrives', async () => {
+    const { service, repo } = await setup();
+    const card = buildCard({ type: 'debit', color: null });
+    repo.findById.mockResolvedValue(card);
+    repo.update.mockImplementation(async (value: Partial<Card>) => value);
+
+    const updated = await service.update(USER_ID, 1, { color: 'green' });
+
+    expect(updated).toMatchObject({ color: 'green' });
+  });
+
   it('allows creating the fourth card when the account has three', async () => {
     const { service, repo } = await setup();
     repo.countByUser.mockResolvedValue(3);

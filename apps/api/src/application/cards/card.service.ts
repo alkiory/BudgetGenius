@@ -70,6 +70,7 @@ export class CardService {
         // is dropped instead of kept as a number the UI would never show.
         creditLimit:
           type === 'credit' ? roundMoney(dto.creditLimit ?? 0) : null,
+        color: dto.color ?? null,
         user: { id: userId } as User,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -97,6 +98,9 @@ export class CardService {
     card.type = type;
     if (dto.last4 !== undefined) {
       card.last4 = dto.last4;
+    }
+    if (dto.color !== undefined) {
+      card.color = dto.color;
     }
     if (dto.balance !== undefined) {
       card.balance = roundMoney(dto.balance);

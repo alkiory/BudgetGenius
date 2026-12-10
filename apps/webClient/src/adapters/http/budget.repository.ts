@@ -48,7 +48,9 @@ export const HttpBudgetRepository: BudgetRepository = {
     return response.data;
   },
 
-  async updateBudgetCategory(category: Partial<BudgetCategory>) {
+  async updateBudgetCategory(
+    category: Partial<BudgetCategory> & { cardId?: number },
+  ) {
     const response = await api.put("/budgets/category", category);
     return response.data;
   },
@@ -60,6 +62,13 @@ export const HttpBudgetRepository: BudgetRepository = {
 
   async deleteBudgetCategory(categoryId: number) {
     const response = await api.delete(`/budgets/category/${categoryId}`);
+    return response.data;
+  },
+
+  async getCategoryContributions(categoryId: number) {
+    const response = await api.get(
+      `/budgets/categories/${categoryId}/contributions`,
+    );
     return response.data;
   },
 

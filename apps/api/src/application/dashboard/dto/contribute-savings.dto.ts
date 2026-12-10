@@ -18,6 +18,14 @@ export class ContributeSavingsDto {
   @IsNotEmpty()
   categoryId: number;
 
+  /**
+   * RF-03: account the money leaves. Required — a contribution without an
+   * identified account used to grow the goal without charging anyone.
+   */
+  @IsNumber()
+  @IsNotEmpty()
+  cardId: number;
+
   @IsNumber({ allowInfinity: false, allowNaN: false })
   @IsPositive()
   amount: number;

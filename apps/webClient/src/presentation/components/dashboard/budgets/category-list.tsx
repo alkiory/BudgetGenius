@@ -12,6 +12,7 @@ import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { EditableBudgetCategory } from "./budget-category";
+import { ContributionList } from "./contribution-list";
 
 export default function BudgetCategoryList({
   categoryBudgets,
@@ -19,12 +20,22 @@ export default function BudgetCategoryList({
   canManage,
   onAddManualAmount,
   onDeleteCategoryHandler,
+  accounts = [],
+  requiresAccount = false,
 }: {
   categoryBudgets: BudgetCategory[];
   budgetType: BudgetType;
   canManage: boolean;
-  onAddManualAmount: (categoryId: number, amount: number) => void;
+  onAddManualAmount: (
+    categoryId: number,
+    amount: number,
+    cardId?: number,
+  ) => void;
   onDeleteCategoryHandler: (category: BudgetCategory) => void;
+  /** Accounts a member may pay a shared contribution from. */
+  accounts?: Array<{ id: number; name: string }>;
+  /** True when the caller is a member: the money leaves their account. */
+  requiresAccount?: boolean;
 }) {
   const { t } = useTranslation();
   const userSetting = useSelector((state: RootState) => state.userSettings);
@@ -147,7 +158,12 @@ export default function BudgetCategoryList({
               canDelete={canManage}
               onAddManualAmount={onAddManualAmount}
               onDeleteCategory={onDeleteCategoryHandler}
+              accounts={accounts}
+              requiresAccount={requiresAccount}
             />
+            {/* The caller's own rows, so a contribution can be corrected in
+                the category it counts for. */}
+            <ContributionList categoryId={category.id as number} />
           </OverBudgetContainer>
         );
       })}

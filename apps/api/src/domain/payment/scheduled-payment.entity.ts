@@ -113,4 +113,15 @@ export class ScheduledPayment {
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })
   user: User;
+
+  /**
+   * Latest automation run, attached by the list query so the app can say why
+   * a schedule did not go through. Not a column: it is read from the runs
+   * table in the same request.
+   */
+  lastRun?: {
+    occurrenceDate: string;
+    status: 'paid' | 'failed';
+    reason: 'insufficient_funds' | null;
+  } | null;
 }
