@@ -32,9 +32,14 @@ import { DashboardScope, isGroupScope } from './dashboard-scope';
 import { GroupEventsService } from '@application/group/group-events.service';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { ContributeSavingsDto } from '../dto/contribute-savings.dto';
+import { Card } from '@domain/card/card.entity';
+import { insufficientFunds } from '@domain/payment/scheduled-payment-run.entity';
 
 /** Persisted money is kept at two decimals. */
 const roundMoney = (value: number): number => Number(Number(value).toFixed(2));
+
+/** Stable code the web client maps to its localized "not enough money" text. */
+export const INSUFFICIENT_FUNDS = 'INSUFFICIENT_FUNDS';
 
 /** Case-insensitive category name used to match transactions. */
 const categoryKey = (name: string | undefined): string =>
@@ -145,6 +150,8 @@ export class BudgetService {
     transaction: Transaction;
     category: BudgetCategory;
     budget: Budget;
+    /** The account the money left, already with its new balance. */
+    card: Card;
   }> {
     const amount = roundMoney(dto.amount);
     if (!(amount > 0)) {
@@ -175,6 +182,24 @@ export class BudgetService {
         );
       }
 
+      // RF-03: the money has to come from somewhere. The row is locked first,
+      // so two contributions at once cannot both pass the balance check and
+      // leave the account below zero.
+      const card = await manager.findOne(Card, {
+        where: { id: dto.cardId, user: { id: userId } },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!card) {
+        throw new NotFoundException(`Account ${dto.cardId} not found`);
+      }
+      if (insufficientFunds({ direction: 'expense', amount }, card)) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: INSUFFICIENT_FUNDS,
+          message: 'The selected account cannot cover this contribution.',
+        });
+      }
+
       const transaction = manager.create(Transaction, {
         date: new Date(`${day}T00:00:00.000Z`),
         description:
@@ -182,6 +207,7 @@ export class BudgetService {
         category: 'Savings',
         amount: -amount,
         budgetCategoryId: category.id,
+        cardId: card.id,
         isSavingsDeposit: true,
         recurrence: null,
         user: { id: userId } as User,
@@ -189,6 +215,15 @@ export class BudgetService {
         updatedAt: new Date(),
       });
       await manager.save(Transaction, transaction);
+
+      // The account moves in the same transaction as the row and the goal: a
+      // failure anywhere rolls all three back. A debit card loses available
+      // money, a credit card grows its debt. Same signs the sweep uses.
+      card.balance = roundMoney(
+        card.type === 'credit' ? card.balance + amount : card.balance - amount,
+      );
+      card.updatedAt = new Date();
+      await manager.save(Card, card);
 
       // The goal is the manual baseline plus every linked ledger row, the
       // same layering spending budgets use. Only the row is written here:
@@ -246,7 +281,7 @@ export class BudgetService {
       budget.updatedAt = new Date();
       await manager.save(Budget, budget);
 
-      return { transaction, category, budget };
+      return { transaction, category, budget, card };
     });
     await this.notifyFamilyBudgetChanged(userId);
     return result;

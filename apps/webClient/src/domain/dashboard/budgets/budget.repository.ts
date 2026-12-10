@@ -5,9 +5,14 @@ export type QueryParam = {
   name?: string;
 };
 
-/** One deposit into a savings goal: it bumps the goal and writes a ledger row. */
+/**
+ * One deposit into a savings goal: it bumps the goal, writes a ledger row and
+ * takes the money out of the chosen account.
+ */
 export type SavingsContributionInput = {
   categoryId: number;
+  /** Account the money leaves. */
+  cardId: number;
   amount: number;
   /** Calendar day (`YYYY-MM-DD`) the money was put aside. */
   date: string;

@@ -1,4 +1,5 @@
 import { CatalogBlock } from "@adapters/http/catalog.repository";
+import { useCards } from "@adapters/query/cards";
 import {
   useContributeToSavings,
   useCreateBudget,
@@ -421,6 +422,13 @@ function EmergencyFund({ props }: { props: Record<string, unknown> }) {
   const { data: budgets, isLoading: budgetsLoading } = useFetchBudgets();
   const createGoal = useCreateBudget();
   const contribute = useContributeToSavings();
+  // A contribution takes the money out of a real account, so the user picks
+  // which one; the first card is the default so the button works right away.
+  const { data: cards } = useCards();
+  const accounts = cards ?? [];
+  const [accountId, setAccountId] = useState<number | null>(null);
+  const account =
+    accounts.find((card) => card.id === accountId) ?? accounts[0];
   const [justCreated, setJustCreated] = useState(false);
   // Find the emergency fund by its stable goalKey (survives renames) or by
   // its original name. Never hijack an unrelated savings goal.
@@ -501,6 +509,7 @@ function EmergencyFund({ props }: { props: Record<string, unknown> }) {
     const amount = Math.round(parseMoney(contribution) * 100) / 100;
     if (
       !goalCategory?.id ||
+      !account?.id ||
       amount <= 0 ||
       !contributionDate ||
       contribute.isPending
@@ -509,6 +518,7 @@ function EmergencyFund({ props }: { props: Record<string, unknown> }) {
     contribute.mutate(
       {
         categoryId: Number(goalCategory.id),
+        cardId: Number(account.id),
         amount,
         date: contributionDate,
         description: t("catalog.emergencyFund.transactionDescription"),
@@ -520,8 +530,15 @@ function EmergencyFund({ props }: { props: Record<string, unknown> }) {
             t("catalog.emergencyFund.contributed", { amount: money(amount) }),
           );
         },
-        onError: () =>
-          toast.error(t("catalog.emergencyFund.contributionError")),
+        onError: (error) =>
+          toast.error(
+            t(
+              (error as { response?: { data?: { code?: string } } })?.response
+                ?.data?.code === "INSUFFICIENT_FUNDS"
+                ? "catalog.emergencyFund.insufficientFunds"
+                : "catalog.emergencyFund.contributionError",
+            ),
+          ),
       },
     );
   };
@@ -678,11 +695,38 @@ function EmergencyFund({ props }: { props: Record<string, unknown> }) {
                   className="min-w-[9.5rem] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-teal-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
                 />
               </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  {t("catalog.emergencyFund.contributionAccount")}
+                </span>
+                <select
+                  value={account?.id ?? ""}
+                  onChange={(event) =>
+                    setAccountId(
+                      event.target.value ? Number(event.target.value) : null,
+                    )
+                  }
+                  className="min-w-[9.5rem] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-teal-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+                >
+                  {accounts.length === 0 ? (
+                    <option value="">
+                      {t("catalog.emergencyFund.noAccount")}
+                    </option>
+                  ) : (
+                    accounts.map((card) => (
+                      <option key={card.id} value={card.id}>
+                        {card.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </label>
               <button
                 type="button"
                 onClick={contributeToGoal}
                 disabled={
                   contribute.isPending ||
+                  !account?.id ||
                   !(parseMoney(contribution) > 0) ||
                   !contributionDate
                 }
