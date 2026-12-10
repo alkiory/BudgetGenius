@@ -1,4 +1,4 @@
-# BudgetGenius
+# My Kinyuu (BudgetGenius) — Personal Finance Management App
 
 <img width="1266" height="1245" alt="My Kinyuu landing page" src="./mykinyuu_landing_preview.png" />
 
