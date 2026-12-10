@@ -12,6 +12,7 @@ import { Currency, currencyService } from "@presentation/utils/currencyService";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { EditableBudgetCategory } from "./budget-category";
+import { ContributionList } from "./contribution-list";
 
 export default function BudgetCategoryList({
   categoryBudgets,
@@ -160,6 +161,9 @@ export default function BudgetCategoryList({
               accounts={accounts}
               requiresAccount={requiresAccount}
             />
+            {/* The caller's own rows, so a contribution can be corrected in
+                the category it counts for. */}
+            <ContributionList categoryId={category.id as number} />
           </OverBudgetContainer>
         );
       })}

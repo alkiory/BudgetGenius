@@ -110,6 +110,25 @@ export const useContributeToSavings = () => {
   });
 };
 
+/**
+ * The caller's own contributions to one budget category. Loaded only when the
+ * list is opened: a budget holds many categories and each one would otherwise
+ * cost a request on every visit.
+ */
+export const useFetchCategoryContributions = (
+  categoryId: number,
+  enabled: boolean,
+) => {
+  return useQuery({
+    queryKey: ["budget-contributions", categoryId],
+    queryFn: () => HttpBudgetRepository.getCategoryContributions(categoryId),
+    retry: shouldRetryQuery,
+    enabled: enabled && !!categoryId,
+    staleTime: STALE_TIME_MS,
+    gcTime: GC_TIME_MS,
+  });
+};
+
 export const useFetchReconciliation = (enabled = true) => {
   return useQuery({
     queryKey: ["budget-reconciliation"],

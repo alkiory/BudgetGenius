@@ -158,6 +158,7 @@ describe('BudgetService', () => {
             updateBudget: jest.fn(),
             updateBudgetCategory: jest.fn(),
             contributeToBudgetCategory: jest.fn(),
+            findContributions: jest.fn().mockResolvedValue([]),
             recalculateBudgetTotals: jest.fn(),
             deleteBudgetCategory: jest.fn(),
             deleteBudget: jest.fn(),
@@ -979,6 +980,63 @@ describe('BudgetService', () => {
       ).rejects.toThrow('The selected account cannot cover this amount.');
 
       expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    it('getCategoryContributions: a member lists their own rows of a shared category', async () => {
+      prepareSharedCategory();
+      family.groupMemberIds.mockResolvedValue([userAId, 2]);
+      const rows = [
+        {
+          id: 9,
+          date: new Date('2026-12-10'),
+          description: 'Aportación a Viaje',
+          category: 'Transport',
+          amount: -50,
+          cardId: 7,
+          isSavingsDeposit: true,
+        },
+      ];
+      repo.findContributions.mockResolvedValue(rows);
+
+      await expect(
+        service.getCategoryContributions(userAId, foreignCategoryId),
+      ).resolves.toEqual(rows);
+      expect(repo.findContributions).toHaveBeenCalledWith(
+        foreignCategoryId,
+        userAId,
+      );
+    });
+
+    it('getCategoryContributions: an unreachable category answers 404', async () => {
+      repo.findByUser.mockResolvedValue([]);
+      family.groupMemberIds.mockResolvedValue([userAId]);
+
+      await expect(
+        service.getCategoryContributions(userAId, 999),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(repo.findContributions).not.toHaveBeenCalled();
+    });
+
+    it('getBudgetCategory: rebuilds spent from the ledger on a direct read', async () => {
+      const category = buildCategory({
+        id: 11,
+        name: 'Food',
+        allocated: 300,
+        manualSpent: 100,
+        budget: { ...categoryBudget, id: 9, type: 'spending' },
+      });
+      repo.getBudgetCategory.mockResolvedValue(category);
+      repo.sumExpenseAmountsByBudget.mockResolvedValue([
+        { budgetId: 9, category: 'food', userId: userAId, total: 40 },
+      ]);
+
+      const result = await service.getBudgetCategory(11, userAId);
+
+      // A contribution edited elsewhere changes this total without a write
+      // to the cached column, so the read rebuilds it.
+      expect(result.manualSpent).toBe(100);
+      expect(result.transactionSpent).toBe(40);
+      expect(result.spent).toBe(140);
     });
 
     it('updateBudgetCategory: a member cannot rename or reallocate a shared category', async () => {

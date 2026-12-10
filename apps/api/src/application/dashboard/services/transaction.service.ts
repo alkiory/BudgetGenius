@@ -397,20 +397,21 @@ export class TransactionService {
     // while the row is still a negative outflow in the same category; an
     // explicit category or a sign/category change still re-resolves.
     const existing = await this.transactionRepo.findOne(dto.id, userId);
-    const keepsSavingsLink =
+    // RF-04: editing only the amount of a contribution keeps the category it
+    // was written into. A member's row points at the creator's category, which
+    // the member does not own, so re-resolving by name would detach the money
+    // from the shared budget on a plain amount edit. Changing the category or
+    // turning the row into income still re-resolves below.
+    const keepsBudgetLink =
       dto.budgetCategoryId === undefined &&
       existing.budgetCategoryId != null &&
       roundToCents(dto.amount) < 0 &&
-      categoryKey(dto.category) === categoryKey(existing.category) &&
-      (await this.transactionRepo.findOwnedSavingsCategoryId(
-        existing.budgetCategoryId,
-        userId,
-      )) !== null;
+      categoryKey(dto.category) === categoryKey(existing.category);
 
     // D2.2: re-resolve the attribution from the values being saved. Editing
     // an expense into income (or into another category/day) must not keep a
     // link that no longer describes the row.
-    const budgetCategoryId = keepsSavingsLink
+    const budgetCategoryId = keepsBudgetLink
       ? existing.budgetCategoryId
       : await this.resolveBudgetCategoryId(userId, {
           date: dto.date,
@@ -428,7 +429,7 @@ export class TransactionService {
       roundToCents(dto.amount) < 0 &&
       categoryKey(dto.category) === categoryKey(existing.category) &&
       dto.budgetCategoryId === undefined &&
-      (keepsSavingsLink || budgetCategoryId === null);
+      (keepsBudgetLink || budgetCategoryId === null);
 
     // `recurrence` is intentionally NOT seeded separately — the repo's
     // destructured-undefined guard preserves the existing value when the

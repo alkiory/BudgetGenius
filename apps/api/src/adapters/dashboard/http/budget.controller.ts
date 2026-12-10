@@ -99,6 +99,20 @@ export class BudgetController {
     );
   }
 
+  /**
+   * Declared before `@Get(':id')` on purpose: Nest registers routes in
+   * declaration order, and the catch-all would read `categories` as an id.
+   */
+  @Get('categories/:id/contributions')
+  @ApiOperation({
+    summary: 'List the caller own contributions to one budget category',
+  })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiResponse({ status: 200, description: 'Contributions, newest first' })
+  getCategoryContributions(@Param('id') id: string, @Req() req) {
+    return this.svc.getCategoryContributions(req.user.userId, +id);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get one budget by id' })
   @ApiParam({ name: 'id', type: Number })

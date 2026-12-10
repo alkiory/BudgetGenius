@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.22",
+    version: "1.23",
     date: "2026-12-10",
     highlight: true,
+    title: {
+      en: "Your contributions are easy to correct",
+      es: "Tus aportes se corrigen fácil",
+    },
+    description: {
+      en: "Open a budget category and tap “Show your contributions” to see the money you put in, newest first. Edit one and the difference leaves your card, or comes back to it when you lower it, and the budget moves with it. If the card cannot cover the new amount, the change is refused whole, so the card and the budget always agree.",
+      es: "Abre una categoría de un presupuesto y pulsa «Ver tus aportes» para ver el dinero que pusiste, del más reciente al más antiguo. Edita uno y la diferencia sale de tu tarjeta, o vuelve a ella si lo bajas, y el presupuesto se mueve con él. Si la tarjeta no cubre el nuevo importe, el cambio se rechaza entero, así que la tarjeta y el presupuesto siempre cuadran.",
+    },
+  },
+  {
+    version: "1.22",
+    date: "2026-12-10",
     title: {
       en: "Saving now leaves your account",
       es: "Ahorrar ahora sale de tu cuenta",
