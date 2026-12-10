@@ -88,6 +88,9 @@ export function BudgetDetail({
     });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["budgets"] });
+    // A contribution is a ledger row, so the movements list must refetch too.
+    queryClient.invalidateQueries({ queryKey: ["transactions"] });
+    queryClient.invalidateQueries({ queryKey: ["recent-summary"] });
   }, [queryClient, activeBudget]);
 
   // Funciones de mutación optimizadas con useCallback
