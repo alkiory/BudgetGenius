@@ -23,7 +23,7 @@ interface Props {
 /** Keeps the card's footprint so the lazy chart does not shift the page. */
 function ChartSkeleton() {
   return (
-    <div className="glass-panel rounded-xl p-6">
+    <div className="card-grid glass-panel rounded-xl p-6">
       <div className="mb-4 h-6 w-52 animate-pulse rounded-md bg-slate-200/70 dark:bg-white/5" />
       <div className="h-64 animate-pulse rounded-xl bg-slate-200/60 dark:bg-white/5" />
       <div className="mt-4 grid grid-cols-2 gap-2">

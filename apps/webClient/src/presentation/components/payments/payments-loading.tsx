@@ -16,7 +16,7 @@ export default function PaymentsLoading() {
         ))}
       </div>
 
-      <ul className="space-y-3">
+      <ul className="card-grid space-y-3">
         {[0, 1, 2].map((index) => (
           <li
             key={index}

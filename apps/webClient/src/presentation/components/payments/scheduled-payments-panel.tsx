@@ -400,7 +400,7 @@ export function ScheduledPaymentsPanel() {
             </div>
           </div>
 
-          <ul className="space-y-3">
+          <ul className="card-grid space-y-3">
             {orderedPayments.map((payment) => {
               const due = dueLabel(payment.nextDueDate);
               const isPaused = !payment.active;
