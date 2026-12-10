@@ -67,65 +67,17 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.24",
+    version: "1.20",
     date: "2026-12-10",
     highlight: true,
-    title: {
-      en: "Budgets and sign-in explain themselves",
-      es: "Presupuestos y acceso se explican solos",
-    },
-    description: {
-      en: "When you add your own money to a budget category, the amount now shows up in your movements and counts for the dates of that budget, even if those dates have already passed. The delete button on a category now says what it deletes, so it no longer looks like it removes your contribution. When sign-in fails, you read one sentence that says what happened instead of a long technical message, and the emails My Kinyuu sends you (welcome and password reset) open it at its current address. Each card can now also pick one of its own colors (cyan, purple, blue, green, orange or pink) instead of the debit/credit default.",
-      es: "Cuando añades tu propio dinero a una categoría de un presupuesto, el importe aparece en tus movimientos y cuenta para las fechas de ese presupuesto, aunque esas fechas ya hayan pasado. El botón de borrar de una categoría ahora dice qué borra, así que ya no parece que elimina tu aporte. Cuando el acceso falla, lees una sola frase que explica qué pasó en lugar de un mensaje técnico largo, y los correos que te envía My Kinyuu (bienvenida y restablecer contraseña) lo abren en su dirección actual. Cada tarjeta también puede tener un color propio (cian, púrpura, azul, verde, naranja o rosa) en lugar del color por defecto del tipo.",
-    },
-  },
-  {
-    version: "1.23",
-    date: "2026-12-10",
-    title: {
-      en: "Your contributions are easy to correct",
-      es: "Tus aportes se corrigen fácil",
-    },
-    description: {
-      en: "Open a budget category and tap “Show your contributions” to see the money you put in, newest first. Edit one and the difference leaves your card, or comes back to it when you lower it, and the budget moves with it. If the card cannot cover the new amount, the change is refused whole, so the card and the budget always agree.",
-      es: "Abre una categoría de un presupuesto y pulsa «Ver tus aportes» para ver el dinero que pusiste, del más reciente al más antiguo. Edita uno y la diferencia sale de tu tarjeta, o vuelve a ella si lo bajas, y el presupuesto se mueve con él. Si la tarjeta no cubre el nuevo importe, el cambio se rechaza entero, así que la tarjeta y el presupuesto siempre cuadran.",
-    },
-  },
-  {
-    version: "1.22",
-    date: "2026-12-10",
-    title: {
-      en: "Saving now leaves your account",
-      es: "Ahorrar ahora sale de tu cuenta",
-    },
-    description: {
-      en: "When you add money to a savings goal, you now choose which card pays it: the amount leaves that card, the goal grows, and the movement is saved with the card and the date you picked. This also works in a shared budget: what you add comes out of your own card and counts for everyone. If you later edit or delete that movement, the money goes back to the card. If the card cannot cover it, nothing is charged and the goal stays as it was, so you can pick another card or add money first.",
-      es: "Cuando añades dinero a una meta de ahorro ahora eliges con qué tarjeta pagarlo: el importe sale de esa tarjeta, la meta crece y el movimiento queda guardado con la tarjeta y la fecha que elegiste. También funciona en un presupuesto compartido: lo que aportas sale de tu tarjeta y cuenta para todos. Si después editas o borras ese movimiento, el dinero vuelve a la tarjeta. Si la tarjeta no lo cubre, no se cobra nada y la meta se queda como estaba, para que elijas otra tarjeta o añadas dinero primero.",
-    },
-  },
-  {
-    version: "1.21",
-    date: "2026-12-10",
-    title: {
-      en: "Scheduled payments run on their own",
-      es: "Los pagos programados se ejecutan solos",
-    },
-    description: {
-      en: "Bills, subscriptions and payroll set up as scheduled payments now go through on their due date without you pressing anything: the amount is added to your movements and the card you linked moves with it, and the next date is set for the following period. If you did not open My Kinyuu for a while, each missed date is applied in order. When the card cannot cover a payment, nothing is charged: the payment stays pending and the list tells you that funds are missing for that day.",
-      es: "Las facturas, suscripciones y la nómina que programas ahora se ejecutan en su fecha sin que pulses nada: el importe se apunta en tus movimientos, la tarjeta que elegiste se actualiza y la próxima fecha queda puesta para el siguiente periodo. Si no abriste My Kinyuu durante días, cada fecha pendiente se aplica en orden. Cuando la tarjeta no cubre un pago no se cobra nada: la programación sigue pendiente y la lista te avisa de que falta saldo para ese día.",
-    },
-  },
-  {
-    version: "1.20",
-    date: "2026-12-08",
     featureKey: "family",
     title: {
-      en: "Family, cards, payments and exports, all at once",
-      es: "Familia, tarjetas, pagos y exportaciones, todo a la vez",
+      en: "Family, cards, budgets and payments, all in one release",
+      es: "Familia, tarjetas, presupuestos y pagos, en una sola versión",
     },
     description: {
-      en: "Everything that grew on develop now ships together. Create a family and invite up to two people with a QR code, decide what each member shares, add photos, convert shared amounts into your currency, and export the shared history. Add your debit and credit cards and set up recurring payments that post to your movements. The dashboard now follows the current month, with a pace card and budgets ordered by urgency. Export transactions as PDF or Excel and receive them by email too, download up to three years of data, and get a welcome email to confirm your address. Finny stays off until you allow it and can be hidden or summoned; cookie and notification choices are remembered; and your profile warns you if our email cannot reach you.",
-      es: "Todo lo que creció en develop ahora se publica junto. Crea una familia e invita hasta a dos personas con un código QR, decide qué comparte cada miembro, añade fotos, convierte los importes compartidos a tu moneda y exporta el historial compartido. Añade tus tarjetas de débito y crédito y programa pagos recurrentes que se apuntan en tus movimientos. El panel ahora sigue el mes en curso, con tarjeta de ritmo y presupuestos ordenados por urgencia. Exporta movimientos en PDF o Excel y recíbelos también por correo, descarga hasta tres años de datos y recibe un correo de bienvenida para confirmar tu dirección. Finny permanece apagada hasta que la permitas y se puede ocultar o llamar; las preferencias de cookies y notificaciones se recuerdan; y tu perfil te avisa si nuestros correos no te llegan.",
+      en: "Everything that grew on develop now ships together. Create a family and invite up to two people with a QR code, decide what each member shares, add photos, convert shared amounts into your currency, and export the shared history. Add your debit and credit cards and set up recurring payments that post to your movements. The dashboard now follows the current month, with a pace card and budgets ordered by urgency. Export transactions as PDF or Excel and receive them by email too, download up to three years of data, and get a welcome email to confirm your address. Finny stays off until you allow it and can be hidden or summoned; cookie and notification choices are remembered; and your profile warns you if our email cannot reach you. The fixes since then keep the money in step: contributions you add to a budget show up in your movements and count for its dates, and “Show your contributions” lets you correct one so the difference leaves your card or comes back, with the budget moving with it; savings you add now leave the card you pick and return to it if you change the movement; scheduled payments run on their due date without you pressing anything, apply missed dates in order, and stay pending when the card cannot cover them; sign-in failures read as one sentence, the welcome and password-reset emails open the current address, and each card can pick its own color (cyan, purple, blue, green, orange or pink).",
+      es: "Todo lo que creció en develop ahora se publica junto. Crea una familia e invita hasta a dos personas con un código QR, decide qué comparte cada miembro, añade fotos, convierte los importes compartidos a tu moneda y exporta el historial compartido. Añade tus tarjetas de débito y crédito y programa pagos recurrentes que se apuntan en tus movimientos. El panel ahora sigue el mes en curso, con tarjeta de ritmo y presupuestos ordenados por urgencia. Exporta movimientos en PDF o Excel y recíbelos también por correo, descarga hasta tres años de datos y recibe un correo de bienvenida para confirmar tu dirección. Finny permanece apagada hasta que la permitas y se puede ocultar o llamar; las preferencias de cookies y notificaciones se recuerdan; y tu perfil te avisa si nuestros correos no te llegan. Los arreglos posteriores cuadran el dinero: los aportes que añades a un presupuesto aparecen en tus movimientos y cuentan para sus fechas, y «Ver tus aportes» te deja corregir uno para que la diferencia salga de tu tarjeta o vuelva a ella, con el presupuesto moviéndose con él; el dinero que añades a una meta de ahorro sale de la tarjeta que elijas y vuelve a ella si cambias el movimiento; los pagos programados se ejecutan en su fecha sin que pulses nada, aplican las fechas perdidas en orden y siguen pendientes cuando la tarjeta no los cubre; cuando el acceso falla lees una sola frase, los correos de bienvenida y de restablecer contraseña abren la dirección actual, y cada tarjeta puede tener su propio color (cian, púrpura, azul, verde, naranja o rosa).",
     },
   },
   {

@@ -18,8 +18,9 @@
  * `docs/changelog.md`, which is what `release-android.yml` publishes as the
  * release body. `docs:`-only ranges write nothing and print `none`.
  *
- * The next version is derived from the last `v*` tag plus the commits since
- * it; a hand-set package.json version never skips the bump.
+ * A package.json version that is already ahead of the last `v*` tag is the
+ * release prepared by hand, and the script keeps it. Otherwise the next
+ * version is derived from the tag plus the commits since it.
  *
  * Usage:
  *   node scripts/version-bump.mjs            # write package.json + changelog
@@ -289,6 +290,16 @@ const level = result.reduce(
 );
 const type = LEVEL_NAMES[level];
 
+const packageVersion = /"version"\s*:\s*"([^"]+)"/.exec(
+  readFileSync(packagePath, "utf8"),
+)?.[1];
+
+// A version already written in package.json that is newer than the last tag
+// is the release this branch prepared; keep it instead of deriving a new one.
+const alreadyAhead = Boolean(
+  packageVersion && compareVersions(packageVersion, previousVersion) > 0,
+);
+
 const writes = type !== "none";
 
 if (type === "none") {
@@ -298,14 +309,21 @@ if (type === "none") {
     } but none ship (docs/chore/ci/test only) — no release.`,
   );
 } else {
-  const next = bumpVersion(previousVersion, type);
+  const next =
+    alreadyAhead && packageVersion
+      ? packageVersion
+      : bumpVersion(previousVersion, type);
   const tag = `v${next}`;
   const date = new Date().toISOString().slice(0, 10);
   const counted = result.filter((commit) => commit.level > 0);
   const entry = changelogEntry({ tag, date, commits: counted });
 
   console.log(
-    `version-bump: ${type} → ${tag} (from ${commits.length} commit(s), ${counted.length} shipped)`,
+    alreadyAhead
+      ? `version-bump: keeping ${tag} from package.json (ahead of ${
+          previousTag ?? "the first commit"
+        }), ${counted.length} shipped`
+      : `version-bump: ${type} → ${tag} (from ${commits.length} commit(s), ${counted.length} shipped)`,
   );
   if (dryRun) {
     console.log("── docs/changelog.md entry ──");
