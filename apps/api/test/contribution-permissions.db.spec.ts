@@ -25,9 +25,10 @@ describeDb('Only the owner may edit a contribution', () => {
   let memberId: number;
   let outsiderId: number;
   let categoryId: number;
+  let ownerCardId: number;
+  let memberCardId: number;
   let ownerTransactionId: number;
   let memberTransactionId: number;
-  let memberCardId: number;
 
   const query = <T = Record<string, unknown>>(
     sql: string,
@@ -140,9 +141,21 @@ describeDb('Only the owner may edit a contribution', () => {
     );
     categoryId = category.id;
 
-    // The category belongs to the owner, but each row is paid from the card of
-    // the person who wrote it.
-    const ownerCardId = await newCard(ownerId, 'Cuenta del creador');
+  });
+
+  // Each test starts from the same two rows and two untouched cards, so the
+  // suite passes in any order and an edit in one test cannot leak into the
+  // next. The category belongs to the owner, but each row is paid from the
+  // card of the person who wrote it.
+  beforeEach(async () => {
+    await query(`DELETE FROM "bg_public"."transactions" WHERE "userId" = ANY($1)`, [
+      [ownerId, memberId],
+    ]);
+    await query(`DELETE FROM "bg_public"."cards" WHERE "userId" = ANY($1)`, [
+      [ownerId, memberId],
+    ]);
+
+    ownerCardId = await newCard(ownerId, 'Cuenta del creador');
     memberCardId = await newCard(memberId, 'Cuenta del miembro');
     ownerTransactionId = await newContribution(ownerId, ownerCardId, -50);
     memberTransactionId = await newContribution(memberId, memberCardId, -40);
@@ -179,6 +192,8 @@ describeDb('Only the owner may edit a contribution', () => {
   });
 
   it('lets the member edit their own contribution', async () => {
+    await expect(cardBalance(memberCardId)).resolves.toBe(900);
+
     await transactions.update(
       {
         id: memberTransactionId,
@@ -190,6 +205,7 @@ describeDb('Only the owner may edit a contribution', () => {
     );
 
     await expect(rowAmount(memberTransactionId)).resolves.toBe(-60);
+    // Only the 20 of difference leaves the card: the row started at -40.
     await expect(cardBalance(memberCardId)).resolves.toBe(880);
   });
 
@@ -207,8 +223,8 @@ describeDb('Only the owner may edit a contribution', () => {
     ).rejects.toBeInstanceOf(EntityNotFoundError);
 
     // Nothing moved: not the row, not the card.
-    await expect(rowAmount(memberTransactionId)).resolves.toBe(-60);
-    await expect(cardBalance(memberCardId)).resolves.toBe(880);
+    await expect(rowAmount(memberTransactionId)).resolves.toBe(-40);
+    await expect(cardBalance(memberCardId)).resolves.toBe(900);
   });
 
   it('refuses a member editing the row of the budget creator', async () => {
@@ -240,6 +256,7 @@ describeDb('Only the owner may edit a contribution', () => {
       ),
     ).rejects.toBeInstanceOf(EntityNotFoundError);
 
-    await expect(rowAmount(memberTransactionId)).resolves.toBe(-60);
+    await expect(rowAmount(memberTransactionId)).resolves.toBe(-40);
+    await expect(cardBalance(memberCardId)).resolves.toBe(900);
   });
 });
