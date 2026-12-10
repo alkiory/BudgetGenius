@@ -245,7 +245,7 @@ export function CardsPanel() {
       {isLoading ? (
         <CardsLoading />
       ) : cards && cards.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="card-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {cards.map((card) => (
             <article
               key={card.id}
