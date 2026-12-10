@@ -114,6 +114,7 @@ const mockBudgetShape = {
   id: 1,
   name: 'Monthly Budget',
   type: 'spending' as 'spending' | 'savings',
+  isShared: false,
   period: 'Weekly',
   startDate: new Date('2026-06-01'),
   endDate: new Date('2026-06-30'),
@@ -130,7 +131,11 @@ describe('BudgetService', () => {
   let repo: jest.Mocked<BudgetRepository>;
   let userRepo: jest.Mocked<UserRepositoryImpl>;
   let logger: jest.Mocked<LoggingService>;
-  let family: { visibleUserIds: jest.Mock; ratesFor: jest.Mock };
+  let family: {
+    visibleUserIds: jest.Mock;
+    groupMemberIds: jest.Mock;
+    ratesFor: jest.Mock;
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -184,6 +189,7 @@ describe('BudgetService', () => {
           provide: FamilyScopeService,
           useValue: {
             visibleUserIds: jest.fn(async (id: number) => [id]),
+            groupMemberIds: jest.fn(async (id: number) => [id]),
             ratesFor: jest.fn(),
           },
         },
@@ -203,6 +209,7 @@ describe('BudgetService', () => {
     logger = module.get(LoggingService);
     family = module.get(FamilyScopeService) as unknown as {
       visibleUserIds: jest.Mock;
+      groupMemberIds: jest.Mock;
       ratesFor: jest.Mock;
     };
   });
@@ -404,6 +411,82 @@ describe('BudgetService', () => {
       expect(result[0].categories[0].spent).toBe(300);
       expect(result[0].totalSpent).toBe(300);
       expect(result[0].totalAllocated).toBe(200);
+    });
+
+    it('shared budget: the creator reads a spending contribution in their own currency', async () => {
+      const category = buildCategory({
+        id: 11,
+        name: 'Food',
+        allocated: 300,
+        spent: 100,
+        manualSpent: 100,
+      });
+      const shared = buildBudget({
+        id: 9,
+        isShared: true,
+        user: { ...budgetUser, id: 1 },
+        categories: [category],
+      });
+
+      // The member keeps their money in another currency. The row was
+      // written as 40 in the member's unit, so the creator reads it as 20.
+      family.groupMemberIds.mockResolvedValue([1, 2]);
+      family.ratesFor.mockResolvedValue(
+        new Map([
+          [1, 1],
+          [2, 0.5],
+        ]),
+      );
+      repo.findByUser.mockResolvedValue([shared]);
+      repo.sumExpenseAmountsByBudget.mockResolvedValue([
+        { budgetId: 9, category: 'food', userId: 2, total: 40 },
+      ]);
+      userRepo.findById.mockResolvedValue(mockUser);
+
+      const result = await service.getBudgets(1);
+
+      // The creator's baseline stays as stored; only the member row converts.
+      expect(result[0].categories[0].allocated).toBe(300);
+      expect(result[0].categories[0].manualSpent).toBe(100);
+      expect(result[0].categories[0].transactionSpent).toBe(20);
+      expect(result[0].categories[0].spent).toBe(120);
+    });
+
+    it('shared savings budget: the creator reads a member deposit in their own currency', async () => {
+      const category = buildCategory({
+        id: 12,
+        name: 'Travel',
+        allocated: 1000,
+        spent: 0,
+        manualSpent: 0,
+      });
+      const shared = buildBudget({
+        id: 10,
+        type: 'savings',
+        isShared: true,
+        user: { ...budgetUser, id: 1 },
+        categories: [category],
+      });
+
+      family.groupMemberIds.mockResolvedValue([1, 2]);
+      family.ratesFor.mockResolvedValue(
+        new Map([
+          [1, 1],
+          [2, 0.5],
+        ]),
+      );
+      repo.findByUser.mockResolvedValue([shared]);
+      repo.sumLinkedSavingsByCategory.mockResolvedValue([
+        { categoryId: 12, userId: 2, total: 400 },
+      ]);
+      userRepo.findById.mockResolvedValue(mockUser);
+
+      const result = await service.getBudgets(1);
+
+      expect(result[0].categories[0].manualSpent).toBe(0);
+      expect(result[0].categories[0].transactionSpent).toBe(200);
+      expect(result[0].categories[0].spent).toBe(200);
+      expect(result[0].totalSpent).toBe(200);
     });
 
     it('should return empty array when user has no budgets', async () => {
