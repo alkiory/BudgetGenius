@@ -204,7 +204,7 @@ erDiagram
 | `overview` | Resumen mensual materializado por usuario y periodo. | `period` es una fecha; `balance`, `income` y `expenses` son numéricos. |
 | `cards` | Tarjetas introducidas a mano. | `type` es `debit` o `credit`; `last4` nunca guarda el número completo; `creditLimit` solo aplica a crédito. `balance` es dinero disponible en débito y deuda pendiente en crédito: un gasto **baja** el saldo de débito y **sube** el de crédito; un ingreso hace lo contrario. |
 | `scheduled_payments` | Ingresos o gastos recurrentes. | `direction` (`expense`/`income`), `frequency` (`weekly`, `biweekly`, `monthly`, `yearly`), `nextDueDate`; `cardId` es opcional y `ON DELETE SET NULL`. |
-| `scheduled_payment_runs` | Registro de cada ejecución automática. | `occurrenceDate`, `amount`, `cardId`, `status` (`paid`/`failed`) y `reason` (`insufficient_funds`). Único por `(scheduledPaymentId, occurrenceDate)`: es la garantía de idempotencia del proceso. `transactionId` enlaza la fila generada; borrar la programación deja `NULL`. |
+| `scheduled_payment_runs` | Registro de cada ejecución automática. | `occurrenceDate`, `amount`, `cardId`, `status` (`paid`/`failed`) y `reason` (`insufficient_funds`). `lastAttemptAt` es el último intento y decide el reintento diario; `createdAt` es solo cuándo apareció la fila. Único por `(scheduledPaymentId, occurrenceDate)`: es la garantía de idempotencia del proceso. `transactionId` enlaza la fila generada; borrar la programación deja `NULL`. |
 
 ### Importaciones
 

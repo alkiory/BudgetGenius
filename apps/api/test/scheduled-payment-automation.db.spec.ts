@@ -78,11 +78,13 @@ describeDb('Scheduled payment automation (database)', () => {
       reason: string | null;
       amount: string;
       createdAt: string;
+      lastAttemptAt: string;
     }>
   > =>
     query(
       `SELECT "occurrenceDate"::text AS "occurrenceDate", "status", "reason",
-              "amount", "createdAt"::text AS "createdAt"
+              "amount", "createdAt"::text AS "createdAt",
+              "lastAttemptAt"::text AS "lastAttemptAt"
          FROM "bg_public"."scheduled_payment_runs"
         WHERE "scheduledPaymentId" = $1
         ORDER BY "occurrenceDate" ASC`,
@@ -93,7 +95,7 @@ describeDb('Scheduled payment automation (database)', () => {
   const backdateFailure = (scheduleId: number) =>
     query(
       `UPDATE "bg_public"."scheduled_payment_runs"
-          SET "createdAt" = "createdAt" - interval '1 day'
+          SET "lastAttemptAt" = "lastAttemptAt" - interval '1 day'
         WHERE "scheduledPaymentId" = $1 AND "status" = 'failed'`,
       [scheduleId],
     );
@@ -313,6 +315,7 @@ describeDb('Scheduled payment automation (database)', () => {
       reason: 'insufficient_funds',
     });
     // Nothing was rewritten: the same failure row stays untouched.
+    expect(after[0].lastAttemptAt).toBe(before[0].lastAttemptAt);
     expect(after[0].createdAt).toBe(before[0].createdAt);
     await expect(transactionsFor(rentId)).resolves.toBe(0);
     await expect(cardBalance(debitCardId)).resolves.toBe(2500);

@@ -56,6 +56,14 @@ export class ScheduledPaymentRun {
   @Column({ type: 'integer', name: 'transactionId', nullable: true })
   transactionId?: number | null;
 
+  /**
+   * When the sweep last looked at this occurrence. It moves on every retry and
+   * is what the once-a-day rule reads; `createdAt` stays the day the row was
+   * first written.
+   */
+  @Column({ type: 'timestamp', name: 'lastAttemptAt' })
+  lastAttemptAt: Date;
+
   @CreateDateColumn({ type: 'timestamp', name: 'createdAt' })
   createdAt: Date;
 }

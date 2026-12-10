@@ -237,7 +237,7 @@ export class ScheduledPaymentRepository {
           WHERE "scheduledPaymentId" = $1
             AND "occurrenceDate" = $2::date
             AND "status" = 'failed'
-            AND "createdAt"::date >= $3::date
+            AND "lastAttemptAt"::date >= $3::date
           LIMIT 1`,
         [payment.id, occurrence, today],
       );
@@ -257,6 +257,7 @@ export class ScheduledPaymentRepository {
         roundMoney(payment.amount),
         payment.cardId ?? null,
         now,
+        now,
       ];
 
       // A paid day is final: the upsert only rewrites a row that failed, so a
@@ -266,13 +267,14 @@ export class ScheduledPaymentRepository {
         const [failedRun]: Array<{ id: number }> = await manager.query(
           `INSERT INTO "bg_public"."scheduled_payment_runs"
              ("userId", "scheduledPaymentId", "occurrenceDate", "amount",
-              "cardId", "status", "reason", "transactionId", "createdAt")
-           VALUES ($1, $2, $3::date, $4, $5, 'failed', 'insufficient_funds', NULL, $6)
+              "cardId", "status", "reason", "transactionId", "createdAt",
+              "lastAttemptAt")
+           VALUES ($1, $2, $3::date, $4, $5, 'failed', 'insufficient_funds', NULL, $6, $7)
            ON CONFLICT ("scheduledPaymentId", "occurrenceDate") DO UPDATE
              SET "amount" = EXCLUDED."amount",
                  "cardId" = EXCLUDED."cardId",
                  "reason" = EXCLUDED."reason",
-                 "createdAt" = EXCLUDED."createdAt"
+                 "lastAttemptAt" = EXCLUDED."lastAttemptAt"
              WHERE "scheduled_payment_runs"."status" = 'failed'
            RETURNING "id"`,
           runValues,
@@ -290,15 +292,16 @@ export class ScheduledPaymentRepository {
       const [claim]: Array<{ id: number }> = await manager.query(
         `INSERT INTO "bg_public"."scheduled_payment_runs"
            ("userId", "scheduledPaymentId", "occurrenceDate", "amount",
-            "cardId", "status", "reason", "transactionId", "createdAt")
-         VALUES ($1, $2, $3::date, $4, $5, 'paid', NULL, NULL, $6)
+            "cardId", "status", "reason", "transactionId", "createdAt",
+            "lastAttemptAt")
+         VALUES ($1, $2, $3::date, $4, $5, 'paid', NULL, NULL, $6, $7)
          ON CONFLICT ("scheduledPaymentId", "occurrenceDate") DO UPDATE
            SET "status" = 'paid',
                "reason" = NULL,
                "transactionId" = NULL,
                "amount" = EXCLUDED."amount",
                "cardId" = EXCLUDED."cardId",
-               "createdAt" = EXCLUDED."createdAt"
+               "lastAttemptAt" = EXCLUDED."lastAttemptAt"
            WHERE "scheduled_payment_runs"."status" = 'failed'
          RETURNING "id"`,
         runValues,
