@@ -324,6 +324,7 @@
     "deleteError": "No se pudo eliminar el presupuesto",
     "deleteTitle": "Eliminar presupuesto",
     "deleteConfirm": "¿Estás seguro de que quieres eliminar este presupuesto?",
+    "deleteCategory": "Eliminar categoría",
     "deleteCategoryTitle": "Eliminar categoría",
     "deleteCategoryConfirm": "¿Eliminar «{{name}}» de este presupuesto? Los aportes siguen en tus movimientos, pero el presupuesto deja de contarlos.",
     "name": "Nombre",

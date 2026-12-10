@@ -333,6 +333,7 @@
     "deleteError": "Failed to delete budget",
     "deleteTitle": "Delete budget",
     "deleteConfirm": "Are you sure you want to delete this budget?",
+    "deleteCategory": "Delete category",
     "deleteCategoryTitle": "Delete category",
     "deleteCategoryConfirm": "Delete “{{name}}” from this budget? The contributions stay in your movements, but the budget stops counting them.",
     "name": "Name",
