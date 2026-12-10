@@ -68,6 +68,12 @@ export class Card {
   })
   creditLimit?: number | null;
 
+  /**
+   * Explicit display color. Null keeps the debit/credit default gradient.
+   */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  color?: string | null;
+
   @CreateDateColumn({ type: 'timestamp', name: 'createdAt' })
   createdAt: Date;
 

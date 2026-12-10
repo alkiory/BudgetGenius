@@ -6,8 +6,11 @@ import {
   useUpdateCard,
 } from "@adapters/query/cards";
 import {
+  CARD_COLORS,
+  cardGradient,
   availableCredit,
   Card,
+  CardColor,
   CardType,
   hasReachedCardLimit,
   isCardLimitReachedError,
@@ -40,11 +43,6 @@ const parseAmount = (value: string): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-const cardGradient = (type: CardType): string =>
-  type === "credit"
-    ? "from-indigo-500/90 via-violet-600/90 to-slate-900"
-    : "from-teal-500/90 via-cyan-600/90 to-slate-900";
-
 interface CardFormProps {
   card?: Card | null;
   onDone: () => void;
@@ -57,6 +55,7 @@ function CardForm({ card, onDone }: CardFormProps) {
 
   const [name, setName] = useState(card?.name ?? "");
   const [type, setType] = useState<CardType>(card?.type ?? "debit");
+  const [color, setColor] = useState<string | null>(card?.color ?? null);
   const [last4, setLast4] = useState(card?.last4 ?? "");
   const [balance, setBalance] = useState(card ? String(card.balance) : "0");
   const [creditLimit, setCreditLimit] = useState(
@@ -76,6 +75,7 @@ function CardForm({ card, onDone }: CardFormProps) {
       last4: last4.trim() ? last4.trim() : null,
       balance: parseAmount(balance),
       creditLimit: type === "credit" ? parseAmount(creditLimit || "0") : null,
+      color: color ?? null,
     };
 
     try {
@@ -121,6 +121,19 @@ function CardForm({ card, onDone }: CardFormProps) {
         options={[
           { value: "debit", label: t("cards.debit") },
           { value: "credit", label: t("cards.credit") },
+        ]}
+      />
+
+      <Select
+        label={t("cards.color")}
+        value={color ?? ""}
+        onChange={(value) => setColor(value ? (value as CardColor) : null)}
+        options={[
+          { value: "", label: t("cards.colorAuto") },
+          ...CARD_COLORS.map((option) => ({
+            value: option,
+            label: t(`cards.color${option[0].toUpperCase()}${option.slice(1)}`),
+          })),
         ]}
       />
 
@@ -250,7 +263,7 @@ export function CardsPanel() {
             <article
               key={card.id}
               className={`relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br ${cardGradient(
-                card.type,
+                card,
               )} p-5 text-white shadow-[0_24px_60px_-32px_rgb(0_0_0_/_0.95)]`}
             >
               <div className="flex items-start justify-between gap-3">
