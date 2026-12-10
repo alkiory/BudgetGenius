@@ -53,6 +53,7 @@ describe('AuthService — welcome email and mailbox confirmation', () => {
   let jwt: { sign: jest.Mock; verify: jest.Mock };
   let mailer: { sendTransactional: jest.Mock };
   let logger: { log: jest.Mock; warn: jest.Mock; error: jest.Mock };
+  let configGet: jest.Mock;
 
   beforeEach(async () => {
     userRepository = {
@@ -69,6 +70,9 @@ describe('AuthService — welcome email and mailbox confirmation', () => {
       sendTransactional: jest.fn().mockResolvedValue('msg-id'),
     };
     logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
+    configGet = jest.fn((key: string) =>
+      key === 'FRONTEND_URL' ? 'https://app.test' : undefined,
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -97,14 +101,7 @@ describe('AuthService — welcome email and mailbox confirmation', () => {
           useValue: { saveToken: jest.fn(), findToken: jest.fn() },
         },
         { provide: DataSource, useValue: { createQueryRunner: jest.fn() } },
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string) =>
-              key === 'FRONTEND_URL' ? 'https://app.test' : undefined,
-            ),
-          },
-        },
+        { provide: ConfigService, useValue: { get: configGet } },
         { provide: ResendMailerService, useValue: mailer },
         {
           provide: UserSettingsService,
@@ -134,6 +131,45 @@ describe('AuthService — welcome email and mailbox confirmation', () => {
       {
         name: newUser.name,
         verifyUrl: 'https://app.test/auth/verify-email?token=signed-token',
+      },
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('points the confirmation link at the canonical site when FRONTEND_URL is the old Firebase host', async () => {
+    // The old host still answers, so the mail would work but send the user to
+    // the site this project left behind.
+    configGet.mockImplementation((key: string) =>
+      key === 'FRONTEND_URL' ? 'https://budgetgeniusia.web.app' : undefined,
+    );
+
+    await service.signup(signupDto);
+
+    expect(mailer.sendTransactional).toHaveBeenCalledWith(
+      newUser.email,
+      'welcome',
+      {
+        name: newUser.name,
+        verifyUrl:
+          'https://mykinyuu.alkiory.com/auth/verify-email?token=signed-token',
+      },
+    );
+  });
+
+  it('still sends the welcome email when FRONTEND_URL is missing', async () => {
+    // The canonical origin is compiled in, so a missing value no longer
+    // trades the confirmation mail for nothing.
+    configGet.mockImplementation(() => undefined);
+
+    await service.signup(signupDto);
+
+    expect(mailer.sendTransactional).toHaveBeenCalledWith(
+      newUser.email,
+      'welcome',
+      {
+        name: newUser.name,
+        verifyUrl:
+          'https://mykinyuu.alkiory.com/auth/verify-email?token=signed-token',
       },
     );
     expect(logger.error).not.toHaveBeenCalled();

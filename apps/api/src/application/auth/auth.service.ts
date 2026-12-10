@@ -755,17 +755,11 @@ export class AuthService {
    *
    * The user row and the session are already committed, so a mail failure
    * must never surface to the caller: it is logged and the account stays
-   * usable. A missing or malformed `FRONTEND_URL` skips the mail for the same
-   * reason — no link can be built, but signup must not fail.
+   * usable. The link origin is never null (`linkOrigin` falls back to the
+   * canonical site), so a misconfigured `FRONTEND_URL` delays no mail.
    */
   private async sendWelcomeEmail(user: User): Promise<void> {
-    const origin = this.primaryFrontendOrigin();
-    if (!origin) {
-      this.logger.error(
-        `🚨 Welcome email skipped for ${user.email}: FRONTEND_URL is missing or malformed`,
-      );
-      return;
-    }
+    const origin = this.linkOrigin(user.email);
 
     try {
       const token = this.jwtService.sign(
@@ -791,7 +785,8 @@ export class AuthService {
   }
 
   /**
-   * Origin the password-reset link points at.
+   * Origin every emailed link points at: password reset and mailbox
+   * confirmation.
    *
    * `FRONTEND_URL` stays the CORS/session list, and its first entry is what a
    * fresh deployment uses. A legacy host there (the Firebase Hosting accounts
@@ -799,7 +794,7 @@ export class AuthService {
    * mail would send them to the old address. Those, and a missing or
    * malformed value, fall back to the canonical site origin.
    */
-  private resetLinkOrigin(email: string): string {
+  private linkOrigin(email: string): string {
     const raw = this.configService.get<string>('FRONTEND_URL');
     const first = raw?.split(',')[0].trim().replace(/\/+$/, '') ?? '';
     const usable = /^https?:\/\//.test(first);
@@ -808,20 +803,12 @@ export class AuthService {
     );
     if (!usable || legacy) {
       this.logger.warn(
-        `🔗 Reset link for ${email} uses the canonical site origin ` +
+        `🔗 Email link for ${email} uses the canonical site origin ` +
           `(${usable ? `FRONTEND_URL points at legacy host ${first}` : 'FRONTEND_URL missing or malformed'})`,
       );
       return DEFAULT_PUBLIC_SITE_URL;
     }
     return first;
-  }
-
-  /** First usable origin from `FRONTEND_URL`, or null when unusable. */
-  private primaryFrontendOrigin(): string | null {
-    const raw = this.configService.get<string>('FRONTEND_URL');
-    if (!raw) return null;
-    const origin = raw.split(',')[0].trim().replace(/\/+$/, '');
-    return /^https?:\/\//.test(origin) ? origin : null;
   }
 
   /**
@@ -883,7 +870,7 @@ export class AuthService {
       };
     }
 
-    const primaryFrontendUrl = this.resetLinkOrigin(dto.email);
+    const primaryFrontendUrl = this.linkOrigin(dto.email);
 
     const token = randomBytes(32).toString('hex');
     await this.passwordResetRepository.saveToken(user.email, token);
