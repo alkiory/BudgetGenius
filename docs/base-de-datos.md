@@ -25,6 +25,7 @@ erDiagram
   budget_categories ||--o{ transactions : "atribuye"
   cards ||--o{ scheduled_payments : "carga"
   scheduled_payments ||--o{ transactions : "genera"
+  scheduled_payments ||--o{ scheduled_payment_runs : "ejecuta"
   transaction_import_receipts ||--o{ transactions : "origina"
 
   groups ||--o{ group_members : "reúne"
@@ -203,6 +204,7 @@ erDiagram
 | `overview` | Resumen mensual materializado por usuario y periodo. | `period` es una fecha; `balance`, `income` y `expenses` son numéricos. |
 | `cards` | Tarjetas introducidas a mano. | `type` es `debit` o `credit`; `last4` nunca guarda el número completo; `creditLimit` solo aplica a crédito. |
 | `scheduled_payments` | Ingresos o gastos recurrentes. | `direction` (`expense`/`income`), `frequency` (`weekly`, `biweekly`, `monthly`, `yearly`), `nextDueDate`; `cardId` es opcional y `ON DELETE SET NULL`. |
+| `scheduled_payment_runs` | Registro de cada ejecución automática. | `occurrenceDate`, `amount`, `cardId`, `status` (`paid`/`failed`) y `reason` (`insufficient_funds`). Único por `(scheduledPaymentId, occurrenceDate)`: es la garantía de idempotencia del proceso. `transactionId` enlaza la fila generada; borrar la programación deja `NULL`. |
 
 ### Importaciones
 

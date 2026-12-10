@@ -20,6 +20,16 @@ export interface PaymentCard {
 }
 
 /**
+ * Latest automatic run of a schedule. `failed` with `insufficient_funds`
+ * means the occurrence is still pending because the card could not cover it.
+ */
+export interface PaymentRun {
+  occurrenceDate: string;
+  status: "paid" | "failed";
+  reason: "insufficient_funds" | null;
+}
+
+/**
  * A repeating payment the owner typed in: a card bill, a service, a
  * subscription, or the payroll when `direction` is `income`. `nextDueDate`
  * is a plain `YYYY-MM-DD` day and is the only occurrence tracked.
@@ -36,6 +46,8 @@ export interface ScheduledPayment {
   cardId?: number | null;
   card?: PaymentCard | null;
   active: boolean;
+  /** Read-only: written by the automation, never by the form. */
+  lastRun?: PaymentRun | null;
 }
 
 export type ScheduledPaymentInput = {

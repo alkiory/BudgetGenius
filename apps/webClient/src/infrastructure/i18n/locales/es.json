@@ -784,6 +784,7 @@
     "pause": "Pausar",
     "resume": "Reactivar",
     "paused": "Pausada",
+    "autoFailed": "Sin fondos el {{date}}",
     "pausedToast": "«{{name}}» en pausa. Ya no cuenta como pendiente.",
     "resumedToast": "«{{name}}» reactivada con su próxima fecha.",
     "toggleError": "No pudimos cambiar el estado de la programación. Inténtalo de nuevo.",

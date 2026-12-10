@@ -784,6 +784,7 @@
     "pause": "Pause",
     "resume": "Resume",
     "paused": "Paused",
+    "autoFailed": "Not enough funds on {{date}}",
     "pausedToast": "“{{name}}” paused. It no longer counts as pending.",
     "resumedToast": "“{{name}}” resumed with its next date.",
     "toggleError": "We could not change the schedule's status. Try again.",

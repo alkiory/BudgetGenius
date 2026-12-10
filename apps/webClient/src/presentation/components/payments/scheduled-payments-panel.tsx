@@ -455,6 +455,17 @@ export function ScheduledPaymentsPanel() {
                               {t("payments.paused")}
                             </span>
                           )}
+                          {/* The automation could not charge the card: the
+                          occurrence is still pending, so say why. */}
+                          {payment.lastRun?.status === "failed" && (
+                            <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-300">
+                              {t("payments.autoFailed", {
+                                date: formatDay(
+                                  payment.lastRun.occurrenceDate,
+                                ),
+                              })}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
