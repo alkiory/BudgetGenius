@@ -207,12 +207,22 @@ describeDb('Scheduled payment automation (database)', () => {
 
   afterAll(async () => {
     if (dataSource?.isInitialized) {
-      try {
-        await query(`DELETE FROM "bg_public"."users" WHERE "id" = $1`, [
-          userId,
-        ]);
-      } catch {
-        /* best-effort cleanup; the fixture email is random per run */
+      // `transactions.userId` has no cascade, so the rows this suite wrote are
+      // removed children-first. Each step is best effort: a failure must not
+      // hide the test result, and the fixture email is random per run.
+      const steps = [
+        `DELETE FROM "bg_public"."transactions" WHERE "userId" = $1`,
+        `DELETE FROM "bg_public"."scheduled_payment_runs" WHERE "userId" = $1`,
+        `DELETE FROM "bg_public"."scheduled_payments" WHERE "userId" = $1`,
+        `DELETE FROM "bg_public"."cards" WHERE "userId" = $1`,
+        `DELETE FROM "bg_public"."users" WHERE "id" = $1`,
+      ];
+      for (const sql of steps) {
+        try {
+          await query(sql, [userId]);
+        } catch {
+          /* best-effort cleanup */
+        }
       }
       await dataSource.destroy();
     }
