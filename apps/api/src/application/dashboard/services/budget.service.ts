@@ -721,7 +721,43 @@ export class BudgetService {
 
   async getBudgetCategory(id: number, userId: number): Promise<BudgetCategory> {
     // Repo scopes by userId through category → budget → user relation.
-    return this.repo.getBudgetCategory(id, userId);
+    const category = await this.repo.getBudgetCategory(id, userId);
+    // RF-04: an edited contribution changes the ledger, not the cached
+    // `spent` column. Rebuild the effective total here so a direct category
+    // read agrees with the budget list right after the edit.
+    if (category.budget) {
+      const [spendingByBudget, savingsByCategory] = await Promise.all([
+        this.loadTransactionSpending([userId]),
+        this.loadSavingsTransactionSpending([userId]),
+      ]);
+      this.applyEffectiveSpent(
+        category,
+        category.budget,
+        spendingByBudget,
+        savingsByCategory,
+      );
+    }
+    return category;
+  }
+
+  /**
+   * The caller's own contributions to one budget category.
+   *
+   * A member reaches a shared category that they do not own, so the check
+   * follows the same `visibleBudgetsFor` rule as a contribution; anything
+   * else answers 404 without saying whether the id exists.
+   */
+  async getCategoryContributions(userId: number, categoryId: number) {
+    const visible = await this.visibleBudgetsFor(userId);
+    const reachable = visible.some((budget) =>
+      (budget.categories ?? []).some(
+        (category) => Number(category.id) === Number(categoryId),
+      ),
+    );
+    if (!reachable) {
+      throw new NotFoundException(`Budget category ${categoryId} not found`);
+    }
+    return this.repo.findContributions(categoryId, userId);
   }
 
   async updateBudget(userId: number, dto: UpdateBudgetDto): Promise<Budget> {

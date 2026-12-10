@@ -18,7 +18,26 @@ import {
   movedBalance,
   refundCardDelta,
 } from '@domain/card/deposit-card';
+import { TransactionEdit } from '@domain/dashboard/transaction-edit.entity';
 import { rowOwner } from './row-owner';
+
+/**
+ * The fields an edit can change that a reader of the history cares about.
+ * JSONB, so adding a field here needs no migration.
+ */
+const editSnapshot = (
+  transaction: Transaction,
+): Record<string, unknown> => ({
+  amount: Number(transaction.amount),
+  date:
+    transaction.date instanceof Date
+      ? transaction.date.toISOString().slice(0, 10)
+      : String(transaction.date).slice(0, 10),
+  description: transaction.description,
+  category: transaction.category,
+  budgetCategoryId: transaction.budgetCategoryId ?? null,
+  cardId: transaction.cardId ?? null,
+});
 
 /**
  * The part of a row that moves an account: the card it came from and the
@@ -557,6 +576,7 @@ export class TransactionRepository {
         lock: { mode: 'pessimistic_write' },
       });
       const before = accountSide(transaction);
+      const previous = editSnapshot(transaction);
       if (date !== undefined) {
         transaction.date = date;
       }
@@ -583,6 +603,28 @@ export class TransactionRepository {
       }
       await transactions.save(transaction);
       await this.settleAccounts(manager, userId, before, accountSide(transaction));
+
+      // RF-04: a contribution is an entry that moves money. Keep the values
+      // the edit replaced so the change can be explained later; a save that
+      // changes no amount leaves no row.
+      const saved = editSnapshot(transaction);
+      // Either side counts: an edit that removes the account or the budget
+      // link also moved money, and it must be explained too.
+      const movesMoney =
+        previous.cardId != null ||
+        saved.cardId != null ||
+        previous.budgetCategoryId != null ||
+        saved.budgetCategoryId != null;
+      if (movesMoney && previous.amount !== saved.amount) {
+        await manager.getRepository(TransactionEdit).save(
+          manager.getRepository(TransactionEdit).create({
+            transactionId: transaction.id,
+            userId,
+            before: previous,
+            after: saved,
+          }),
+        );
+      }
       return transaction;
     });
   }

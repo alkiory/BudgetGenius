@@ -270,6 +270,42 @@ export class BudgetRepository {
     return c;
   }
 
+  /**
+   * The caller's own rows linked to one category, newest first. The budget
+   * detail lists them so a contribution can be edited where it was made;
+   * other members' rows are not returned because the money is not theirs to
+   * change.
+   */
+  async findContributions(
+    categoryId: number,
+    userId: number,
+  ): Promise<
+    Array<{
+      id: number;
+      date: Date;
+      description: string;
+      category: string;
+      amount: number;
+      cardId: number | null;
+      isSavingsDeposit: boolean;
+    }>
+  > {
+    const rows = await this.transactionRepo.find({
+      where: { budgetCategoryId: categoryId, user: { id: userId } },
+      order: { date: 'DESC', id: 'DESC' },
+      take: 50,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      date: row.date,
+      description: row.description,
+      category: row.category,
+      amount: Number(row.amount),
+      cardId: row.cardId ?? null,
+      isSavingsDeposit: Boolean(row.isSavingsDeposit),
+    }));
+  }
+
   async findCategotyQuery(query: any): Promise<BudgetCategory[]> {
     return this.categoryRepo.find(query);
   }

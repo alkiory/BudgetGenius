@@ -486,7 +486,9 @@ describe('Savings goal progress follows its transactions', () => {
         amount: -20,
       });
 
-      expect(txRepo.findOwnedSavingsCategoryId).toHaveBeenCalledWith(67, 1);
+      // The link is kept from the row itself, without probing ownership: a
+      // member's contribution points at the creator's category.
+      expect(txRepo.findOwnedSavingsCategoryId).not.toHaveBeenCalled();
       expect(txRepo.findBestBudgetCategoryId).not.toHaveBeenCalled();
       expect(txRepo.update).toHaveBeenCalledWith(
         expect.objectContaining({ budgetCategoryId: 67, amount: -20 }),

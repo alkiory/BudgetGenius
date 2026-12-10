@@ -19,6 +19,17 @@ export type SavingsContributionInput = {
   description?: string;
 };
 
+/** One ledger row the caller wrote into a budget category. */
+export type ContributionRow = {
+  id: number;
+  date: string;
+  description: string;
+  category: string;
+  amount: number;
+  cardId: number | null;
+  isSavingsDeposit: boolean;
+};
+
 export type SavingsContributionResult = {
   transaction: {
     id: number;
@@ -52,6 +63,10 @@ export interface BudgetRepository {
     payload: SavingsContributionInput,
   ) => Promise<SavingsContributionResult>;
   deleteBudgetCategory: (categoryId: number) => Promise<void>;
+  /** The caller's own rows linked to one category, newest first. */
+  getCategoryContributions: (
+    categoryId: number,
+  ) => Promise<ContributionRow[]>;
   getReconciliation: () => Promise<ReconciliationQueue>;
   reconcileExpense: (
     transactionId: number,

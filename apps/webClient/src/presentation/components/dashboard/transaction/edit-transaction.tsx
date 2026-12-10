@@ -44,8 +44,10 @@ export function EditTransaction({
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["recent-summary"] });
-      // A savings deposit's amount is part of the goal's progress.
+      // A savings deposit's amount is part of the goal's progress, and the
+      // budget detail lists the edited row itself.
       queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      queryClient.invalidateQueries({ queryKey: ["budget-contributions"] });
     },
     onError: (error) => {
       errorToast(error.message, 3000, "transaction-create");

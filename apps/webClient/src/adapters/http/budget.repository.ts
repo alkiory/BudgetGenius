@@ -65,6 +65,13 @@ export const HttpBudgetRepository: BudgetRepository = {
     return response.data;
   },
 
+  async getCategoryContributions(categoryId: number) {
+    const response = await api.get(
+      `/budgets/categories/${categoryId}/contributions`,
+    );
+    return response.data;
+  },
+
   async getReconciliation() {
     const response = await api.get("/budgets/reconciliation");
     return response.data;
