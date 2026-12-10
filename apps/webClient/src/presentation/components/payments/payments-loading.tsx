@@ -4,7 +4,7 @@ export default function PaymentsLoading() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* Pending count, amount to pay and amount to receive: plain text cards */}
-      <div className="card-grid grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[0, 1, 2].map((index) => (
           <div
             key={index}
@@ -16,7 +16,7 @@ export default function PaymentsLoading() {
         ))}
       </div>
 
-      <ul className="card-grid space-y-3">
+      <ul className="space-y-3">
         {[0, 1, 2].map((index) => (
           <li
             key={index}

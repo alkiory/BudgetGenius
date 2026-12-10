@@ -13,14 +13,14 @@ export default function DashboardLoading() {
       <PageHeaderSkeleton />
 
       {/* Overview cards (3-column grid) */}
-      <div className="card-grid grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-3">
         {[0, 1, 2].map((i) => (
           <StatCardSkeleton key={i} valueWidth="w-32" />
         ))}
       </div>
 
       {/* Two-column grid: Recent Transactions + Budget Progress */}
-      <div className="card-grid grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {/* Recent Transactions (span 2) */}
         <div className="md:col-span-2 lg:col-span-2">
           <CardSkeleton hasTitle titleWidth="w-40">
@@ -45,7 +45,7 @@ export default function DashboardLoading() {
       </div>
 
       {/* Two-column grid: Expense Categories (Pie chart) + Savings Goals */}
-      <div className="card-grid grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2">
         <PieChartCardSkeleton />
 
         {/* Savings Goals */}

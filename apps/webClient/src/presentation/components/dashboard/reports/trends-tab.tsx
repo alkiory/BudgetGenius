@@ -47,7 +47,7 @@ export default function TrendsTab({
     <div className="space-y-6">
       {isLoadingTrend && <Loader />}
       {weeklyTrend && (
-        <div className="card-grid grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           <ChartContainer title={t("reports.monthlyTrends")}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={overview?.monthly || []}>
@@ -95,7 +95,7 @@ export default function TrendsTab({
           <h3 className="mb-4 text-lg font-medium">
             {t("reports.trendAnalysis")}
           </h3>
-          <div className="card-grid grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-3">
             <InsightBox
               title={t("reports.projectedNextMonth")}
               value={formatCurrency(insights.projectedExpenses)}

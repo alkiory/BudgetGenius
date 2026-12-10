@@ -102,7 +102,7 @@ export function MonthPaceCard({ monthSpent }: { monthSpent: number }) {
 
   if (!hasBudget) {
     return (
-      <section className="card-grid glass-panel hover-glow rounded-xl p-6">
+      <section className="glass-panel hover-glow rounded-xl p-6">
         <div className="flex items-center gap-2">
           <Clock className="h-5 w-5 shrink-0 text-teal-600 dark:text-teal-300" />
           <h2 className="text-lg font-semibold">
@@ -160,7 +160,7 @@ export function MonthPaceCard({ monthSpent }: { monthSpent: number }) {
   };
 
   return (
-    <section className="card-grid glass-panel hover-glow rounded-xl p-6">
+    <section className="glass-panel hover-glow rounded-xl p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

@@ -129,7 +129,7 @@ export default function OverviewTab({
   return (
     <div className="space-y-6">
       {isLoadingOverview && <Loader />}
-      <div className="card-grid grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <SummaryCard
           title={t("reports.totalIncome")}
           value={<AnimatedNumber value={totalIncome} format={formatCurrency} />}
@@ -179,7 +179,7 @@ export default function OverviewTab({
         />
       </div>
 
-      <div className="card-grid grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2">
         <ChartContainer title={t("reports.incomeExpensesTab")}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={overview?.monthly || []}>
@@ -250,7 +250,7 @@ export default function OverviewTab({
           <h3 className="mb-4 text-lg font-medium">
             {t("reports.financialInsights")}
           </h3>
-          <div className="card-grid grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-3">
             <div className="rounded-xl border border-slate-200/70 bg-white/40 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
               <h4 className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {t("reports.highestSpendingMonthLabel")}
