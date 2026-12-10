@@ -9,19 +9,19 @@
 <p align="center">
   <img src="https://img.shields.io/badge/status-active-brightgreen" alt="Status" />
   <img src="https://img.shields.io/badge/license-UNLICENSED-blue" alt="License" />
-  <img src="https://img.shields.io/badge/version-v1.19.0-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v1.24.0-blue" alt="Version" />
   <img src="https://img.shields.io/badge/node-22-brightgreen" alt="Node" />
   <a href="https://paypal.me/SergioCampbelldev" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
 </p>
 
-## ✨ What's New in v1.19.0
+## ✨ What's New in v1.24.0
 
-- **Visitors choose which cookies My Kinyuu keeps** — the consent surface is shared by the landing and the app, so the choice follows the person between both.
-- **The product is now My Kinyuu** — the visible name changed while the repository and package identifiers stay stable.
-- **Finny answers are formatted and cached per turn** — identical questions reuse the reply, and a deleted account is distinguished from an unreadable one.
-- **Bank statement imports are safer** — refunds, signed amounts, debit/credit columns and repeated uploads are handled without losing income or duplicating rows.
+- **Your own additions count in the budget period** — money you add to a category shows up in your movements and counts for the dates of that budget, even when those dates have already passed.
+- **Sign-in failures read as one sentence** — a rate limit or an unreachable server no longer prints a technical dump under the form; you get a short message that says what happened.
+- **Emails open the current address** — the welcome, mailbox confirmation and password reset links point at the My Kinyuu site, not at the old Firebase host.
+- **The category delete button says what it deletes** — it reads "Delete category" and asks for confirmation first, so it no longer looks like it removes your contribution.
 
-From v1.18.0: the My Kinyuu rename. From v1.17.0: Finny's formatted answers and per-turn reply cache. From v1.16.0: provider diagnostics for each Finny key.
+From v1.23.0: a contribution is corrected from its category and the difference leaves or returns to the card. From v1.22.0: saving comes out of the card you choose. From v1.21.0: scheduled payments and payroll run on their due date without you pressing anything.
 
 Full history in [`docs/changelog.md`](docs/changelog.md).
 ---
