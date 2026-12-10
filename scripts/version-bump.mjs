@@ -19,8 +19,10 @@
  * release body. `docs:`-only ranges write nothing and print `none`.
  *
  * A package.json version that is already ahead of the last `v*` tag is the
- * release prepared by hand, and the script keeps it. Otherwise the next
- * version is derived from the tag plus the commits since it.
+ * release prepared by hand, and the script keeps it over a minor or patch
+ * bump. A major bump from the commits (a breaking change) is never hidden:
+ * it gets its own version. Otherwise the next version is derived from the
+ * tag plus the commits since it.
  *
  * Usage:
  *   node scripts/version-bump.mjs            # write package.json + changelog
@@ -295,8 +297,8 @@ const packageVersion = /"version"\s*:\s*"([^"]+)"/.exec(
 )?.[1];
 
 // A version already written in package.json that is newer than the last tag
-// is the release this branch prepared; keep it instead of deriving a new one.
-const alreadyAhead = Boolean(
+// is the release this branch prepared; it wins over minor and patch bumps.
+const preparedAhead = Boolean(
   packageVersion && compareVersions(packageVersion, previousVersion) > 0,
 );
 
@@ -309,17 +311,22 @@ if (type === "none") {
     } but none ship (docs/chore/ci/test only) — no release.`,
   );
 } else {
-  const next =
-    alreadyAhead && packageVersion
-      ? packageVersion
-      : bumpVersion(previousVersion, type);
+  const derived = bumpVersion(previousVersion, type);
+  // A breaking change must not ship under the prepared version: when the
+  // commits ask for a higher major version, that one wins.
+  const majorWins =
+    preparedAhead &&
+    type === "major" &&
+    Boolean(packageVersion && compareVersions(derived, packageVersion) > 0);
+  const keepPrepared = preparedAhead && !majorWins;
+  const next = keepPrepared ? packageVersion : derived;
   const tag = `v${next}`;
   const date = new Date().toISOString().slice(0, 10);
   const counted = result.filter((commit) => commit.level > 0);
   const entry = changelogEntry({ tag, date, commits: counted });
 
   console.log(
-    alreadyAhead
+    keepPrepared
       ? `version-bump: keeping ${tag} from package.json (ahead of ${
           previousTag ?? "the first commit"
         }), ${counted.length} shipped`
