@@ -260,7 +260,7 @@ Group (1) ──────< GroupInvite (N)
 | **Transaction** | `transactions` | id, date, description, category, amount, budgetCategoryId, cardId, importReceiptId, scheduledPaymentId, isSavingsDeposit, userId | `budgetCategoryId`, `cardId` e `importReceiptId` se congelan al escribir. Depósitos de ahorro son transferencias, no gasto. |
 | **Budget** | `budgets` | id, name, period, startDate, endDate, type, goalKey, totalAllocated, totalSpent, userId | `type` es `spending` o `savings`; savings no usa una tabla aparte. |
 | **BudgetCategory** | `budget_categories` | id, name, allocated, manualSpent, spent, budgetId | CASCADE desde Budget. Gasto efectivo = `manualSpent + transactionSpent`. |
-| **Card** | `cards` | id, name, type, last4, balance, creditLimit, userId | Tarjeta declarada por el usuario; sin conexión bancaria. |
+| **Card** | `cards` | id, name, type, last4, balance, creditLimit, color, userId | Tarjeta declarada por el usuario; sin conexión bancaria. `color` es opcional; null mantiene el color por defecto del tipo. |
 | **ScheduledPayment** | `scheduled_payments` | id, name, direction, amount, category, frequency, nextDueDate, cardId, userId | Ingreso/gasto recurrente; una ocurrencia pagada genera transacción. |
 | **Group** | `groups` | id, name, ownerId, imageUrl, createdAt, updatedAt | Un grupo familiar por usuario (`GroupMember` tiene índice único por `userId`). |
 | **GroupMember** | `group_members` | id, groupId, userId, role, sharesTransactions, sharesBudgets, joinedAt | Roles `owner`/`member`; compartir empieza apagado. |

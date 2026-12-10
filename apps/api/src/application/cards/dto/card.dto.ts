@@ -8,6 +8,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { CARD_COLORS } from '@domain/card/card-colors';
 
 const MONEY = { allowInfinity: false, allowNaN: false };
 
@@ -33,6 +34,13 @@ export class CreateCardDto {
   @IsNumber(MONEY)
   @Min(0)
   creditLimit?: number | null;
+
+  /** Explicit display color; null keeps the type default. */
+  @IsOptional()
+  @IsIn([...CARD_COLORS], {
+    message: 'color must be one of cyan|purple|blue|green',
+  })
+  color?: string | null;
 }
 
 export class UpdateCardDto {
@@ -58,4 +66,11 @@ export class UpdateCardDto {
   @IsNumber(MONEY)
   @Min(0)
   creditLimit?: number | null;
+
+  /** Explicit display color; null keeps the type default. */
+  @IsOptional()
+  @IsIn([...CARD_COLORS], {
+    message: 'color must be one of cyan|purple|blue|green',
+  })
+  color?: string | null;
 }
