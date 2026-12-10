@@ -44,6 +44,7 @@ export class ScheduledPaymentAutomationService
   static readonly MAX_OCCURRENCES_PER_SCHEDULE = 24;
 
   private timer: NodeJS.Timeout | null = null;
+  private kickoff: NodeJS.Timeout | null = null;
   private running = false;
   private readonly logger = new Logger(ScheduledPaymentAutomationService.name);
 
@@ -55,19 +56,27 @@ export class ScheduledPaymentAutomationService
     if (process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID) {
       return;
     }
-    this.timer = setInterval(() => {
+    const sweep = () =>
       void this.runDue().catch((error) =>
         this.logger.error(
           `Scheduled payment sweep failed: ${(error as Error).message}`,
         ),
       );
-    }, ScheduledPaymentAutomationService.SWEEP_INTERVAL_MS);
+
+    // Once shortly after boot, then on the interval: a restart after a deploy
+    // catches up the days the service was down without waiting a full cycle.
+    this.kickoff = setTimeout(sweep, 10_000);
+    this.kickoff.unref?.();
+    this.timer = setInterval(sweep, ScheduledPaymentAutomationService.SWEEP_INTERVAL_MS);
     this.timer.unref?.();
   }
 
   onModuleDestroy(): void {
     if (this.timer) {
       clearInterval(this.timer);
+    }
+    if (this.kickoff) {
+      clearTimeout(this.kickoff);
     }
   }
 
