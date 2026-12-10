@@ -3,7 +3,7 @@
  * Keeps the README's release block in step with what actually ships.
  *
  * The badge, the "What's New" heading and its copy used to be edited by hand,
- * so the README still announced v1.19.0 while the app was on 1.24. This script
+ * so the README still announced v1.19.0 while the public changelog claimed 1.24. This script
  * writes that block from two sources that cannot go stale:
  *
  *   - the version in the root `package.json` (what `scripts/version-bump.mjs`

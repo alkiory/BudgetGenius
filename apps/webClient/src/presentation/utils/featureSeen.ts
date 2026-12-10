@@ -10,8 +10,8 @@ export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 /** Changelog release that introduced each feature, newest first. */
 export const FEATURE_RELEASES: Record<FeatureKey, string> = {
-  payments: "1.23",
-  cards: "1.22",
+  payments: "1.20",
+  cards: "1.20",
   family: "1.20",
 };
 
