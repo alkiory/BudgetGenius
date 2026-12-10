@@ -1,6 +1,6 @@
 # BudgetGenius
 
-<img width="1267" height="819" alt="image" src="https://github.com/user-attachments/assets/be56e660-951f-4049-86dd-edd547757f1b" />
+<img width="1266" height="1245" alt="My Kinyuu landing page" src="./mykinyuu_landing_preview.png" />
 
 <p align="center">
   <strong>Smart personal finance management — track expenses, set budgets, and achieve your financial goals with AI-powered insights.</strong>
