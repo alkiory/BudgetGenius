@@ -45,7 +45,12 @@ export class Card {
   @Column({ type: 'varchar', length: 4, nullable: true })
   last4?: string | null;
 
-  /** Current balance: available money for debit, outstanding debt for credit. */
+  /**
+   * Current balance: available money for debit, outstanding debt for credit.
+   * An expense raises a credit balance (more debt) and lowers a debit balance
+   * (less money); income does the opposite. The sign follows the meaning, not
+   * the card type, so the two never share one formula.
+   */
   @Column('numeric', {
     precision: 12,
     scale: 2,

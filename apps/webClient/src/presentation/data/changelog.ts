@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.21",
+    date: "2026-12-10",
+    highlight: true,
+    title: {
+      en: "Scheduled payments run on their own",
+      es: "Los pagos programados se ejecutan solos",
+    },
+    description: {
+      en: "Bills, subscriptions and payroll set up as scheduled payments now go through on their due date without you pressing anything: the amount is added to your movements and the card you linked moves with it, and the next date is set for the following period. If you did not open My Kinyuu for a while, each missed date is applied in order. When the card cannot cover a payment, nothing is charged: the payment stays pending and the list tells you that funds are missing for that day.",
+      es: "Las facturas, suscripciones y la nómina que programas ahora se ejecutan en su fecha sin que pulses nada: el importe se apunta en tus movimientos, la tarjeta que elegiste se actualiza y la próxima fecha queda puesta para el siguiente periodo. Si no abriste My Kinyuu durante días, cada fecha pendiente se aplica en orden. Cuando la tarjeta no cubre un pago no se cobra nada: la programación sigue pendiente y la lista te avisa de que falta saldo para ese día.",
+    },
+  },
+  {
     version: "1.20",
     date: "2026-12-08",
-    highlight: true,
     featureKey: "family",
     title: {
       en: "Family, cards, payments and exports, all at once",
