@@ -233,35 +233,60 @@ export class ScheduledPaymentRepository {
         ? await this.lockCard(manager, payment.cardId, userId)
         : null;
       const failed = insufficientFunds(payment, card);
+      const runValues = [
+        userId,
+        payment.id,
+        occurrence,
+        roundMoney(payment.amount),
+        payment.cardId ?? null,
+        now,
+      ];
 
-      const [claim]: Array<{ id: number }> = await manager.query(
-        `INSERT INTO "bg_public"."scheduled_payment_runs"
-           ("userId", "scheduledPaymentId", "occurrenceDate", "amount",
-            "cardId", "status", "reason", "transactionId", "createdAt")
-         VALUES ($1, $2, $3::date, $4, $5, $6, $7, NULL, $8)
-         ON CONFLICT ("scheduledPaymentId", "occurrenceDate") DO NOTHING
-         RETURNING "id"`,
-        [
-          userId,
-          payment.id,
-          occurrence,
-          roundMoney(payment.amount),
-          payment.cardId ?? null,
-          failed ? 'failed' : 'paid',
-          failed ? 'insufficient_funds' : null,
-          now,
-        ],
-      );
-      if (!claim) {
-        return { status: 'skipped' as const, reason: 'already_ran' as const };
-      }
-
+      // A paid day is final: the upsert only rewrites a row that failed, so a
+      // retry after the balance arrives can claim the same day again while a
+      // second sweep of an already paid day claims nothing.
       if (failed) {
+        const [failedRun]: Array<{ id: number }> = await manager.query(
+          `INSERT INTO "bg_public"."scheduled_payment_runs"
+             ("userId", "scheduledPaymentId", "occurrenceDate", "amount",
+              "cardId", "status", "reason", "transactionId", "createdAt")
+           VALUES ($1, $2, $3::date, $4, $5, 'failed', 'insufficient_funds', NULL, $6)
+           ON CONFLICT ("scheduledPaymentId", "occurrenceDate") DO UPDATE
+             SET "amount" = EXCLUDED."amount",
+                 "cardId" = EXCLUDED."cardId",
+                 "reason" = EXCLUDED."reason"
+             WHERE "scheduled_payment_runs"."status" = 'failed'
+           RETURNING "id"`,
+          runValues,
+        );
+        if (!failedRun) {
+          return { status: 'skipped' as const, reason: 'already_ran' as const };
+        }
         return {
           status: 'failed' as const,
           occurrenceDate: occurrence,
           reason: 'insufficient_funds' as const,
         };
+      }
+
+      const [claim]: Array<{ id: number }> = await manager.query(
+        `INSERT INTO "bg_public"."scheduled_payment_runs"
+           ("userId", "scheduledPaymentId", "occurrenceDate", "amount",
+            "cardId", "status", "reason", "transactionId", "createdAt")
+         VALUES ($1, $2, $3::date, $4, $5, 'paid', NULL, NULL, $6)
+         ON CONFLICT ("scheduledPaymentId", "occurrenceDate") DO UPDATE
+           SET "status" = 'paid',
+               "reason" = NULL,
+               "transactionId" = NULL,
+               "amount" = EXCLUDED."amount",
+               "cardId" = EXCLUDED."cardId",
+               "createdAt" = EXCLUDED."createdAt"
+           WHERE "scheduled_payment_runs"."status" = 'failed'
+         RETURNING "id"`,
+        runValues,
+      );
+      if (!claim) {
+        return { status: 'skipped' as const, reason: 'already_ran' as const };
       }
 
       const transactionId = await this.writeLedgerRow(manager, {
@@ -366,12 +391,16 @@ export class ScheduledPaymentRepository {
     if (!card) {
       return null;
     }
+    // `balance` means different things per type: available money on a debit
+    // card, outstanding debt on a credit card. The two therefore move in
+    // opposite directions for the same movement. Income pays a credit card's
+    // debt down and never leaves it below zero; a debit card can go negative,
+    // which is the overdraft the owner has to see.
+    const delta = payment.direction === 'expense' ? payment.amount : -payment.amount;
     card.balance = roundMoney(
-      payment.direction === 'expense'
-        ? card.balance + payment.amount
-        : card.type === 'credit'
-          ? Math.max(card.balance - payment.amount, 0)
-          : card.balance + payment.amount,
+      card.type === 'credit'
+        ? Math.max(card.balance + delta, 0)
+        : card.balance - delta,
     );
     card.updatedAt = now;
     return manager.getRepository(Card).save(card);
