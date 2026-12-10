@@ -8,6 +8,7 @@
 
 - redirect Android browsers to APK for family invites (`ad06e5d`)
 - production family invite URLs, APK deep link and auto-update, rename family panel (`f137073`)
+- Added more colors to the card color picker
 
 ---
 

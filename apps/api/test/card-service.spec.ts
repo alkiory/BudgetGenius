@@ -106,6 +106,47 @@ describe('CardService', () => {
     expect(created).toMatchObject({ name: 'Visa', type: 'credit', color: 'blue' });
   });
 
+  it.each([
+    'red',
+    'yellow',
+    'lime',
+    'emerald',
+    'violet',
+    'indigo',
+    'sky',
+    'rose',
+    'fuchsia',
+    'amber',
+    'teal',
+    'slate',
+    'gray',
+    'zinc',
+    'stone',
+    'sunset',
+    'ocean',
+    'aurora',
+    'fire',
+    'berry',
+    'midnight',
+    'tropical',
+    'lavender',
+  ])('stores %s color when creating a card', async (color) => {
+    const { service, repo } = await setup();
+    repo.create.mockImplementation(async (value: Partial<Card>) => value);
+
+    const created = await service.create(USER_ID, {
+      name: 'Savings',
+      type: 'debit',
+      color,
+    });
+
+    expect(created).toMatchObject({
+      name: 'Savings',
+      type: 'debit',
+      color,
+    });
+  });
+
   it('keeps the stored color when no color arrives', async () => {
     const { service, repo } = await setup();
     const card = buildCard({ type: 'debit', color: 'purple' });

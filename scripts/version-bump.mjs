@@ -18,8 +18,8 @@
  * `docs/changelog.md`, which is what `release-android.yml` publishes as the
  * release body. `docs:`-only ranges write nothing and print `none`.
  *
- * A version already ahead of the last tag means someone bumped by hand: the
- * script leaves it alone (nothing to add) instead of bumping on top of it.
+ * The next version is derived from the last `v*` tag plus the commits since
+ * it; a hand-set package.json version never skips the bump.
  *
  * Usage:
  *   node scripts/version-bump.mjs            # write package.json + changelog
@@ -219,14 +219,6 @@ function readCommits(range) {
   );
 }
 
-function readVersion() {
-  const match = /^\s*"version":\s*"([^"]+)"/m.exec(
-    readFileSync(packagePath, "utf8"),
-  );
-  if (!match) throw new Error('Could not read "version" from package.json');
-  return match[1];
-}
-
 /** Rewrites only the version line so the file keeps its formatting. */
 function writeVersion(version) {
   const source = readFileSync(packagePath, "utf8");
@@ -282,7 +274,6 @@ function setOutput(name, value) {
 // ── Decide ───────────────────────────────────────────────────────────────────
 const previousTag = lastTag();
 const previousVersion = previousTag ? previousTag.replace(/^v/i, "") : "0.0.0";
-const currentVersion = readVersion();
 
 const range = previousTag ? `${previousTag}..HEAD` : "HEAD";
 const commits = readCommits(range);
@@ -298,23 +289,16 @@ const level = result.reduce(
 );
 const type = LEVEL_NAMES[level];
 
-const alreadyAhead = compareVersions(currentVersion, previousVersion) > 0;
-const writes = type !== "none" && !alreadyAhead;
+const writes = type !== "none";
 
-if (alreadyAhead) {
-  console.log(
-    `version-bump: package.json is already at ${currentVersion} (last tag ${
-      previousTag ?? "none"
-    }) — nothing to bump.`,
-  );
-} else if (type === "none") {
+if (type === "none") {
   console.log(
     `version-bump: ${commits.length} commit(s) since ${
       previousTag ?? "the first commit"
     } but none ship (docs/chore/ci/test only) — no release.`,
   );
 } else {
-  const next = bumpVersion(currentVersion, type);
+  const next = bumpVersion(previousVersion, type);
   const tag = `v${next}`;
   const date = new Date().toISOString().slice(0, 10);
   const counted = result.filter((commit) => commit.level > 0);
@@ -340,4 +324,3 @@ if (alreadyAhead) {
 
 setOutput("bump", writes ? type : "none");
 setOutput("previous", previousVersion);
-setOutput("current", currentVersion);
