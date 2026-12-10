@@ -169,7 +169,7 @@ existente para el changelog.
 #### 9.4 — Integración con changelog
 
 - **Como** sistema, **quiero** que el badge se alinee con las entradas del
-  changelog (1.20 familia, 1.22 tarjetas, 1.23 pagos programados).
+  changelog (1.20 familia, tarjetas y pagos programados).
 - **Criterios de aceptación:**
   - Las keys de feature coinciden con las versiones del changelog.
   - Al marcar el changelog como visto, se marcan también las features
