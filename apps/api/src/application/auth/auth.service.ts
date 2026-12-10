@@ -4,7 +4,6 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -30,6 +29,10 @@ import { UserSettingsService } from '@application/user/user-settings.service';
 import { resolveOperatorEmail } from '@application/user/operator-email';
 import { TokenEpochService } from './token-epoch.service';
 import { blacklistKeyForToken } from '@infrastructure/config/strategy/jwt.strategy';
+import {
+  DEFAULT_PUBLIC_SITE_URL,
+  LEGACY_PUBLIC_SITE_URLS,
+} from '../../config/brand';
 
 /** Per-email brute-force protection. Anything tighter would block legitimate users
  *  who mistype; anything looser would not stop a credential-stuffing script. */
@@ -752,17 +755,11 @@ export class AuthService {
    *
    * The user row and the session are already committed, so a mail failure
    * must never surface to the caller: it is logged and the account stays
-   * usable. A missing or malformed `FRONTEND_URL` skips the mail for the same
-   * reason — no link can be built, but signup must not fail.
+   * usable. The link origin is never null (`linkOrigin` falls back to the
+   * canonical site), so a misconfigured `FRONTEND_URL` delays no mail.
    */
   private async sendWelcomeEmail(user: User): Promise<void> {
-    const origin = this.primaryFrontendOrigin();
-    if (!origin) {
-      this.logger.error(
-        `🚨 Welcome email skipped for ${user.email}: FRONTEND_URL is missing or malformed`,
-      );
-      return;
-    }
+    const origin = this.linkOrigin(user.email);
 
     try {
       const token = this.jwtService.sign(
@@ -787,12 +784,31 @@ export class AuthService {
     }
   }
 
-  /** First usable origin from `FRONTEND_URL`, or null when unusable. */
-  private primaryFrontendOrigin(): string | null {
+  /**
+   * Origin every emailed link points at: password reset and mailbox
+   * confirmation.
+   *
+   * `FRONTEND_URL` stays the CORS/session list, and its first entry is what a
+   * fresh deployment uses. A legacy host there (the Firebase Hosting accounts
+   * from before the My Kinyuu domain) must never reach a user's inbox: the
+   * mail would send them to the old address. Those, and a missing or
+   * malformed value, fall back to the canonical site origin.
+   */
+  private linkOrigin(email: string): string {
     const raw = this.configService.get<string>('FRONTEND_URL');
-    if (!raw) return null;
-    const origin = raw.split(',')[0].trim().replace(/\/+$/, '');
-    return /^https?:\/\//.test(origin) ? origin : null;
+    const first = raw?.split(',')[0].trim().replace(/\/+$/, '') ?? '';
+    const usable = /^https?:\/\//.test(first);
+    const legacy = LEGACY_PUBLIC_SITE_URLS.some(
+      (url) => url === first.toLowerCase(),
+    );
+    if (!usable || legacy) {
+      this.logger.warn(
+        `🔗 Email link for ${email} uses the canonical site origin ` +
+          `(${usable ? `FRONTEND_URL points at legacy host ${first}` : 'FRONTEND_URL missing or malformed'})`,
+      );
+      return DEFAULT_PUBLIC_SITE_URL;
+    }
+    return first;
   }
 
   /**
@@ -854,32 +870,7 @@ export class AuthService {
       };
     }
 
-    const rawFrontendUrl = this.configService.get<string>('FRONTEND_URL');
-
-    if (!rawFrontendUrl) {
-      this.logger.error(
-        `🚨 FRONTEND_URL env var is missing while handling reset for ${dto.email}`,
-      );
-      throw new InternalServerErrorException(
-        'Reset link cannot be generated at this time.',
-      );
-    }
-
-    // FRONTEND_URL may carry multiple comma-separated origins; we use
-    // the first (primary) to build the user-facing reset link.
-    const primaryFrontendUrl = rawFrontendUrl
-      .split(',')[0]
-      .trim()
-      .replace(/\/+$/, '');
-
-    if (!/^https?:\/\//.test(primaryFrontendUrl)) {
-      this.logger.error(
-        `🚨 FRONTEND_URL is malformed ("${primaryFrontendUrl}") while handling reset for ${dto.email}`,
-      );
-      throw new InternalServerErrorException(
-        'Reset link cannot be generated at this time.',
-      );
-    }
+    const primaryFrontendUrl = this.linkOrigin(dto.email);
 
     const token = randomBytes(32).toString('hex');
     await this.passwordResetRepository.saveToken(user.email, token);

@@ -220,7 +220,7 @@ export const EditableBudgetCategory: React.FC<Props> = ({
               onDeleteCategory(category);
             }}
           >
-            {t("common.delete")}
+            {t("budgets.deleteCategory")}
           </Button>
         )}
       </div>

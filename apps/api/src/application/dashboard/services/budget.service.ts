@@ -860,6 +860,25 @@ export class BudgetService {
         : dto.spent !== undefined
         ? roundMoney(dto.spent)
         : undefined;
+
+    // The creator's add is a ledger row too: the money must show up in the
+    // personal movements list, not only in the category's baseline. The
+    // baseline stays for amounts written before this rule, so the row carries
+    // only the difference. A legacy client that sends `spent` keeps the old
+    // baseline write.
+    if (dto.manualSpent !== undefined && category.budget) {
+      const baseline = roundMoney(
+        Number(category.manualSpent ?? category.spent ?? 0),
+      );
+      const added = roundMoney(roundMoney(dto.manualSpent) - baseline);
+      if (added > 0) {
+        await this.writeOwnContribution(userId, category, added);
+        await this.recalculateBudgetTotalSpent(category.budget.id, userId);
+        await this.notifyFamilyBudgetChanged(userId);
+        return this.getBudgetCategory(category.id, userId);
+      }
+    }
+
     const updatedCategory = await this.repo.updateBudgetCategory(
       {
         ...dto,
@@ -876,6 +895,62 @@ export class BudgetService {
     await this.notifyFamilyBudgetChanged(userId);
 
     return updatedCategory;
+  }
+
+  /**
+   * Day the contribution row is written on.
+   *
+   * The form sends no date, so the row would carry today. A budget whose
+   * window ended last month (or starts next month) then gets a movement dated
+   * outside its own period: the budget counts it through the category link
+   * while every date-based view (monthly totals, the movements list filtered
+   * by the budget period) does not. Clamping the day into the window makes
+   * both read the same period.
+   */
+  private contributionDay(budget: Budget | undefined, when: Date): Date {
+    if (!budget) return when;
+    const day = calendarDay(when);
+    const start = calendarDay(budget.startDate);
+    const end = calendarDay(budget.endDate);
+    if (day >= start && day <= end) return when;
+    // Noon UTC keeps the calendar day whatever the server timezone is, and a
+    // `date` column stores exactly that day.
+    return new Date(`${day < start ? start : end}T12:00:00.000Z`);
+  }
+
+  /**
+   * Writes the creator's own add as a ledger row.
+   *
+   * A category reads `manualSpent + linked rows`, so the row is the only
+   * write: the amount appears in the personal movements list and the category
+   * counts it once. The creator's form asks for no account, so the row carries
+   * no card and moves no balance — the same as the manual baseline it
+   * replaces.
+   */
+  private async writeOwnContribution(
+    userId: number,
+    category: BudgetCategory,
+    amount: number,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const row = manager.create(Transaction, {
+        date: this.contributionDay(category.budget, new Date()),
+        description: `Aportación a ${
+          category.budget?.name ?? 'presupuesto'
+        } · ${category.name}`,
+        category: category.name,
+        amount: -amount,
+        budgetCategoryId: category.id,
+        cardId: null,
+        isShared: Boolean(category.budget?.isShared),
+        isSavingsDeposit: category.budget?.type === 'savings',
+        recurrence: null,
+        user: { id: userId } as User,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await manager.save(Transaction, row);
+    });
   }
 
   private async recalculateBudgetTotalSpent(

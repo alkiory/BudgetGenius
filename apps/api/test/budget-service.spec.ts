@@ -628,6 +628,113 @@ describe('BudgetService', () => {
       expect(repo.updateBudget).toHaveBeenCalled();
     });
 
+    it('records the creator add as a ledger row so it shows in the movements list', async () => {
+      const existingCategory = buildCategory({
+        id: 1,
+        allocated: 550,
+        spent: 250,
+        manualSpent: 250,
+        budget: { ...categoryBudget, id: 1 },
+      });
+
+      repo.getBudgetCategory.mockResolvedValue(existingCategory);
+      userRepo.findById.mockResolvedValue(mockUser);
+      repo.findById.mockResolvedValue(
+        buildBudget({ id: 1, categories: [existingCategory] }),
+      );
+      repo.updateBudget.mockResolvedValue({} as any);
+
+      const manager = {
+        create: jest.fn((_entity, data) => ({ ...data })),
+        save: jest.fn(async (_entity, value) => value),
+      };
+      (service as unknown as { dataSource: unknown }).dataSource = {
+        transaction: jest.fn(async (callback: Function) => callback(manager)),
+      };
+
+      await service.updateBudgetCategory(1, { id: 1, manualSpent: 300 });
+
+      // Only the difference becomes a row: the 250 baseline stays put.
+      expect(manager.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          amount: -50,
+          budgetCategoryId: 1,
+          category: 'Medical',
+        }),
+      );
+      expect(repo.updateBudgetCategory).not.toHaveBeenCalled();
+    });
+
+    it('dates the creator add inside the budget window so both views count it', async () => {
+      // Window is June 2026 and today is not in it: a row dated today would
+      // drop out of every date-based view of a budget that already closed.
+      const existingCategory = buildCategory({
+        id: 1,
+        spent: 0,
+        manualSpent: 0,
+        budget: { ...categoryBudget, id: 1 },
+      });
+
+      repo.getBudgetCategory.mockResolvedValue(existingCategory);
+      userRepo.findById.mockResolvedValue(mockUser);
+      repo.findById.mockResolvedValue(
+        buildBudget({ id: 1, categories: [existingCategory] }),
+      );
+      repo.updateBudget.mockResolvedValue({} as any);
+
+      const manager = {
+        create: jest.fn((_entity, data) => ({ ...data })),
+        save: jest.fn(async (_entity, value) => value),
+      };
+      (service as unknown as { dataSource: unknown }).dataSource = {
+        transaction: jest.fn(async (callback: Function) => callback(manager)),
+      };
+
+      await service.updateBudgetCategory(1, { id: 1, manualSpent: 100 });
+
+      const row = manager.create.mock.calls[0][1];
+      expect(row.date.toISOString().slice(0, 10)).toBe('2026-06-30');
+      expect(row.amount).toBe(-100);
+    });
+
+    it('keeps the current day when it falls inside the budget window', async () => {
+      const today = new Date();
+      const existingCategory = buildCategory({
+        id: 1,
+        spent: 0,
+        manualSpent: 0,
+        budget: {
+          ...categoryBudget,
+          id: 1,
+          startDate: new Date(today.getTime() - 86_400_000),
+          endDate: new Date(today.getTime() + 86_400_000),
+        },
+      });
+
+      repo.getBudgetCategory.mockResolvedValue(existingCategory);
+      userRepo.findById.mockResolvedValue(mockUser);
+      repo.findById.mockResolvedValue(
+        buildBudget({ id: 1, categories: [existingCategory] }),
+      );
+      repo.updateBudget.mockResolvedValue({} as any);
+
+      const manager = {
+        create: jest.fn((_entity, data) => ({ ...data })),
+        save: jest.fn(async (_entity, value) => value),
+      };
+      (service as unknown as { dataSource: unknown }).dataSource = {
+        transaction: jest.fn(async (callback: Function) => callback(manager)),
+      };
+
+      await service.updateBudgetCategory(1, { id: 1, manualSpent: 40 });
+
+      const row = manager.create.mock.calls[0][1];
+      expect(row.date.toISOString().slice(0, 10)).toBe(
+        today.toISOString().slice(0, 10),
+      );
+    });
+
     it('should handle overspend without error — spent can exceed allocated', async () => {
       const category = buildCategory({
         id: 1,

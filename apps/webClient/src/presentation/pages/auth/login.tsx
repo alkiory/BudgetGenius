@@ -79,10 +79,16 @@ export default function LoginPage() {
       const serverMessage = error.response?.data?.message;
       const status = error.response?.status;
 
+      // Never print the raw AxiosError: it showed the whole request config
+      // and stack on the login card. Each branch answers with one sentence.
       if (status === 401) {
-        setFormError(serverMessage || "Credenciales incorrectas");
+        setFormError(serverMessage || t("auth.invalidCredentials"));
+      } else if (status === 429) {
+        setFormError(t("auth.rateLimited"));
+      } else if (!error.response) {
+        setFormError(t("auth.connectionError"));
       } else {
-        setFormError(JSON.stringify(error));
+        setFormError(serverMessage || t("auth.loginFailed"));
       }
 
       setLoading(false);

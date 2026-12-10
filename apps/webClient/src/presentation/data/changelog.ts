@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.23",
+    version: "1.24",
     date: "2026-12-10",
     highlight: true,
+    title: {
+      en: "Budgets and sign-in explain themselves",
+      es: "Presupuestos y acceso se explican solos",
+    },
+    description: {
+      en: "When you add your own money to a budget category, the amount now shows up in your movements and counts for the dates of that budget, even if those dates have already passed. The delete button on a category now says what it deletes, so it no longer looks like it removes your contribution. When sign-in fails, you read one sentence that says what happened instead of a long technical message, and the emails My Kinyuu sends you (welcome and password reset) open it at its current address.",
+      es: "Cuando añades tu propio dinero a una categoría de un presupuesto, el importe aparece en tus movimientos y cuenta para las fechas de ese presupuesto, aunque esas fechas ya hayan pasado. El botón de borrar de una categoría ahora dice qué borra, así que ya no parece que elimina tu aporte. Cuando el acceso falla, lees una sola frase que explica qué pasó en lugar de un mensaje técnico largo, y los correos que te envía My Kinyuu (bienvenida y restablecer contraseña) lo abren en su dirección actual.",
+    },
+  },
+  {
+    version: "1.23",
+    date: "2026-12-10",
     title: {
       en: "Your contributions are easy to correct",
       es: "Tus aportes se corrigen fácil",
