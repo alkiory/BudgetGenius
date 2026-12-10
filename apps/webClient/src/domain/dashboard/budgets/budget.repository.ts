@@ -42,7 +42,10 @@ export interface BudgetRepository {
     category: Partial<BudgetCategory>,
   ) => Promise<BudgetCategory>;
   updateBudgetCategory: (
-    category: Partial<BudgetCategory>,
+    category: Partial<BudgetCategory> & {
+      /** Account a shared contribution is paid from (members only). */
+      cardId?: number;
+    },
   ) => Promise<BudgetCategory>;
   /** Atomic: goal bump + transaction in one API call. */
   contributeToSavings: (

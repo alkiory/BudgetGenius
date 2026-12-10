@@ -419,7 +419,7 @@ describe('Savings goal progress follows its transactions', () => {
           amount: 40,
           date: '2026-11-05',
         }),
-      ).rejects.toThrow('The selected account cannot cover this contribution.');
+      ).rejects.toThrow('The selected account cannot cover this amount.');
 
       expect(manager.save).not.toHaveBeenCalled();
       expect(manager.create).not.toHaveBeenCalled();

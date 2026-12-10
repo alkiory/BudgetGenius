@@ -1,4 +1,5 @@
 import { HttpBudgetRepository } from "@adapters/http/budget.repository";
+import { useCards } from "@adapters/query/cards";
 import { useFetchBudgetCategories } from "@adapters/query/dashboard";
 import { RootState } from "@adapters/store/rootStore";
 import {
@@ -46,6 +47,12 @@ export function BudgetDetail({
   const queryClient = useQueryClient();
 
   const activeBudget = selectedBudget?.id;
+  // A member pays a shared contribution from their own cards.
+  const { data: cards } = useCards();
+  const accounts = (cards ?? []).map((card) => ({
+    id: card.id,
+    name: card.name,
+  }));
   const isBudgetOwner =
     !selectedBudget?.owner ||
     selectedBudget.owner.userId == null ||
@@ -204,9 +211,20 @@ export function BudgetDetail({
   // it is a deposit toward the goal. Transaction spending is never
   // mutated here — the API layers it on top at read time.
   const onAddManualAmount = useCallback(
-    (categoryId: number, amount: number) => {
+    (categoryId: number, amount: number, cardId?: number) => {
       const category = displayedCategories?.find((c) => c.id === categoryId);
       if (!category) return;
+
+      // A family member contributes money from their own account: the amount
+      // is what leaves the card, not a new baseline for the owner's category.
+      if (!isBudgetOwner) {
+        if (!cardId) {
+          errorToast(t("budgets.noAccountsHint"), 5000, "budget-account");
+          return;
+        }
+        updateBudgetCategory({ id: categoryId, manualSpent: amount, cardId });
+        return;
+      }
 
       // Legacy API responses have no manualSpent: derive it from the
       // displayed total minus the transaction-derived portion.
@@ -243,7 +261,14 @@ export function BudgetDetail({
       }
       updateBudgetCategory({ id: categoryId, manualSpent: newManual });
     },
-    [updateBudgetCategory, displayedCategories, t, isSavings, targetCurrency],
+    [
+      updateBudgetCategory,
+      displayedCategories,
+      t,
+      isSavings,
+      targetCurrency,
+      isBudgetOwner,
+    ],
   );
 
   const handleAddCategoryClick = useCallback(() => {
@@ -381,6 +406,8 @@ export function BudgetDetail({
             canManage={isBudgetOwner}
             onAddManualAmount={onAddManualAmount}
             onDeleteCategoryHandler={onDeleteCategoryHandler}
+            accounts={accounts}
+            requiresAccount={!isBudgetOwner}
           />
         ) : (
           <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center dark:border-white/10">
