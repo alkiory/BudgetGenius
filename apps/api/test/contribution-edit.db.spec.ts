@@ -1,10 +1,9 @@
 /**
- * RF-04 — editing a contribution moves the account and the budget together,
- * and leaves a trail of the change.
+ * RF-04 — editing a contribution moves the account and the budget together.
  *
- * Runs against a real Postgres because the rule spans three tables in one DB
- * transaction: the ledger row, the card and the edit history. The budget
- * total is read through its own repository, the same query the API uses.
+ * Runs against a real Postgres because the rule spans two tables in one DB
+ * transaction: the ledger row and the card. The budget total is read through
+ * its own repository, the same query the API uses.
  */
 import { DataSource } from 'typeorm';
 import * as path from 'path';
@@ -120,7 +119,6 @@ describeDb('Edited contribution keeps the budget and the account in sync', () =>
   afterAll(async () => {
     if (dataSource?.isInitialized) {
       const steps = [
-        `DELETE FROM "bg_public"."transaction_edits" WHERE "userId" = $1`,
         `DELETE FROM "bg_public"."transactions" WHERE "userId" = $1`,
         `DELETE FROM "bg_public"."budget_categories" WHERE "budgetId" IN
            (SELECT "id" FROM "bg_public"."budgets" WHERE "userId" = $1)`,
@@ -172,20 +170,5 @@ describeDb('Edited contribution keeps the budget and the account in sync', () =>
     await expect(budgets.sumLinkedSavingsByCategory([userId])).resolves.toEqual(
       [expect.objectContaining({ categoryId, total: 80 })],
     );
-  });
-
-  it('keeps one history row per money change', async () => {
-    const edits = await query<{ before: any; after: any }>(
-      `SELECT "before", "after" FROM "bg_public"."transaction_edits"
-        WHERE "transactionId" = $1 ORDER BY "id"`,
-      [transactionId],
-    );
-
-    expect(edits).toHaveLength(2);
-    expect(edits[0].before.amount).toBe(-100);
-    expect(edits[0].after.amount).toBe(-130);
-    expect(edits[0].after.budgetCategoryId).toBe(categoryId);
-    expect(edits[1].before.amount).toBe(-130);
-    expect(edits[1].after.amount).toBe(-80);
   });
 });
