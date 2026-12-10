@@ -40,7 +40,7 @@ const END = '<!-- whats-new:end -->';
 
 const check = process.argv.includes('--check');
 
-/** `1.24.0` from the root package.json: the version the release tag uses. */
+/** `1.20.3` from the root package.json: the version the release tag uses. */
 function readPackageVersion() {
   const match = /"version"\s*:\s*"([^"]+)"/.exec(readFileSync(packagePath, 'utf8'));
   if (!match) throw new Error('sync-readme: package.json has no version field');

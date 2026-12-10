@@ -9,13 +9,13 @@
 <p align="center">
   <img src="https://img.shields.io/badge/status-active-brightgreen" alt="Status" />
   <img src="https://img.shields.io/badge/license-UNLICENSED-blue" alt="License" />
-  <img src="https://img.shields.io/badge/version-v1.24.0-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v1.20.3-blue" alt="Version" />
   <img src="https://img.shields.io/badge/node-22-brightgreen" alt="Node" />
   <a href="https://paypal.me/SergioCampbelldev" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
 </p>
 
 <!-- whats-new:start -->
-## ✨ What's New in v1.24.0
+## ✨ What's New in v1.20.3
 
 **Budgets and sign-in explain themselves** — When you add your own money to a budget category, the amount now shows up in your movements and counts for the dates of that budget, even if those dates have already passed. The delete button on a category now says what it deletes, so it no longer looks like it removes your contribution. When sign-in fails, you read one sentence that says what happened instead of a long technical message, and the emails My Kinyuu sends you (welcome and password reset) open it at its current address. Each card can now also pick one of its own colors (cyan, purple, blue, green, orange or pink) instead of the debit/credit default.
 
