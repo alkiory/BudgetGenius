@@ -245,7 +245,11 @@ export function CardsPanel() {
       {isLoading ? (
         <CardsLoading />
       ) : cards && cards.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {/* The app pane has no width cap, so on a maximised window the three
+        columns grew with the screen and the cards stretched. Capping the grid
+        at the design container width keeps each card at its usual size and
+        leaves the spare space free on the right. */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:max-w-[70rem] xl:grid-cols-3">
           {cards.map((card) => (
             <article
               key={card.id}
