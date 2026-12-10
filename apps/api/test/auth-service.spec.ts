@@ -271,16 +271,16 @@ describe('AuthService', () => {
     } as ForgotPasswordDto);
     expect(result).toEqual({ message: '📨 Recovery link sent to your email' });
 
-    // The mailer MUST receive the user-facing reset URL composed from
-    // FRONTEND_URL[0] + a 64-hex-char token. Anything else means we're
-    // sending bogus links to users.
+    // The mailer MUST receive a usable reset URL. `FRONTEND_URL` is the
+    // legacy Firebase host here, so the link must go to the canonical site
+    // instead: a user clicking it must not land on the old domain.
     const mailer = (authService as any).mailer;
     expect(mailer.sendPasswordReset).toHaveBeenCalledTimes(1);
     const [to, url] = mailer.sendPasswordReset.mock.calls[0];
     expect(to).toBe(user.email);
     // Anchored regex for the full URL shape (randomBytes(32).hex == 64 chars).
     expect(url).toMatch(
-      /^https:\/\/budgetgeniusia\.web\.app\/auth\/reset-password\?token=[a-f0-9]{64}$/,
+      /^https:\/\/mykinyuu\.alkiory\.com\/auth\/reset-password\?token=[a-f0-9]{64}$/,
     );
   });
 
@@ -385,26 +385,27 @@ describe('AuthService', () => {
     );
   });
 
-  it('should reject forgot-password with HTTP 500 if FRONTEND_URL is missing', async () => {
-    // Force the config double to return undefined for FRONTEND_URL.
-    // (Bracket-notation access on the test-built service instance is how
-    // we reach the private configService dependency.)
+  it('falls back to the canonical site origin when FRONTEND_URL is missing', async () => {
+    // A missing FRONTEND_URL used to answer 500 and send nothing. The
+    // canonical origin is compiled in, so the user still gets a working
+    // link.
     (authService['configService'] as any).get.mockImplementation(
       (key: string) => (key === 'JWT_SECRET' ? 'test-secret' : undefined),
     );
 
-    await expect(
-      authService.requestPasswordReset({
-        email: user.email,
-      } as ForgotPasswordDto),
-    ).rejects.toMatchObject({ status: 500 });
+    await authService.requestPasswordReset({
+      email: user.email,
+    } as ForgotPasswordDto);
+
+    const [, url] = (authService as any).mailer.sendPasswordReset.mock.calls.pop();
+    expect(url).toMatch(
+      /^https:\/\/mykinyuu\.alkiory\.com\/auth\/reset-password\?token=[a-f0-9]{64}$/,
+    );
   });
 
-  it('should reject forgot-password with HTTP 500 if FRONTEND_URL is malformed (no scheme)', async () => {
-    // Misconfigured value like `not-a-url` would still pass the
-    // empty-string guard and ship an email with a broken link. The
-    // service must surface a 500 so an operator notices instead of
-    // silently spamming production with unclickable emails.
+  it('falls back to the canonical site origin when FRONTEND_URL is malformed (no scheme)', async () => {
+    // `not-a-url` would ship an email with an unclickable link, so it is
+    // treated the same as a missing value.
     (authService['configService'] as any).get.mockImplementation(
       (key: string) =>
         key === 'JWT_SECRET'
@@ -414,11 +415,14 @@ describe('AuthService', () => {
           : undefined,
     );
 
-    await expect(
-      authService.requestPasswordReset({
-        email: user.email,
-      } as ForgotPasswordDto),
-    ).rejects.toMatchObject({ status: 500 });
+    await authService.requestPasswordReset({
+      email: user.email,
+    } as ForgotPasswordDto);
+
+    const [, url] = (authService as any).mailer.sendPasswordReset.mock.calls.pop();
+    expect(url).toMatch(
+      /^https:\/\/mykinyuu\.alkiory\.com\/auth\/reset-password\?token=[a-f0-9]{64}$/,
+    );
   });
 
   // ─── reset-password (writes new hash, token TTL, cleanup) ──────────────

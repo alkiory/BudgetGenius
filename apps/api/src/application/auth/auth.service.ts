@@ -4,7 +4,6 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -30,6 +29,10 @@ import { UserSettingsService } from '@application/user/user-settings.service';
 import { resolveOperatorEmail } from '@application/user/operator-email';
 import { TokenEpochService } from './token-epoch.service';
 import { blacklistKeyForToken } from '@infrastructure/config/strategy/jwt.strategy';
+import {
+  DEFAULT_PUBLIC_SITE_URL,
+  LEGACY_PUBLIC_SITE_URLS,
+} from '../../config/brand';
 
 /** Per-email brute-force protection. Anything tighter would block legitimate users
  *  who mistype; anything looser would not stop a credential-stuffing script. */
@@ -787,6 +790,32 @@ export class AuthService {
     }
   }
 
+  /**
+   * Origin the password-reset link points at.
+   *
+   * `FRONTEND_URL` stays the CORS/session list, and its first entry is what a
+   * fresh deployment uses. A legacy host there (the Firebase Hosting accounts
+   * from before the My Kinyuu domain) must never reach a user's inbox: the
+   * mail would send them to the old address. Those, and a missing or
+   * malformed value, fall back to the canonical site origin.
+   */
+  private resetLinkOrigin(email: string): string {
+    const raw = this.configService.get<string>('FRONTEND_URL');
+    const first = raw?.split(',')[0].trim().replace(/\/+$/, '') ?? '';
+    const usable = /^https?:\/\//.test(first);
+    const legacy = LEGACY_PUBLIC_SITE_URLS.some(
+      (url) => url === first.toLowerCase(),
+    );
+    if (!usable || legacy) {
+      this.logger.warn(
+        `🔗 Reset link for ${email} uses the canonical site origin ` +
+          `(${usable ? `FRONTEND_URL points at legacy host ${first}` : 'FRONTEND_URL missing or malformed'})`,
+      );
+      return DEFAULT_PUBLIC_SITE_URL;
+    }
+    return first;
+  }
+
   /** First usable origin from `FRONTEND_URL`, or null when unusable. */
   private primaryFrontendOrigin(): string | null {
     const raw = this.configService.get<string>('FRONTEND_URL');
@@ -854,32 +883,7 @@ export class AuthService {
       };
     }
 
-    const rawFrontendUrl = this.configService.get<string>('FRONTEND_URL');
-
-    if (!rawFrontendUrl) {
-      this.logger.error(
-        `🚨 FRONTEND_URL env var is missing while handling reset for ${dto.email}`,
-      );
-      throw new InternalServerErrorException(
-        'Reset link cannot be generated at this time.',
-      );
-    }
-
-    // FRONTEND_URL may carry multiple comma-separated origins; we use
-    // the first (primary) to build the user-facing reset link.
-    const primaryFrontendUrl = rawFrontendUrl
-      .split(',')[0]
-      .trim()
-      .replace(/\/+$/, '');
-
-    if (!/^https?:\/\//.test(primaryFrontendUrl)) {
-      this.logger.error(
-        `🚨 FRONTEND_URL is malformed ("${primaryFrontendUrl}") while handling reset for ${dto.email}`,
-      );
-      throw new InternalServerErrorException(
-        'Reset link cannot be generated at this time.',
-      );
-    }
+    const primaryFrontendUrl = this.resetLinkOrigin(dto.email);
 
     const token = randomBytes(32).toString('hex');
     await this.passwordResetRepository.saveToken(user.email, token);
