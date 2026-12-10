@@ -9,19 +9,18 @@
 <p align="center">
   <img src="https://img.shields.io/badge/status-active-brightgreen" alt="Status" />
   <img src="https://img.shields.io/badge/license-UNLICENSED-blue" alt="License" />
-  <img src="https://img.shields.io/badge/version-v1.19.0-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v1.24.0-blue" alt="Version" />
   <img src="https://img.shields.io/badge/node-22-brightgreen" alt="Node" />
   <a href="https://paypal.me/SergioCampbelldev" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
 </p>
 
-## ✨ What's New in v1.19.0
+<!-- whats-new:start -->
+## ✨ What's New in v1.24.0
 
-- **Visitors choose which cookies My Kinyuu keeps** — the consent surface is shared by the landing and the app, so the choice follows the person between both.
-- **The product is now My Kinyuu** — the visible name changed while the repository and package identifiers stay stable.
-- **Finny answers are formatted and cached per turn** — identical questions reuse the reply, and a deleted account is distinguished from an unreadable one.
-- **Bank statement imports are safer** — refunds, signed amounts, debit/credit columns and repeated uploads are handled without losing income or duplicating rows.
+**Budgets and sign-in explain themselves** — When you add your own money to a budget category, the amount now shows up in your movements and counts for the dates of that budget, even if those dates have already passed. The delete button on a category now says what it deletes, so it no longer looks like it removes your contribution. When sign-in fails, you read one sentence that says what happened instead of a long technical message, and the emails My Kinyuu sends you (welcome and password reset) open it at its current address.
 
-From v1.18.0: the My Kinyuu rename. From v1.17.0: Finny's formatted answers and per-turn reply cache. From v1.16.0: provider diagnostics for each Finny key.
+From v1.23: Your contributions are easy to correct. From v1.22: Saving now leaves your account. From v1.21: Scheduled payments run on their own.
+<!-- whats-new:end -->
 
 Full history in [`docs/changelog.md`](docs/changelog.md).
 ---
