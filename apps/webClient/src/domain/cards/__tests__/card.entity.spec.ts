@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARD_DEFAULT_GRADIENTS,
   CARD_LIMIT_REACHED_CODE,
+  CARD_COLOR_GRADIENTS,
+  cardGradient,
   hasReachedCardLimit,
   isCardLimitReachedError,
   MAX_CARDS_PER_USER,
@@ -43,5 +46,21 @@ describe("card limit helpers", () => {
       }),
     ).toBe(false);
     expect(isCardLimitReachedError(new Error("Network Error"))).toBe(false);
+  });
+
+  it("uses the type default gradient when the card has no color", () => {
+    expect(cardGradient(card(1))).toBe(CARD_DEFAULT_GRADIENTS.debit);
+    expect(
+      cardGradient({ ...card(2), type: "credit" }),
+    ).toBe(CARD_DEFAULT_GRADIENTS.credit);
+  });
+
+  it("uses the card's own color gradient when one is set", () => {
+    expect(cardGradient({ ...card(3), color: "blue" })).toBe(
+      CARD_COLOR_GRADIENTS.blue,
+    );
+    expect(cardGradient({ ...card(4), type: "credit", color: "green" })).toBe(
+      CARD_COLOR_GRADIENTS.green,
+    );
   });
 });
