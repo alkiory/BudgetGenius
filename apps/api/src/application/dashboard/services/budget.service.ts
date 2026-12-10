@@ -32,6 +32,14 @@ import { DashboardScope, isGroupScope } from './dashboard-scope';
 import { GroupEventsService } from '@application/group/group-events.service';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { ContributeSavingsDto } from '../dto/contribute-savings.dto';
+import { Card } from '@domain/card/card.entity';
+import {
+  cannotCoverDeposit,
+  depositCardDelta,
+  insufficientFundsError,
+  movedBalance,
+} from '@domain/card/deposit-card';
+import { insufficientFunds } from '@domain/payment/scheduled-payment-run.entity';
 
 /** Persisted money is kept at two decimals. */
 const roundMoney = (value: number): number => Number(Number(value).toFixed(2));
@@ -145,6 +153,8 @@ export class BudgetService {
     transaction: Transaction;
     category: BudgetCategory;
     budget: Budget;
+    /** The account the money left, already with its new balance. */
+    card: Card;
   }> {
     const amount = roundMoney(dto.amount);
     if (!(amount > 0)) {
@@ -175,6 +185,20 @@ export class BudgetService {
         );
       }
 
+      // RF-03: the money has to come from somewhere. The row is locked first,
+      // so two contributions at once cannot both pass the balance check and
+      // leave the account below zero.
+      const card = await manager.findOne(Card, {
+        where: { id: dto.cardId, user: { id: userId } },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!card) {
+        throw new NotFoundException(`Account ${dto.cardId} not found`);
+      }
+      if (insufficientFunds({ direction: 'expense', amount }, card)) {
+        throw insufficientFundsError();
+      }
+
       const transaction = manager.create(Transaction, {
         date: new Date(`${day}T00:00:00.000Z`),
         description:
@@ -182,6 +206,7 @@ export class BudgetService {
         category: 'Savings',
         amount: -amount,
         budgetCategoryId: category.id,
+        cardId: card.id,
         isSavingsDeposit: true,
         recurrence: null,
         user: { id: userId } as User,
@@ -189,6 +214,12 @@ export class BudgetService {
         updatedAt: new Date(),
       });
       await manager.save(Transaction, transaction);
+
+      // The account moves in the same transaction as the row and the goal: a
+      // failure anywhere rolls all three back.
+      card.balance = movedBalance(card.balance, depositCardDelta(card, amount));
+      card.updatedAt = new Date();
+      await manager.save(Card, card);
 
       // The goal is the manual baseline plus every linked ledger row, the
       // same layering spending budgets use. Only the row is written here:
@@ -246,7 +277,7 @@ export class BudgetService {
       budget.updatedAt = new Date();
       await manager.save(Budget, budget);
 
-      return { transaction, category, budget };
+      return { transaction, category, budget, card };
     });
     await this.notifyFamilyBudgetChanged(userId);
     return result;
@@ -343,12 +374,21 @@ export class BudgetService {
     const group = isGroupScope(scope);
     const groupIds = group ? await this.family.groupMemberIds(userId) : [];
     const budgetUserIds = groupIds.length ? groupIds : [userId];
-    const transactionUserIds = budgetUserIds;
     const budgets = await this.repo.findByUsers(budgetUserIds, group);
 
     if (budgets.length === 0) {
       return [];
     }
+
+    // A shared budget collects money from every member. The owner's own list
+    // must show those contributions too, so the ledger half is read for the
+    // whole family as soon as the list holds a shared budget.
+    const contributorIds = budgets.some((budget) => budget.isShared)
+      ? await this.family.groupMemberIds(userId)
+      : [];
+    const transactionUserIds = [
+      ...new Set([...budgetUserIds, ...contributorIds]),
+    ];
 
     // Every owner may have saved their amounts in a different currency. The
     // caller reads one unit, so allocations and manual baselines are converted
@@ -1009,43 +1049,67 @@ export class BudgetService {
       );
     }
 
-    // The amount arrives in the caller's display currency; the category row
-    // lives in the owner's currency. Convert before persisting so a member
-    // whose account uses a different currency does not inflate the budget.
-    const ownerId = Number(parent.user?.id ?? userId);
-    const rates = await this.family.ratesFor?.(userId, [userId, ownerId]);
-    const ownerRate = rates?.get(ownerId) ?? 1;
-    const manualSpentInOwnerCurrency =
-      ownerRate > 0 ? roundMoney(manualSpent / ownerRate) : manualSpent;
-    const parentCategory = (parent.categories ?? []).find(
-      (category) => Number(category.id) === Number(dto.id),
-    );
-    const currentManual = Number(
-      parentCategory?.manualSpent ?? parentCategory?.spent ?? 0,
-    );
-
-    // "Aportar" means adding: a member must not be able to lower the
-    // creator's manual baseline through the contribution path.
-    if (manualSpentInOwnerCurrency < currentManual) {
-      throw new ForbiddenException(
-        'Only the creator can edit or delete this shared budget. You can still add expenses.',
+    // RF-03: the money has to come from the member's own account, so a
+    // contribution without a card is refused instead of growing the shared
+    // budget for free.
+    if (!dto.cardId) {
+      throw new BadRequestException(
+        'Choose the account this contribution is paid from.',
       );
     }
 
-    // The category is written through a WHERE scoped to the owners the member
-    // may reach: their own, the budget's owner (the row being written), and
-    // every group member whose budget is published.
-    const groupIds = (await this.family.groupMemberIds?.(userId)) ?? [];
-    const visibleUserIds = [
-      ...new Set([userId, ownerId, ...groupIds]),
-    ];
-    const updated = await this.repo.contributeToBudgetCategory(
-      dto.id,
-      visibleUserIds,
-      manualSpentInOwnerCurrency,
+    const parentCategory = (parent.categories ?? []).find(
+      (category) => Number(category.id) === Number(dto.id),
     );
+
+    // The member's own ledger row carries the amount in the member's currency
+    // and the frozen category link. Readers convert it to the owner's currency
+    // with the family rate and the creator's manual baseline stays untouched,
+    // so the budget grows exactly once — no drift and no double count.
+    await this.dataSource.transaction(async (manager) => {
+      const card = await manager.findOne(Card, {
+        where: { id: dto.cardId, user: { id: userId } },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!card) {
+        throw new NotFoundException(`Account ${dto.cardId} not found`);
+      }
+      if (cannotCoverDeposit(card, manualSpent)) {
+        throw insufficientFundsError();
+      }
+
+      const transaction = manager.create(Transaction, {
+        date: new Date(),
+        description:
+          dto.name?.trim() ||
+          `Aportación a ${parent.name} · ${parentCategory?.name ?? 'presupuesto'}`,
+        category: parentCategory?.name ?? parent.name,
+        amount: -manualSpent,
+        budgetCategoryId: dto.id,
+        cardId: card.id,
+        isShared: true,
+        isSavingsDeposit: parent.type === 'savings',
+        recurrence: null,
+        user: { id: userId } as User,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await manager.save(Transaction, transaction);
+
+      card.balance = movedBalance(
+        card.balance,
+        depositCardDelta(card, manualSpent),
+      );
+      card.updatedAt = new Date();
+      await manager.save(Card, card);
+    });
+
     // Keep the budget row's cached totals in sync for direct readers; the
     // family list and single-budget read already recompute from categories.
+    const groupIds = (await this.family.groupMemberIds?.(userId)) ?? [];
+    const visibleUserIds = [
+      ...new Set([userId, Number(parent.user?.id ?? userId), ...groupIds]),
+    ];
     try {
       await this.repo.recalculateBudgetTotals(
         Number(parent.id),
@@ -1059,7 +1123,7 @@ export class BudgetService {
       );
     }
     await this.notifyFamilyBudgetChanged(userId);
-    return updated;
+    return parentCategory ?? (dto as unknown as BudgetCategory);
   }
 
   /**

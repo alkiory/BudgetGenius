@@ -10,7 +10,31 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, LessThan, MoreThan, Repository } from 'typeorm';
+import { Card } from '@domain/card/card.entity';
+import {
+  cannotCoverDeposit,
+  depositCardDelta,
+  insufficientFundsError,
+  movedBalance,
+  refundCardDelta,
+} from '@domain/card/deposit-card';
 import { rowOwner } from './row-owner';
+
+/**
+ * The part of a row that moves an account: the card it came from and the
+ * outflow stored with it. Rows without both are ordinary ledger lines.
+ */
+type AccountSide = { cardId: number | null; amount: number };
+
+const EMPTY_ACCOUNT_SIDE: AccountSide = { cardId: null, amount: 0 };
+
+const accountSide = (transaction: Transaction): AccountSide => {
+  const amount = Number(transaction.amount);
+  const cardId = transaction.cardId ?? null;
+  // Only an outflow from a known account moves money; income and rows typed
+  // without a card keep the balance untouched.
+  return cardId != null && amount < 0 ? { cardId, amount } : EMPTY_ACCOUNT_SIDE;
+};
 
 /** One row of an imported spreadsheet, as the import service normalizes it. */
 type ImportedRow = {
@@ -499,6 +523,13 @@ export class TransactionRepository {
     return transaction;
   }
 
+  /**
+   * Saves the edit and settles the account behind the row in one DB
+   * transaction: a deposit that gets bigger takes the difference out of the
+   * card, one that gets smaller (or stops being a deposit) gives money back,
+   * and an edit that cannot be covered is refused whole. A crash can never
+   * leave the row and the balance disagreeing.
+   */
   async update(
     data: Partial<Transaction> & { id: number },
     userId: number,
@@ -514,47 +545,119 @@ export class TransactionRepository {
       isSavingsDeposit,
       isShared,
     } = data;
-    // findOneOrFail with the userId where-clause: throws
-    // EntityNotFoundError if the row does not belong to the user — the
-    // service layer lets this bubble up wrapped as NotFoundException so
-    // the controller returns a clean 404 (not a 403, on purpose: avoid
-    // leaking ownership existence).
-    const transaction = await this.repo.findOneOrFail({
-      where: { id, user: { id: userId } },
+    return this.repo.manager.transaction(async (manager) => {
+      const transactions = manager.getRepository(Transaction);
+      // findOneOrFail with the userId where-clause: throws
+      // EntityNotFoundError if the row does not belong to the user — the
+      // service layer lets this bubble up wrapped as NotFoundException so
+      // the controller returns a clean 404 (not a 403, on purpose: avoid
+      // leaking ownership existence).
+      const transaction = await transactions.findOneOrFail({
+        where: { id, user: { id: userId } },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const before = accountSide(transaction);
+      if (date !== undefined) {
+        transaction.date = date;
+      }
+      transaction.description = description;
+      transaction.category = category;
+      transaction.amount = amount;
+      // Partial-update contract: omitted = preserve, explicit value = overwrite.
+      // The `undefined` check is critical — a default parameter (e.g. `= null`)
+      // would coerce it to null and silently wipe an existing recurrence.
+      if (recurrence !== undefined) {
+        transaction.recurrence = recurrence;
+      }
+      // D2.2: the service always sends the key (number or null), so an update
+      // that turns an expense into income clears a stale attribution instead
+      // of keeping it silently.
+      if (budgetCategoryId !== undefined) {
+        transaction.budgetCategoryId = budgetCategoryId;
+      }
+      if (isSavingsDeposit !== undefined) {
+        transaction.isSavingsDeposit = isSavingsDeposit;
+      }
+      if (isShared !== undefined) {
+        transaction.isShared = isShared;
+      }
+      await transactions.save(transaction);
+      await this.settleAccounts(manager, userId, before, accountSide(transaction));
+      return transaction;
     });
-    if (date !== undefined) {
-      transaction.date = date;
-    }
-    transaction.description = description;
-    transaction.category = category;
-    transaction.amount = amount;
-    // Partial-update contract: omitted = preserve, explicit value = overwrite.
-    // The `undefined` check is critical — a default parameter (e.g. `= null`)
-    // would coerce it to null and silently wipe an existing recurrence.
-    if (recurrence !== undefined) {
-      transaction.recurrence = recurrence;
-    }
-    // D2.2: the service always sends the key (number or null), so an update
-    // that turns an expense into income clears a stale attribution instead
-    // of keeping it silently.
-    if (budgetCategoryId !== undefined) {
-      transaction.budgetCategoryId = budgetCategoryId;
-    }
-    if (isSavingsDeposit !== undefined) {
-      transaction.isSavingsDeposit = isSavingsDeposit;
-    }
-    if (isShared !== undefined) {
-      transaction.isShared = isShared;
-    }
-    await this.repo.save(transaction);
-    return transaction;
   }
+
+  /** Deletes the row and gives its money back to the account, in one go. */
   async delete(id: number, userId: number): Promise<boolean> {
-    // Where-clause DELETE scopes the row to the owning user; foreign ids
-    // become no-ops (affected = 0). Caller decides what "no-op" means
-    // (the service treats it as "not found" and returns false).
-    const result = await this.repo.delete({ id, user: { id: userId } });
-    return (result.affected ?? 0) > 0;
+    return this.repo.manager.transaction(async (manager) => {
+      const transactions = manager.getRepository(Transaction);
+      // Where-clause lookup scopes the row to the owning user; a foreign id
+      // finds nothing and the caller reads that as "not found".
+      const transaction = await transactions.findOne({
+        where: { id, user: { id: userId } },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!transaction) return false;
+
+      const before = accountSide(transaction);
+      await manager.delete(Transaction, { id });
+      await this.settleAccounts(manager, userId, before, EMPTY_ACCOUNT_SIDE);
+      return true;
+    });
+  }
+
+  /**
+   * Applies the difference between the account side of the row before and
+   * after the write: refunds what the old version took, then charges what the
+   * new version takes. Same card cancels out to the net difference.
+   */
+  private async settleAccounts(
+    manager: EntityManager,
+    userId: number,
+    before: AccountSide,
+    after: AccountSide,
+  ): Promise<void> {
+    const sameCard = before.cardId != null && before.cardId === after.cardId;
+    if (sameCard) {
+      await this.settleOneCard(manager, userId, before.cardId!, before, after);
+      return;
+    }
+    if (before.cardId != null) {
+      await this.settleOneCard(manager, userId, before.cardId, before, EMPTY_ACCOUNT_SIDE);
+    }
+    if (after.cardId != null) {
+      await this.settleOneCard(manager, userId, after.cardId, EMPTY_ACCOUNT_SIDE, after);
+    }
+  }
+
+  private async settleOneCard(
+    manager: EntityManager,
+    userId: number,
+    cardId: number,
+    before: AccountSide,
+    after: AccountSide,
+  ): Promise<void> {
+    const card = await manager.getRepository(Card).findOne({
+      where: { id: cardId, user: { id: userId } },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!card) return;
+
+    let balance = Number(card.balance);
+    if (before.cardId === card.id) {
+      balance = movedBalance(balance, refundCardDelta(card, before.amount));
+    }
+    if (after.cardId === card.id) {
+      if (cannotCoverDeposit({ ...card, balance }, after.amount)) {
+        throw insufficientFundsError();
+      }
+      balance = movedBalance(balance, depositCardDelta(card, after.amount));
+    }
+    if (balance === Number(card.balance)) return;
+
+    card.balance = balance;
+    card.updatedAt = new Date();
+    await manager.getRepository(Card).save(card);
   }
 
   async deleteAllTransactions(userId: number) {
@@ -567,7 +670,18 @@ export class TransactionRepository {
         return { message: 'No transactions found for this user' };
       }
       const transactions = user.transactions;
-      await this.repo.remove(transactions);
+      // Erasing the history also empties the accounts: every deposit linked to
+      // a card is refunded before its row goes, so the balance keeps matching
+      // the movements the user can still see.
+      await this.repo.manager.transaction(async (manager) => {
+        for (const transaction of transactions) {
+          const side = accountSide(transaction);
+          if (side.cardId != null) {
+            await this.settleAccounts(manager, userId, side, EMPTY_ACCOUNT_SIDE);
+          }
+        }
+        await manager.remove(transactions);
+      });
     } catch (error) {
       console.error('Error deleting transactions:', error);
       throw new InternalServerErrorException('Error deleting transactions');

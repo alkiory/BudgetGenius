@@ -315,11 +315,27 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
     expect(shared?.categories?.length).toBeGreaterThan(0);
     const categoryId = shared!.categories![0].id;
 
+    // RF-03: the contribution is paid from B's own account.
+    const card = await request(server())
+      .post('/cards')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ name: 'Cuenta B', type: 'debit', balance: 500 })
+      .expect(201);
+
     await request(server())
       .put('/budgets/category')
       .set('Authorization', `Bearer ${tokenB}`)
-      .send({ id: categoryId, manualSpent: 10 })
+      .send({ id: categoryId, manualSpent: 10, cardId: card.body.id })
       .expect(200);
+
+    const cards = await request(server())
+      .get('/cards')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(200);
+    const paidFrom = (cards.body as Array<{ id: number; balance: number }>).find(
+      (row) => Number(row.id) === Number(card.body.id),
+    );
+    expect(Number(paidFrom?.balance)).toBe(490);
 
     // The owner reads the contribution in their own list.
     const own = await request(server())
@@ -330,14 +346,35 @@ describe('Shared ledger keeps income and expense on the reported side (18.1)', (
     const ownBudget = (
       own.body as Array<{
         id: number;
-        categories?: Array<{ id: number; manualSpent?: number }>;
+        categories?: Array<{
+          id: number;
+          manualSpent?: number;
+          spent?: number;
+        }>;
       }>
     ).find((budget) => Number(budget.id) === Number(created.body.id));
 
     const contributed = ownBudget?.categories?.find(
       (category) => Number(category.id) === Number(categoryId),
     );
-    expect(Number(contributed?.manualSpent)).toBe(10);
+    // RF-03: a member pays from their own account, so the growth arrives as a
+    // linked movement (counted in `spent`) and the creator's manual baseline
+    // stays as the creator set it.
+    expect(Number(contributed?.manualSpent)).toBe(0);
+    expect(Number(contributed?.spent)).toBeGreaterThanOrEqual(10);
+
+    // The cases below read B's ledger and change B's currency, so drop the
+    // row this one wrote; the account gets its 10 back.
+    const ledger = await request(server())
+      .get('/transactions?offset=0&limit=50')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(200);
+    for (const row of ledger.body.transactions as Array<{ id: number }>) {
+      await request(server())
+        .delete(`/transactions/${row.id}`)
+        .set('Authorization', `Bearer ${tokenB}`)
+        .expect(200);
+    }
   });
 
   it('same currency — the family panel and the caller\'s own report agree with the signs', async () => {

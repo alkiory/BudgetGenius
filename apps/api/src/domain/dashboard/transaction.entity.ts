@@ -74,6 +74,14 @@ export class Transaction {
   importReceiptId: number | null;
 
   /**
+   * RF-03: the account the money came from (or landed in), frozen at write
+   * time. `NULL` for rows typed in by hand without an account. `ON DELETE
+   * SET NULL` keeps the history when the card is deleted.
+   */
+  @Column({ type: 'integer', nullable: true })
+  cardId: number | null;
+
+  /**
    * 4.4: occurrence of a scheduled payment this row was generated from
    * (`NULL` for rows typed in by hand or imported). `ON DELETE SET NULL`
    * keeps the paid history when a schedule is deleted.

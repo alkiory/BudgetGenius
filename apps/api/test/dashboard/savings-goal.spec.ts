@@ -171,10 +171,19 @@ describe('Savings goal progress follows its transactions', () => {
   });
 
   describe('BudgetService.contributeToSavingsGoal', () => {
+    const account = (): any => ({
+      id: 5,
+      name: 'Cuenta',
+      type: 'debit',
+      balance: 1000,
+      creditLimit: null,
+    });
+
     const buildManager = (options: {
       category: any;
       deposited: string;
       categories: any[];
+      card?: any;
     }) => {
       const categoryQuery = {
         innerJoinAndSelect: jest.fn().mockReturnThis(),
@@ -210,6 +219,9 @@ describe('Savings goal progress follows its transactions', () => {
           .mockReturnValueOnce(sumsQuery),
         create: jest.fn((_entity, data) => ({ ...data, id: 9001 })),
         save: jest.fn(async (_entity, value) => value),
+        findOne: jest
+          .fn()
+          .mockResolvedValue(options.card === undefined ? account() : options.card),
         getRepository: jest.fn(() => ({
           find: jest.fn().mockResolvedValue(options.categories),
         })),
@@ -245,6 +257,7 @@ describe('Savings goal progress follows its transactions', () => {
 
       const result = await service.contributeToSavingsGoal(1, {
         categoryId: 67,
+        cardId: 5,
         amount: 40,
         date: '2026-11-05',
         description: 'Aporte',
@@ -255,6 +268,7 @@ describe('Savings goal progress follows its transactions', () => {
         category: 'Savings',
         amount: -40,
         budgetCategoryId: 67,
+        cardId: 5,
         date: new Date('2026-11-05T00:00:00.000Z'),
       });
       expect(target.manualSpent).toBe(300);
@@ -280,6 +294,7 @@ describe('Savings goal progress follows its transactions', () => {
       await expect(
         service.contributeToSavingsGoal(1, {
           categoryId: 60,
+          cardId: 5,
           amount: 40,
           date: '2026-11-05',
         }),
@@ -300,6 +315,7 @@ describe('Savings goal progress follows its transactions', () => {
       await expect(
         service.contributeToSavingsGoal(2, {
           categoryId: 67,
+          cardId: 5,
           amount: 40,
           date: '2026-11-05',
         }),
@@ -312,6 +328,7 @@ describe('Savings goal progress follows its transactions', () => {
       await expect(
         service.contributeToSavingsGoal(1, {
           categoryId: 67,
+          cardId: 5,
           amount: 0,
           date: '2026-11-05',
         }),
@@ -319,12 +336,118 @@ describe('Savings goal progress follows its transactions', () => {
       await expect(
         service.contributeToSavingsGoal(1, {
           categoryId: 67,
+          cardId: 5,
           amount: 10,
           date: 'not-a-day',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('takes the money out of the account it was paid from', async () => {
+      const { service, dataSource } = makeBudgetService();
+      const target = category();
+      const card = account();
+      const manager = buildManager({
+        category: target,
+        deposited: '40',
+        categories: [target],
+        card,
+      });
+      dataSource.transaction.mockImplementation(async (callback) =>
+        callback(manager),
+      );
+
+      const result = await service.contributeToSavingsGoal(1, {
+        categoryId: 67,
+        cardId: 5,
+        amount: 40,
+        date: '2026-11-05',
+      });
+
+      // 1000 of available money minus the 40 that went into the goal.
+      expect(result.card.balance).toBe(960);
+      expect(manager.save).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: 5, balance: 960 }),
+      );
+    });
+
+    it('raises the debt when the contribution is charged to a credit card', async () => {
+      const { service, dataSource } = makeBudgetService();
+      const target = category();
+      const card = { ...account(), type: 'credit', balance: 100, creditLimit: 500 };
+      const manager = buildManager({
+        category: target,
+        deposited: '40',
+        categories: [target],
+        card,
+      });
+      dataSource.transaction.mockImplementation(async (callback) =>
+        callback(manager),
+      );
+
+      const result = await service.contributeToSavingsGoal(1, {
+        categoryId: 67,
+        cardId: 5,
+        amount: 40,
+        date: '2026-11-05',
+      });
+
+      // 100 of debt plus 40 drawn on the line.
+      expect(result.card.balance).toBe(140);
+    });
+
+    it('refuses a contribution the account cannot cover and writes nothing', async () => {
+      const { service, dataSource } = makeBudgetService();
+      const target = category();
+      const manager = buildManager({
+        category: target,
+        deposited: '0',
+        categories: [target],
+        card: { ...account(), balance: 10 },
+      });
+      dataSource.transaction.mockImplementation(async (callback) =>
+        callback(manager),
+      );
+
+      await expect(
+        service.contributeToSavingsGoal(1, {
+          categoryId: 67,
+          cardId: 5,
+          amount: 40,
+          date: '2026-11-05',
+        }),
+      ).rejects.toThrow('The selected account cannot cover this amount.');
+
+      expect(manager.save).not.toHaveBeenCalled();
+      expect(manager.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses an account that belongs to someone else', async () => {
+      const { service, dataSource } = makeBudgetService();
+      const target = category();
+      const manager = buildManager({
+        category: target,
+        deposited: '0',
+        categories: [target],
+        card: null,
+      });
+      dataSource.transaction.mockImplementation(async (callback) =>
+        callback(manager),
+      );
+
+      await expect(
+        service.contributeToSavingsGoal(1, {
+          categoryId: 67,
+          cardId: 999,
+          amount: 40,
+          date: '2026-11-05',
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(manager.save).not.toHaveBeenCalled();
     });
   });
 

@@ -114,6 +114,7 @@ const mockBudgetShape = {
   id: 1,
   name: 'Monthly Budget',
   type: 'spending' as 'spending' | 'savings',
+  isShared: false,
   period: 'Weekly',
   startDate: new Date('2026-06-01'),
   endDate: new Date('2026-06-30'),
@@ -130,7 +131,11 @@ describe('BudgetService', () => {
   let repo: jest.Mocked<BudgetRepository>;
   let userRepo: jest.Mocked<UserRepositoryImpl>;
   let logger: jest.Mocked<LoggingService>;
-  let family: { visibleUserIds: jest.Mock; ratesFor: jest.Mock };
+  let family: {
+    visibleUserIds: jest.Mock;
+    groupMemberIds: jest.Mock;
+    ratesFor: jest.Mock;
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -184,6 +189,7 @@ describe('BudgetService', () => {
           provide: FamilyScopeService,
           useValue: {
             visibleUserIds: jest.fn(async (id: number) => [id]),
+            groupMemberIds: jest.fn(async (id: number) => [id]),
             ratesFor: jest.fn(),
           },
         },
@@ -203,6 +209,7 @@ describe('BudgetService', () => {
     logger = module.get(LoggingService);
     family = module.get(FamilyScopeService) as unknown as {
       visibleUserIds: jest.Mock;
+      groupMemberIds: jest.Mock;
       ratesFor: jest.Mock;
     };
   });
@@ -404,6 +411,82 @@ describe('BudgetService', () => {
       expect(result[0].categories[0].spent).toBe(300);
       expect(result[0].totalSpent).toBe(300);
       expect(result[0].totalAllocated).toBe(200);
+    });
+
+    it('shared budget: the creator reads a spending contribution in their own currency', async () => {
+      const category = buildCategory({
+        id: 11,
+        name: 'Food',
+        allocated: 300,
+        spent: 100,
+        manualSpent: 100,
+      });
+      const shared = buildBudget({
+        id: 9,
+        isShared: true,
+        user: { ...budgetUser, id: 1 },
+        categories: [category],
+      });
+
+      // The member keeps their money in another currency. The row was
+      // written as 40 in the member's unit, so the creator reads it as 20.
+      family.groupMemberIds.mockResolvedValue([1, 2]);
+      family.ratesFor.mockResolvedValue(
+        new Map([
+          [1, 1],
+          [2, 0.5],
+        ]),
+      );
+      repo.findByUser.mockResolvedValue([shared]);
+      repo.sumExpenseAmountsByBudget.mockResolvedValue([
+        { budgetId: 9, category: 'food', userId: 2, total: 40 },
+      ]);
+      userRepo.findById.mockResolvedValue(mockUser);
+
+      const result = await service.getBudgets(1);
+
+      // The creator's baseline stays as stored; only the member row converts.
+      expect(result[0].categories[0].allocated).toBe(300);
+      expect(result[0].categories[0].manualSpent).toBe(100);
+      expect(result[0].categories[0].transactionSpent).toBe(20);
+      expect(result[0].categories[0].spent).toBe(120);
+    });
+
+    it('shared savings budget: the creator reads a member deposit in their own currency', async () => {
+      const category = buildCategory({
+        id: 12,
+        name: 'Travel',
+        allocated: 1000,
+        spent: 0,
+        manualSpent: 0,
+      });
+      const shared = buildBudget({
+        id: 10,
+        type: 'savings',
+        isShared: true,
+        user: { ...budgetUser, id: 1 },
+        categories: [category],
+      });
+
+      family.groupMemberIds.mockResolvedValue([1, 2]);
+      family.ratesFor.mockResolvedValue(
+        new Map([
+          [1, 1],
+          [2, 0.5],
+        ]),
+      );
+      repo.findByUser.mockResolvedValue([shared]);
+      repo.sumLinkedSavingsByCategory.mockResolvedValue([
+        { categoryId: 12, userId: 2, total: 400 },
+      ]);
+      userRepo.findById.mockResolvedValue(mockUser);
+
+      const result = await service.getBudgets(1);
+
+      expect(result[0].categories[0].manualSpent).toBe(0);
+      expect(result[0].categories[0].transactionSpent).toBe(200);
+      expect(result[0].categories[0].spent).toBe(200);
+      expect(result[0].totalSpent).toBe(200);
     });
 
     it('should return empty array when user has no budgets', async () => {
@@ -779,11 +862,13 @@ describe('BudgetService', () => {
       expect(repo.deleteBudgetCategory).not.toHaveBeenCalled();
     });
 
-    it('updateBudgetCategory: a member can add an expense to a shared category', async () => {
+    /** Shared-budget fixture: the member sees a category owned by user 2. */
+    const prepareSharedCategory = (overrides: Record<string, unknown> = {}) => {
       const sharedCategory = buildCategory({
         id: foreignCategoryId,
         manualSpent: 0,
         spent: 0,
+        ...overrides,
       });
       repo.getBudgetCategory.mockRejectedValue(
         new NotFoundException(`Budget category ${foreignCategoryId} not found`),
@@ -796,93 +881,104 @@ describe('BudgetService', () => {
           categories: [sharedCategory],
         }),
       ]);
-      const updated = {
-        ...sharedCategory,
-        manualSpent: 40,
-        spent: 40,
-      };
-      repo.contributeToBudgetCategory.mockResolvedValue(updated);
+      return sharedCategory;
+    };
 
-      const result = await service.updateBudgetCategory(userAId, {
+    const withCard = (card: Record<string, unknown> | null) => {
+      const manager = {
+        findOne: jest.fn().mockResolvedValue(card),
+        create: jest.fn((_entity, data) => ({ ...data })),
+        save: jest.fn(async (_entity, value) => value),
+      };
+      const dataSource = (service as unknown as { dataSource: { transaction: jest.Mock } })
+        .dataSource;
+      dataSource.transaction = jest.fn(async (callback: Function) =>
+        callback(manager),
+      );
+      return { manager, dataSource };
+    };
+
+    it('updateBudgetCategory: a member contribution leaves their account', async () => {
+      prepareSharedCategory();
+      const card = { id: 7, name: 'Cuenta', type: 'debit', balance: 500 };
+      const { manager } = withCard(card);
+
+      await service.updateBudgetCategory(userAId, {
         id: foreignCategoryId,
         manualSpent: 40,
+        cardId: 7,
       });
 
-      expect(result).toEqual(updated);
-      expect(repo.contributeToBudgetCategory).toHaveBeenCalledWith(
-        foreignCategoryId,
-        [userAId, 2],
-        40,
+      // 500 of available money minus the 40 that went into the shared budget.
+      expect(manager.save).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: 7, balance: 460 }),
       );
+      expect(manager.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          amount: -40,
+          budgetCategoryId: foreignCategoryId,
+          cardId: 7,
+          isShared: true,
+        }),
+      );
+      // The creator's manual baseline is never rewritten by a member.
+      expect(repo.contributeToBudgetCategory).not.toHaveBeenCalled();
+      expect(repo.updateBudgetCategory).not.toHaveBeenCalled();
       expect(repo.recalculateBudgetTotals).toHaveBeenCalledWith(
         foreignBudgetId,
         [userAId, 2],
       );
-      expect(repo.updateBudgetCategory).not.toHaveBeenCalled();
     });
 
-    it('updateBudgetCategory: a member cannot reduce a shared manual baseline', async () => {
-      const sharedCategory = buildCategory({
-        id: foreignCategoryId,
-        manualSpent: 100,
-        spent: 100,
-      });
-      repo.getBudgetCategory.mockRejectedValue(
-        new NotFoundException(`Budget category ${foreignCategoryId} not found`),
-      );
-      family.visibleUserIds.mockResolvedValue([userAId, 2]);
-      repo.findByUser.mockResolvedValue([
-        buildBudget({
-          id: foreignBudgetId,
-          user: { ...budgetUser, id: 2 },
-          categories: [sharedCategory],
-        }),
-      ]);
+    it('updateBudgetCategory: a member contribution without an account is refused', async () => {
+      prepareSharedCategory();
+      const { dataSource } = withCard({ id: 7, type: 'debit', balance: 500 });
 
       await expect(
         service.updateBudgetCategory(userAId, {
           id: foreignCategoryId,
           manualSpent: 40,
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(repo.contributeToBudgetCategory).not.toHaveBeenCalled();
+      expect(dataSource.transaction).not.toHaveBeenCalled();
     });
 
-    it('updateBudgetCategory: a shared contribution is converted to the owner currency', async () => {
-      const sharedCategory = buildCategory({
-        id: foreignCategoryId,
-        manualSpent: 0,
-        spent: 0,
-      });
-      repo.getBudgetCategory.mockRejectedValue(
-        new NotFoundException(`Budget category ${foreignCategoryId} not found`),
-      );
-      family.visibleUserIds.mockResolvedValue([userAId, 2]);
-      family.ratesFor.mockResolvedValue(new Map([[2, 4000]]));
-      repo.findByUser.mockResolvedValue([
-        buildBudget({
-          id: foreignBudgetId,
-          user: { ...budgetUser, id: 2 },
-          categories: [sharedCategory],
-        }),
-      ]);
-      repo.contributeToBudgetCategory.mockResolvedValue({
-        ...sharedCategory,
-        manualSpent: 10,
-        spent: 10,
-      });
+    it('updateBudgetCategory: a member contribution keeps the member currency', async () => {
+      prepareSharedCategory();
+      const card = { id: 7, type: 'debit', balance: 50000 };
+      const { manager } = withCard(card);
 
       await service.updateBudgetCategory(userAId, {
         id: foreignCategoryId,
         manualSpent: 40000,
+        cardId: 7,
       });
 
-      expect(repo.contributeToBudgetCategory).toHaveBeenCalledWith(
-        foreignCategoryId,
-        [userAId, 2],
-        10,
+      // No conversion at write time: the family read converts the row with
+      // the member's rate, so the amount stays as the member paid it.
+      expect(manager.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ amount: -40000 }),
       );
+      expect(repo.contributeToBudgetCategory).not.toHaveBeenCalled();
+    });
+
+    it('updateBudgetCategory: a shared contribution the account cannot cover is refused', async () => {
+      prepareSharedCategory();
+      const { manager } = withCard({ id: 7, type: 'debit', balance: 10 });
+
+      await expect(
+        service.updateBudgetCategory(userAId, {
+          id: foreignCategoryId,
+          manualSpent: 40,
+          cardId: 7,
+        }),
+      ).rejects.toThrow('The selected account cannot cover this amount.');
+
+      expect(manager.save).not.toHaveBeenCalled();
     });
 
     it('updateBudgetCategory: a member cannot rename or reallocate a shared category', async () => {

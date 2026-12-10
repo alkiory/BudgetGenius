@@ -67,9 +67,21 @@ export interface ChangelogEntry {
  */
 export const changelog: ChangelogEntry[] = [
   {
-    version: "1.21",
+    version: "1.22",
     date: "2026-12-10",
     highlight: true,
+    title: {
+      en: "Saving now leaves your account",
+      es: "Ahorrar ahora sale de tu cuenta",
+    },
+    description: {
+      en: "When you add money to a savings goal, you now choose which card pays it: the amount leaves that card, the goal grows, and the movement is saved with the card and the date you picked. This also works in a shared budget: what you add comes out of your own card and counts for everyone. If you later edit or delete that movement, the money goes back to the card. If the card cannot cover it, nothing is charged and the goal stays as it was, so you can pick another card or add money first.",
+      es: "Cuando añades dinero a una meta de ahorro ahora eliges con qué tarjeta pagarlo: el importe sale de esa tarjeta, la meta crece y el movimiento queda guardado con la tarjeta y la fecha que elegiste. También funciona en un presupuesto compartido: lo que aportas sale de tu tarjeta y cuenta para todos. Si después editas o borras ese movimiento, el dinero vuelve a la tarjeta. Si la tarjeta no lo cubre, no se cobra nada y la meta se queda como estaba, para que elijas otra tarjeta o añadas dinero primero.",
+    },
+  },
+  {
+    version: "1.21",
+    date: "2026-12-10",
     title: {
       en: "Scheduled payments run on their own",
       es: "Los pagos programados se ejecutan solos",

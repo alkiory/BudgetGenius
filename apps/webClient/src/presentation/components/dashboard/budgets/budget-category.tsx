@@ -16,8 +16,16 @@ interface Props {
   category: BudgetCategory;
   budgetType: BudgetType;
   canDelete?: boolean;
-  onAddManualAmount: (categoryId: number, amount: number) => void;
+  onAddManualAmount: (
+    categoryId: number,
+    amount: number,
+    cardId?: number,
+  ) => void;
   onDeleteCategory: (category: BudgetCategory) => void;
+  /** Accounts the money may come from; only used by a family member. */
+  accounts?: Array<{ id: number; name: string }>;
+  /** True on a shared budget the caller does not own. */
+  requiresAccount?: boolean;
 }
 
 export const EditableBudgetCategory: React.FC<Props> = ({
@@ -26,9 +34,13 @@ export const EditableBudgetCategory: React.FC<Props> = ({
   canDelete = true,
   onAddManualAmount,
   onDeleteCategory,
+  accounts = [],
+  requiresAccount = false,
 }) => {
   const { t } = useTranslation();
   const [isEditing, setIsEditing] = useState(false);
+  const [accountId, setAccountId] = useState<number | null>(null);
+  const account = accounts.find((item) => item.id === accountId) ?? accounts[0];
 
   const userSetting = useSelector((state: RootState) => state.userSettings);
   const { settings } = userSetting;
@@ -74,7 +86,14 @@ export const EditableBudgetCategory: React.FC<Props> = ({
       return;
     }
 
-    onAddManualAmount(category.id as number, parsed);
+    // A member pays the contribution from their own account; the creator
+    // still edits a manual baseline, which moves no money.
+    if (requiresAccount && !account?.id) return;
+    onAddManualAmount(
+      category.id as number,
+      parsed,
+      requiresAccount ? account?.id : undefined,
+    );
     setIsEditing(false);
     amountInput.setText("");
   };
@@ -119,15 +138,48 @@ export const EditableBudgetCategory: React.FC<Props> = ({
             <span className="pl-7">{formattedSpent.formatted}</span>
           )}
         </div>
+        {isEditing && requiresAccount && (
+          <label className="mt-2 block">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {t("budgets.fromAccount")}
+            </span>
+            <select
+              value={account?.id ?? ""}
+              onChange={(event) =>
+                setAccountId(
+                  event.target.value ? Number(event.target.value) : null,
+                )
+              }
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-emerald-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+            >
+              {accounts.length === 0 ? (
+                <option value="">{t("budgets.noAccounts")}</option>
+              ) : (
+                accounts.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))
+              )}
+            </select>
+            {accounts.length === 0 && (
+              <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">
+                {t("budgets.noAccountsHint")}
+              </span>
+            )}
+          </label>
+        )}
         {isEditing && (
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {isSavings
-              ? t("budgets.addSavingCurrent", {
-                  current: formattedSpent.formatted,
-                })
-              : t("budgets.addExpenseCurrent", {
-                  current: formattedSpent.formatted,
-                })}
+            {requiresAccount
+              ? t("budgets.contributionLeavesAccount")
+              : isSavings
+                ? t("budgets.addSavingCurrent", {
+                    current: formattedSpent.formatted,
+                  })
+                : t("budgets.addExpenseCurrent", {
+                    current: formattedSpent.formatted,
+                  })}
           </p>
         )}
       </div>
@@ -145,7 +197,12 @@ export const EditableBudgetCategory: React.FC<Props> = ({
           </Button>
         ) : (
           <>
-            <Button variant="outline" size="sm" onClick={handleSaveClick}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSaveClick}
+              disabled={requiresAccount && !account?.id}
+            >
               {t("common.save")}
             </Button>
             <Button variant="ghost" size="sm" onClick={handleCancelClick}>

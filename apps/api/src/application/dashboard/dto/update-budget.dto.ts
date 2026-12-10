@@ -78,4 +78,12 @@ export class UpdateBudgetCategoryDto {
   @IsOptional()
   @IsNumber({ allowInfinity: false, allowNaN: false })
   spent?: number;
+
+  /**
+   * RF-03: account the contribution is paid from. Required when a member adds
+   * money to a shared budget; the creator's own edit does not move accounts.
+   */
+  @IsOptional()
+  @IsNumber()
+  cardId?: number;
 }
