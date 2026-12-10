@@ -27,7 +27,7 @@ export type DueOccurrenceResult =
   | { status: 'failed'; occurrenceDate: string; reason: 'insufficient_funds' }
   | {
       status: 'skipped';
-      reason: 'inactive' | 'not_due' | 'already_ran' | 'retried_today';
+      reason: 'inactive' | 'not_due' | 'already_ran';
     };
 
 /**
@@ -170,13 +170,22 @@ export class ScheduledPaymentRepository {
       }
 
       const now = new Date();
-      await this.writeLedgerRow(manager, {
+      const transactionId = await this.writeLedgerRow(manager, {
         payment,
         userId,
         occurrence,
         now,
       });
       await this.applyToCard(manager, { payment, userId, now });
+      // The manual path writes its run too: paying by hand a day the sweep had
+      // marked as failed clears that flag instead of leaving a stale warning.
+      await this.recordPaidRun(manager, {
+        userId,
+        payment,
+        occurrence,
+        now,
+        transactionId,
+      });
 
       payment.nextDueDate = advanceDueDate(
         payment.nextDueDate,
@@ -228,28 +237,15 @@ export class ScheduledPaymentRepository {
         return { status: 'skipped' as const, reason: 'not_due' as const };
       }
 
-      // A failed occurrence is retried once a day: the sweeps in between add
-      // nothing new and would only rewrite the same row. Tomorrow can try
-      // again, with a fresh look at the balance.
-      const [recentFailure]: Array<{ id: number }> = await manager.query(
-        `SELECT "id"
-           FROM "bg_public"."scheduled_payment_runs"
-          WHERE "scheduledPaymentId" = $1
-            AND "occurrenceDate" = $2::date
-            AND "status" = 'failed'
-            AND "lastAttemptAt"::date >= $3::date
-          LIMIT 1`,
-        [payment.id, occurrence, today],
-      );
-      if (recentFailure) {
-        return { status: 'skipped' as const, reason: 'retried_today' as const };
-      }
-
       const now = new Date();
       const card = payment.cardId
         ? await this.lockCard(manager, payment.cardId, userId)
         : null;
       const failed = insufficientFunds(payment, card);
+      // One upsert per outcome decides the day by itself: a paid row is never
+      // claimed again, and a failed row is only claimed once `lastAttemptAt`
+      // moved to an earlier day (the once-a-day rule). No row back means this
+      // sweep has nothing new to do.
       const runValues = [
         userId,
         payment.id,
@@ -258,11 +254,9 @@ export class ScheduledPaymentRepository {
         payment.cardId ?? null,
         now,
         now,
+        today,
       ];
 
-      // A paid day is final: the upsert only rewrites a row that failed, so a
-      // retry after the balance arrives can claim the same day again while a
-      // second sweep of an already paid day claims nothing.
       if (failed) {
         const [failedRun]: Array<{ id: number }> = await manager.query(
           `INSERT INTO "bg_public"."scheduled_payment_runs"
@@ -276,6 +270,7 @@ export class ScheduledPaymentRepository {
                  "reason" = EXCLUDED."reason",
                  "lastAttemptAt" = EXCLUDED."lastAttemptAt"
              WHERE "scheduled_payment_runs"."status" = 'failed'
+               AND "scheduled_payment_runs"."lastAttemptAt"::date < $8::date
            RETURNING "id"`,
           runValues,
         );
@@ -303,6 +298,7 @@ export class ScheduledPaymentRepository {
                "cardId" = EXCLUDED."cardId",
                "lastAttemptAt" = EXCLUDED."lastAttemptAt"
            WHERE "scheduled_payment_runs"."status" = 'failed'
+             AND "scheduled_payment_runs"."lastAttemptAt"::date < $8::date
          RETURNING "id"`,
         runValues,
       );
@@ -336,6 +332,49 @@ export class ScheduledPaymentRepository {
 
       return { status: 'paid' as const, occurrenceDate: occurrence };
     });
+  }
+
+  /** Marks the occurrence as paid, whatever the previous run said. */
+  private recordPaidRun(
+    manager: EntityManager,
+    {
+      userId,
+      payment,
+      occurrence,
+      now,
+      transactionId,
+    }: {
+      userId: number;
+      payment: ScheduledPayment;
+      occurrence: string;
+      now: Date;
+      transactionId: number;
+    },
+  ): Promise<unknown> {
+    return manager.query(
+      `INSERT INTO "bg_public"."scheduled_payment_runs"
+         ("userId", "scheduledPaymentId", "occurrenceDate", "amount",
+          "cardId", "status", "reason", "transactionId", "createdAt",
+          "lastAttemptAt")
+       VALUES ($1, $2, $3::date, $4, $5, 'paid', NULL, $6, $7, $8)
+       ON CONFLICT ("scheduledPaymentId", "occurrenceDate") DO UPDATE
+         SET "status" = 'paid',
+             "reason" = NULL,
+             "transactionId" = EXCLUDED."transactionId",
+             "amount" = EXCLUDED."amount",
+             "cardId" = EXCLUDED."cardId",
+             "lastAttemptAt" = EXCLUDED."lastAttemptAt"`,
+      [
+        userId,
+        payment.id,
+        occurrence,
+        roundMoney(payment.amount),
+        payment.cardId ?? null,
+        transactionId,
+        now,
+        now,
+      ],
+    );
   }
 
   /** Ledger row for the occurrence, plus its budget attribution. */

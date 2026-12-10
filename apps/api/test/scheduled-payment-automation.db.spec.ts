@@ -100,6 +100,32 @@ describeDb('Scheduled payment automation (database)', () => {
       [scheduleId],
     );
 
+  const insertDueSchedule = async (values: {
+    name: string;
+    direction: 'expense' | 'income';
+    amount: number;
+    cardId: number | null;
+    active?: boolean;
+  }): Promise<number> => {
+    const [row] = await query<{ id: number }>(
+      `INSERT INTO "bg_public"."scheduled_payments"
+         ("userId", "name", "direction", "amount", "category", "frequency",
+          "nextDueDate", "cardId", "active", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, 'Other', 'monthly', $5::date, $6, $7, now(), now())
+       RETURNING "id"`,
+      [
+        userId,
+        values.name,
+        values.direction,
+        values.amount,
+        isoDay(-1),
+        values.cardId,
+        values.active ?? true,
+      ],
+    );
+    return row.id;
+  };
+
   beforeAll(async () => {
     dataSource = new DataSource({
       type: 'postgres',
@@ -392,5 +418,83 @@ describeDb('Scheduled payment automation (database)', () => {
     // The schedules that went through keep their paid run visible too.
     const gym = listed.find((item) => item.id === gymId);
     expect(gym?.lastRun?.status).toBe('paid');
+  });
+
+  it('leaves a paused schedule alone and pays a credit collection by lowering the debt', async () => {
+    // Reuses the credit card of the fixture: the database caps how many cards
+    // one account can hold.
+    const pausedId = await insertDueSchedule({
+      name: 'Pausada',
+      direction: 'expense',
+      amount: 60,
+      cardId: creditCardId,
+      active: false,
+    });
+    const collectionId = await insertDueSchedule({
+      name: 'Devolución',
+      direction: 'income',
+      amount: 100,
+      cardId: creditCardId,
+    });
+
+    await service.runDue(today);
+
+    await expect(runsFor(pausedId)).resolves.toHaveLength(0);
+    await expect(transactionsFor(pausedId)).resolves.toBe(0);
+
+    const runs = await runsFor(collectionId);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ status: 'paid', reason: null });
+    // 550 of debt minus 100: a collection on a credit card pays it down.
+    await expect(cardBalance(creditCardId)).resolves.toBe(450);
+  });
+
+  it('charges a due occurrence once when two workers race for it', async () => {
+    const scheduleId = await insertDueSchedule({
+      name: 'Carrera',
+      direction: 'expense',
+      amount: 25,
+      cardId: debitCardId,
+    });
+
+    const results = await Promise.all([
+      repo.executeDueOccurrence({ userId, paymentId: scheduleId, today }),
+      repo.executeDueOccurrence({ userId, paymentId: scheduleId, today }),
+    ]);
+
+    expect(results.filter((item) => item.status === 'paid')).toHaveLength(1);
+    await expect(transactionsFor(scheduleId)).resolves.toBe(1);
+    await expect(runsFor(scheduleId)).resolves.toHaveLength(1);
+    // 1950 left on the debit card minus one charge of 25.
+    await expect(cardBalance(debitCardId)).resolves.toBe(1925);
+  });
+
+  it('clears the failed flag when the owner pays that day by hand', async () => {
+    const scheduleId = await insertDueSchedule({
+      name: 'Manual',
+      direction: 'expense',
+      amount: 5000,
+      cardId: debitCardId,
+    });
+
+    await service.runDue(today);
+    const [failed] = await runsFor(scheduleId);
+    expect(failed).toMatchObject({ status: 'failed' });
+
+    // The owner pays it by hand: no funds check on this path, by design.
+    await repo.payOccurrence({
+      userId,
+      paymentId: scheduleId,
+      occurrenceDate: isoDay(-1),
+    });
+
+    const runs = await runsFor(scheduleId);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ status: 'paid', reason: null });
+
+    const listed = await repo.findByUser(userId);
+    expect(listed.find((item) => item.id === scheduleId)?.lastRun?.status).toBe(
+      'paid',
+    );
   });
 });
