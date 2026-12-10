@@ -38,7 +38,8 @@ export class CreateCardDto {
   /** Explicit display color; null keeps the type default. */
   @IsOptional()
   @IsIn([...CARD_COLORS], {
-    message: 'color must be one of cyan|purple|blue|green',
+    message:
+      'color must be one of cyan|purple|blue|green|orange|pink|red|yellow|lime|emerald|violet|indigo|sky|rose|fuchsia|amber|teal|slate|gray|zinc|stone|sunset|ocean|aurora|fire|berry|midnight|tropical|lavender',
   })
   color?: string | null;
 }
@@ -70,7 +71,7 @@ export class UpdateCardDto {
   /** Explicit display color; null keeps the type default. */
   @IsOptional()
   @IsIn([...CARD_COLORS], {
-    message: 'color must be one of cyan|purple|blue|green',
+    message: 'color must be one of cyan|purple|blue|green|orange|pink',
   })
   color?: string | null;
 }

@@ -62,5 +62,11 @@ describe("card limit helpers", () => {
     expect(cardGradient({ ...card(4), type: "credit", color: "green" })).toBe(
       CARD_COLOR_GRADIENTS.green,
     );
+    expect(cardGradient({ ...card(5), color: "orange" })).toBe(
+      CARD_COLOR_GRADIENTS.orange,
+    );
+    expect(cardGradient({ ...card(6), type: "credit", color: "pink" })).toBe(
+      CARD_COLOR_GRADIENTS.pink,
+    );
   });
 });

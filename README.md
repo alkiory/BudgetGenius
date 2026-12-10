@@ -17,7 +17,7 @@
 <!-- whats-new:start -->
 ## ✨ What's New in v1.24.0
 
-**Budgets and sign-in explain themselves** — When you add your own money to a budget category, the amount now shows up in your movements and counts for the dates of that budget, even if those dates have already passed. The delete button on a category now says what it deletes, so it no longer looks like it removes your contribution. When sign-in fails, you read one sentence that says what happened instead of a long technical message, and the emails My Kinyuu sends you (welcome and password reset) open it at its current address. Each card can now also pick one of its own colors (cyan, purple, blue or green) instead of the debit/credit default.
+**Budgets and sign-in explain themselves** — When you add your own money to a budget category, the amount now shows up in your movements and counts for the dates of that budget, even if those dates have already passed. The delete button on a category now says what it deletes, so it no longer looks like it removes your contribution. When sign-in fails, you read one sentence that says what happened instead of a long technical message, and the emails My Kinyuu sends you (welcome and password reset) open it at its current address. Each card can now also pick one of its own colors (cyan, purple, blue, green, orange or pink) instead of the debit/credit default.
 
 From v1.23: Your contributions are easy to correct. From v1.22: Saving now leaves your account. From v1.21: Scheduled payments run on their own.
 <!-- whats-new:end -->
