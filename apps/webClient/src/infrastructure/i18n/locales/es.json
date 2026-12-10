@@ -2054,6 +2054,8 @@
       "contributionHint": "El importe sale de la cuenta elegida y se registra como transacción de ahorro con esa fecha.",
       "contributionAccount": "Desde la cuenta",
       "noAccount": "Sin cuenta",
+      "noAccountHint": "Cada aporte sale de una cuenta y todavía no tienes ninguna. Añade una tarjeta y vuelve para aportar.",
+      "noAccountCta": "Añadir tarjeta",
       "insufficientFunds": "Esa cuenta no cubre este importe. Elige otra o añade dinero primero.",
       "transactionDescription": "Aporte al fondo de emergencia",
       "contribute": "Aportar",

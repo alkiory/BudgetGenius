@@ -741,6 +741,17 @@ function EmergencyFund({ props }: { props: Record<string, unknown> }) {
             <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400 dark:text-slate-500">
               {t("catalog.emergencyFund.contributionHint")}
             </p>
+            {accounts.length === 0 && (
+              <p className="mt-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                {t("catalog.emergencyFund.noAccountHint")}{" "}
+                <Link
+                  to={`${RoutePaths.App}/${RoutePaths.Cards}`}
+                  className="font-semibold underline underline-offset-2"
+                >
+                  {t("catalog.emergencyFund.noAccountCta")}
+                </Link>
+              </p>
+            )}
           </div>
         )}
 

@@ -2050,6 +2050,8 @@
       "contributionHint": "The amount leaves the chosen account and is logged as a savings transaction with that date.",
       "contributionAccount": "From account",
       "noAccount": "No account",
+      "noAccountHint": "Every contribution is paid from an account, and you have none yet. Add a card and come back to add money.",
+      "noAccountCta": "Add a card",
       "insufficientFunds": "That account cannot cover this amount. Pick another one or add money first.",
       "transactionDescription": "Emergency fund contribution",
       "contribute": "Add",
