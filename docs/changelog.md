@@ -2,6 +2,51 @@
 
 ---
 
+## [v1.20.3] — 2026-12-10
+
+### Added
+
+- add orange and pink as extra card colors (`1932f93`)
+- let each card pick its own color (`66a5d21`)
+- edit a contribution from its category (MYKIN-111) (`5be904a`)
+- take savings contributions from the chosen account (MYKIN-110) (`6b9bdfc`)
+- sweep once right after boot (MYKIN-109) (`ae2782c`)
+- run scheduled payments and collections automatically (MYKIN-109) (`c152e91`)
+
+### Changed
+
+- rewrite version bump script for improved clarity and maintainability (`51ae9f5`)
+- drop the unused edit history table (MYKIN-111) (`343852e`)
+- fold the retry guard into the run upsert (MYKIN-109) (`0e8cedb`)
+- give runs a dedicated last-attempt timestamp (MYKIN-109) (`e184786`)
+- keep the width cap only on the cards module (MYKIN-108) (`3d9383c`)
+
+### Fixed
+
+- let a major bump win over the prepared version (`a32c7d6`)
+- keep the prepared 1.20.3 and merge its changelog note (`8d588be`)
+- update project title in README to reflect branding (`6f2fab6`)
+- revert version number to 1.20.3 in package.json and sync-readme-release script (`94ff858`)
+- normalize gradlew and release-android.sh to LF (`8da4e4a`)
+- restore the executable bit on gradlew and release-android.sh (`391ecaf`)
+- point the welcome and confirmation links at the public site (`217fde7`)
+- raise the global rate limit to 100 requests per minute (`34b9b90`)
+- explain a failed sign-in in one sentence (`384f60a`)
+- send the password reset link to the public site (`a119ddd`)
+- name the category delete button after what it deletes (`f715680`)
+- keep the creator add inside the budget window (`534fe49`)
+- confirm before deleting a budget category (`70ad070`)
+- move the money when a contribution changes (MYKIN-110) (`413e948`)
+- explain the missing account before a contribution (MYKIN-110) (`0f7994c`)
+- run each schedule on its owner's calendar day (MYKIN-109) (`b3cee43`)
+- retry a failed occurrence once a day (MYKIN-109) (`4f8f676`)
+- retry failed occurrences and correct the debit sign (MYKIN-109) (`9974ad6`)
+- cap month pace, expense breakdown and payment rows (MYKIN-108) (`4b7124d`)
+- cap card grids at container width on wide screens (MYKIN-108) (`3a18fdc`)
+- cap card grid width on wide screens (MYKIN-108) (`74c26cf`)
+
+---
+
 ## [v1.20.2] — 2026-12-08
 
 ### Fixed
