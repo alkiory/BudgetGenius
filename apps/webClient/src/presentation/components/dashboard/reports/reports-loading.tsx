@@ -7,7 +7,7 @@ export function ReportsTabLoading() {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Summary cards shared by the report tabs */}
-      <div className="grid gap-6 md:grid-cols-4">
+      <div className="card-grid grid gap-6 md:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
           <StatCardSkeleton
             key={index}
@@ -19,7 +19,7 @@ export function ReportsTabLoading() {
       </div>
 
       {/* Two chart panels */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="card-grid grid gap-6 md:grid-cols-2">
         {[0, 1].map((index) => (
           <CardSkeleton key={index} hasTitle titleWidth="w-36">
             <Skeleton className="h-48 w-full rounded-xl" />
@@ -55,14 +55,14 @@ export default function ReportsLoading() {
       </div>
 
       {/* Overview tab content — 4 summary cards */}
-      <div className="grid gap-6 md:grid-cols-4">
+      <div className="card-grid grid gap-6 md:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <StatCardSkeleton key={i} lines={3} iconSize="sm" valueWidth="w-28" />
         ))}
       </div>
 
       {/* 2 Charts: Bar chart + Pie chart */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="card-grid grid gap-6 md:grid-cols-2">
         {/* Bar chart */}
         <CardSkeleton hasTitle titleWidth="w-36">
           <div className="flex items-end justify-around h-48 px-4">
@@ -91,7 +91,7 @@ export default function ReportsLoading() {
         <div className="flex items-center justify-between mb-4">
           <Skeleton className="h-5 w-36" />
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="card-grid grid gap-4 md:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div
               key={i}

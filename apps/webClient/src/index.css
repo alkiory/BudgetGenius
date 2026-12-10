@@ -208,6 +208,14 @@ body {
   }
 }
 
+/* Wide windows: the app pane has no width cap of its own, so a card grid grew
+   with the screen and the cards stretched. Cap the grid at the design
+   container width (DESIGN.md: `min(1120px, 100% - 2.5rem)`) so cards keep
+   their usual size and the spare space stays free on the right. */
+.card-grid {
+  max-width: 70rem;
+}
+
 /* Glass surface + luminous hover. Light mode keeps a crisp paper feel;
    dark mode is the reference look from the rebranding captures. */
 .glass-panel {

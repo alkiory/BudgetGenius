@@ -364,7 +364,7 @@ export function ScheduledPaymentsPanel() {
         <PaymentsLoading />
       ) : orderedPayments.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="card-grid grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-slate-300/80 bg-white/90 p-4 shadow-[0_14px_30px_-24px_rgb(15_23_42_/_0.45)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
                 {t("payments.pendingCount")}

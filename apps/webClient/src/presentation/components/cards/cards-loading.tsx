@@ -3,7 +3,7 @@ import { Skeleton } from "@presentation/components/ui/skeleton";
 export default function CardsLoading() {
   return (
     <div className="animate-in fade-in duration-500">
-      <div className="grid gap-4 sm:grid-cols-2 xl:max-w-[70rem] xl:grid-cols-3">
+      <div className="card-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2].map((index) => (
           <div
             key={index}

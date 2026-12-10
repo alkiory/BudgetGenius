@@ -83,7 +83,7 @@ export function OverviewCard({
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="card-grid grid gap-4 md:grid-cols-3">
         <StatCard
           label={t("common.balance")}
           value={balance}

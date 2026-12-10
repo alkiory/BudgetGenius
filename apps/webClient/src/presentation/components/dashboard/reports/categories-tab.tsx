@@ -148,7 +148,7 @@ export default function CategoryTab({
     <div className="space-y-6">
       {isLoadingInsights && <Loader />}
       {categories && (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="card-grid grid gap-6 md:grid-cols-2">
           <ChartContainer
             title={t("reports.spendingByCategory")}
             action={
@@ -246,7 +246,7 @@ export default function CategoryTab({
               <h3 className="mb-4 text-lg font-medium">
                 {t("reports.categoryInsights")}
               </h3>
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="card-grid grid gap-4 md:grid-cols-3">
                 {insights.topCategory && (
                   <InsightBox
                     title={t("reports.topCategory")}

@@ -79,7 +79,7 @@ export default function IncomeExpensesTab({
       {/* Ratios */}
       {isLoadingInsights && <Loader />}
       {overview && (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="card-grid grid gap-6 md:grid-cols-2">
           <div className="glass-panel hover-glow rounded-xl p-6">
             <h3 className="mb-4 text-lg font-medium">
               {t("reports.incomeBreakdown")}
@@ -136,7 +136,7 @@ export default function IncomeExpensesTab({
           <h3 className="mb-4 text-lg font-medium">
             {t("reports.financialRatios")}
           </h3>
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="card-grid grid gap-6 md:grid-cols-3">
             <InsightBox
               title={t("reports.incomeRatio")}
               value={`${Math.round(
