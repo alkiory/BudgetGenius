@@ -15,6 +15,7 @@ import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { LoggingService } from '@infrastructure/log/logger.service';
 import { UserSettingsService } from '@application/user/user-settings.service';
 import { MediaService } from '@application/superadmin/media.service';
+import { ResendMailerService } from '@infrastructure/mail/resend-mailer.service';
 
 /**
  * Per-user brute-force limit for the current-password check.
@@ -35,6 +36,7 @@ export class UserService {
     private readonly redisService: RedisService,
     private readonly tokenEpoch: TokenEpochService,
     private readonly media: MediaService,
+    private readonly mailer: ResendMailerService,
   ) {}
 
   async getById(id: number) {
@@ -200,49 +202,69 @@ export class UserService {
 
   async changePassword(
     userId: number,
-    currentPassword: string,
+    currentPassword: string | undefined,
     newPassword: string,
-  ): Promise<{ message: string }> {
-    const attemptsKey = this.passwordChangeAttemptsKey(userId);
-    const attemptsRaw = await this.redisService.get(attemptsKey);
-    const attempts = attemptsRaw ? Number(attemptsRaw) : 0;
-
-    if (attempts >= PASSWORD_CHANGE_MAX_ATTEMPTS) {
-      this.logger.warn(
-        `🚫 Cambio de contraseña bloqueado por rate-limit ` +
-          `(${attempts}/${PASSWORD_CHANGE_MAX_ATTEMPTS}) para id=${userId}`,
-      );
-      throw new HttpException(
-        {
-          message:
-            '🚫 Demasiados intentos con la contraseña actual. Vuelve a intentarlo en unos minutos.',
-          error: 'Too Many Requests',
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
+  ): Promise<{ message: string; reauthRequired: boolean }> {
     const user = await this.userRepository.findById(userId);
     if (!user) {
       throw new NotFoundException('⚠️ User not found');
     }
-    if (!user.password) {
-      throw new BadRequestException(
-        '⚠️ This account signs in with Google and has no password to change',
-      );
-    }
 
-    const matches = await bcrypt.compare(currentPassword, user.password);
-    if (!matches) {
-      await this.redisService.incr(attemptsKey, PASSWORD_CHANGE_WINDOW_SECONDS);
+    // A Google account is created without a password, so there is none to
+    // re-authenticate with — the session itself is the proof, because it was
+    // opened through Google. The first password is set without the current
+    // one, and the account then accepts both ways of signing in.
+    const isFirstPassword = !user.password;
 
-      // 400, not 401: the SPA's response interceptor treats every non-auth 401
-      // as "session expired" — it tries to refresh and then ends the session.
-      // A rejected current password is a validation error, not a dead token.
-      throw new BadRequestException('🔒 Current password is incorrect');
+    if (!isFirstPassword) {
+      const attemptsKey = this.passwordChangeAttemptsKey(userId);
+      const attemptsRaw = await this.redisService.get(attemptsKey);
+      const attempts = attemptsRaw ? Number(attemptsRaw) : 0;
+
+      if (attempts >= PASSWORD_CHANGE_MAX_ATTEMPTS) {
+        this.logger.warn(
+          `🚫 Cambio de contraseña bloqueado por rate-limit ` +
+            `(${attempts}/${PASSWORD_CHANGE_MAX_ATTEMPTS}) para id=${userId}`,
+        );
+        throw new HttpException(
+          {
+            message:
+              '🚫 Demasiados intentos con la contraseña actual. Vuelve a intentarlo en unos minutos.',
+            error: 'Too Many Requests',
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
+      const matches =
+        !!currentPassword &&
+        (await bcrypt.compare(currentPassword, user.password));
+      if (!matches) {
+        await this.redisService.incr(
+          attemptsKey,
+          PASSWORD_CHANGE_WINDOW_SECONDS,
+        );
+
+        // 400, not 401: the SPA's response interceptor treats every non-auth
+        // 401 as "session expired" — it tries to refresh and then ends the
+        // session. A rejected current password is a validation error, not a
+        // dead token.
+        throw new BadRequestException('🔒 Current password is incorrect');
+      }
     }
 
     await this.userRepository.updateUser(userId, { password: newPassword });
+
+    if (isFirstPassword) {
+      // No session was protected by a password, so none has to be revoked: the
+      // account owner keeps the session they set the password from.
+      this.logger.log(`🔑 First password set for user id=${userId}`);
+      await this.sendPasswordCreatedNotice(user.email);
+      return {
+        message: '🔑 Password created successfully',
+        reauthRequired: false,
+      };
+    }
 
     // Revoke the stored refresh token: every other device's session is bound
     // to it, so they have to sign in with the new password.
@@ -255,10 +277,30 @@ export class UserService {
 
     // A correct current password clears the bucket, so a legitimate user who
     // mistyped a few times is not left near the limit.
-    await this.redisService.delete(attemptsKey);
+    await this.redisService.delete(this.passwordChangeAttemptsKey(userId));
 
     this.logger.log(`🔑 Password changed for user id=${userId}`);
-    return { message: '🔑 Password updated successfully' };
+    return { message: '🔑 Password updated successfully', reauthRequired: true };
+  }
+
+  /**
+   * Tells the owner that a password was added to a Google-only account.
+   *
+   * The first password needs no current credential, so a stolen session could
+   * add one silently and keep a way in that outlives the token. The notice
+   * makes that change visible. It never fails the request: the password is
+   * already saved, and a mail hiccup must not report the change as failed.
+   */
+  private async sendPasswordCreatedNotice(email: string): Promise<void> {
+    try {
+      await this.mailer.sendPasswordCreatedNotice(email);
+    } catch (error) {
+      this.logger.warn(
+        `⚠️ Could not send the password-created notice to ${email}: ${
+          (error as Error).message
+        }`,
+      );
+    }
   }
 
   async deleteUser(id: number) {

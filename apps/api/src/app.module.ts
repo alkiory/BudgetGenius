@@ -36,6 +36,7 @@ import { ScheduledPaymentsModule } from '@infrastructure/payments/scheduled-paym
 import { NotificationsModule } from '@infrastructure/notifications/notifications.module';
 import { AppCatalogModule } from '@infrastructure/catalog/app-catalog.module';
 import { MailWebhookModule } from '@adapters/mail/mail-webhook.module';
+import { MailModule } from '@infrastructure/mail/mail.module';
 
 @Module({
   imports: [
@@ -148,6 +149,7 @@ import { MailWebhookModule } from '@adapters/mail/mail-webhook.module';
     ScheduledPaymentsModule,
     NotificationsModule,
     AppCatalogModule,
+    MailModule,
     MailWebhookModule,
   ],
   controllers: [AppController, UserController, TestController],

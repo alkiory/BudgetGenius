@@ -101,9 +101,9 @@ const NO_OFFLINE_QUEUE: AxiosRequestConfig & { skipOfflineQueue?: boolean } = {
 };
 
 export const changePassword = async (payload: {
-  currentPassword: string;
+  currentPassword?: string;
   newPassword: string;
-}): Promise<{ message: string }> => {
+}): Promise<{ message: string; reauthRequired: boolean }> => {
   const response = await api.put("/user/password", payload, NO_OFFLINE_QUEUE);
   return response.data;
 };

@@ -74,15 +74,22 @@ export default function LoginPage() {
         setLoading(false);
       }, 1000);
     },
-    onError: (error: AxiosError<{ message?: string }>) => {
+    onError: (error: AxiosError<{ message?: string; code?: string }>) => {
       console.error("Login error:", error);
       const serverMessage = error.response?.data?.message;
       const status = error.response?.status;
+      // A Google account has no password to try: say which button works
+      // instead of leaving the visitor with the API's own sentence.
+      const accountUsesGoogle = error.response?.data?.code === "PASSWORD_NOT_SET";
 
       // Never print the raw AxiosError: it showed the whole request config
       // and stack on the login card. Each branch answers with one sentence.
       if (status === 401) {
-        setFormError(serverMessage || t("auth.invalidCredentials"));
+        setFormError(
+          accountUsesGoogle
+            ? t("auth.accountUsesGoogle")
+            : serverMessage || t("auth.invalidCredentials"),
+        );
       } else if (status === 429) {
         setFormError(t("auth.rateLimited"));
       } else if (!error.response) {

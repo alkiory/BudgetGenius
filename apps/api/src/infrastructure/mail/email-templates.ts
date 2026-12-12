@@ -15,6 +15,11 @@ export interface TransactionalEmails {
   welcome: { name: string; verifyUrl: string };
   /** Sent when an export is ready; both values are generated server-side. */
   'export-ready': { filename: string; downloadUrl: string };
+  /**
+   * Security notice after a Google account sets its first password. Carries no
+   * credential and no link: it only tells the owner that the change happened.
+   */
+  'password-created': { email: string };
 }
 
 export type TransactionalTemplate = keyof TransactionalEmails;
@@ -89,6 +94,27 @@ const renderers: Renderers = {
         <p style="color: #64748b; font-size: 14px; margin-top: 32px;">
           El enlace caduca en 7 días. Puedes desactivar estos avisos en tu
           perfil, en Preferencias de Notificaciones.
+        </p>
+      </div>
+    `,
+  }),
+  'password-created': ({ email }) => ({
+    subject: '🔑 Se creó una contraseña en tu cuenta de My Kinyuu',
+    label: 'Password created notice email',
+    html: `
+      <div style="font-family: system-ui, sans-serif; max-width: 600px; width: 100%; margin: auto; padding: 0 16px; font-size: 16px; line-height: 1.5; color: #0f172a;">
+        <h2 style="color: #0f766e;">Se añadió una contraseña</h2>
+        <p>Hola,</p>
+        <p>La cuenta <strong>${escapeHtml(
+          email,
+        )}</strong> entraba solo con Google. Ahora también tiene una contraseña,
+           así que se puede entrar con el correo y la contraseña.</p>
+        <p>Si no fuiste tú, entra con Google y cambia esa contraseña en
+           Perfil → Seguridad. Si no puedes entrar, pide un enlace en
+           «Olvidé mi contraseña» desde la pantalla de inicio de sesión.</p>
+        <p style="color: #64748b; font-size: 14px; margin-top: 32px;">
+          Te enviamos este aviso porque la contraseña es una forma nueva de
+          entrar a tu cuenta.
         </p>
       </div>
     `,

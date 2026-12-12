@@ -23,6 +23,12 @@ export interface PublicUser {
   surname?: string;
   email: string;
   authProvider: 'email' | 'google';
+  /**
+   * Whether the account can sign in with email and password. A Google sign-in
+   * starts without one, and the security form uses this flag to offer
+   * "create a password" instead of "change the current password".
+   */
+  hasPassword: boolean;
   role: string;
   /** `/api/media/<file>` of the profile photo, or null when there is none. */
   imageUrl?: string | null;
@@ -58,6 +64,7 @@ export const toPublicUser = (
     surname: user.surname,
     email: user.email,
     authProvider: user.authProvider,
+    hasPassword: !!user.password,
     role: user.role,
     imageUrl: user.imageUrl ?? null,
     emailBouncedAt: user.emailBouncedAt ?? null,
