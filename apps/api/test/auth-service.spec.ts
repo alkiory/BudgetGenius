@@ -211,6 +211,24 @@ describe('AuthService', () => {
     ).rejects.toMatchObject({ status: 401 });
   });
 
+  it('tells a passwordless account to use the Google button (translatable code)', async () => {
+    userRepository.findByEmail = jest.fn().mockResolvedValueOnce({
+      ...user,
+      authProvider: 'google',
+      password: null,
+    });
+
+    await expect(
+      authService.login(user.email, 'whatever'),
+    ).rejects.toMatchObject({
+      status: 401,
+      response: {
+        code: 'PASSWORD_NOT_SET',
+        message: expect.stringContaining('Google'),
+      },
+    });
+  });
+
   // ─── Login rate-limit (5 attempts per 15 min per email) ─────────────────
 
   it('should reject login with HTTP 429 when the per-email rate limit is exceeded', async () => {
@@ -644,6 +662,8 @@ describe('AuthService', () => {
       password: undefined,
     });
 
+    // Same translatable code as the password login, so the signup form sends
+    // the visitor to the Google button in their own language.
     await expect(
       authService.signup({
         name: user.name,
@@ -653,7 +673,13 @@ describe('AuthService', () => {
         authProvider: 'email',
         role: user.role,
       }),
-    ).rejects.toMatchObject({ status: 409 });
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'PASSWORD_NOT_SET',
+        message: expect.stringContaining('Google'),
+      },
+    });
   });
 
   // Production-hot-fix (2026-07-02) regression specs for validateOAuthUser().

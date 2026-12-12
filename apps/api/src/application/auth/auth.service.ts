@@ -137,9 +137,13 @@ export class AuthService {
       // Social-only account: no email/password set, so we cannot log them
       // in via this endpoint.
       if (!existingUser.password) {
-        throw new ConflictException(
-          '⚠️ This email is registered via social login. Please sign in with that provider.',
-        );
+        // Same code as the password login: both forms send the visitor to the
+        // Google button, and the SPA translates it into the reader's language.
+        throw new ConflictException({
+          message:
+            '⚠️ This email has a Google account and no password. Sign in with the "Google" button.',
+          code: 'PASSWORD_NOT_SET',
+        });
       }
 
       // Same password → idempotent retry → log them in.
@@ -476,9 +480,14 @@ export class AuthService {
       }
 
       if (!user.password) {
-        throw new UnauthorizedException(
-          '⚠️ Este usuario no tiene contraseña configurada (probablemente login social)',
-        );
+        // `code` is what the login form translates; `message` is the fallback
+        // for a client that does not know the code, and would otherwise show
+        // Spanish text to an English reader.
+        throw new UnauthorizedException({
+          message:
+            '⚠️ Esta cuenta entra con Google y no tiene contraseña. Usa el botón "Google" para entrar.',
+          code: 'PASSWORD_NOT_SET',
+        });
       }
 
       const isPasswordValid = await bcrypt.compare(password, user.password);
@@ -856,14 +865,12 @@ export class AuthService {
 
     const user = await this.userRepository.findByEmail(dto.email);
 
-    if (!user || user.authProvider !== 'email' || !user.password) {
-      const reason = !user
-        ? 'unknown'
-        : user.authProvider !== 'email'
-        ? 'social-only'
-        : 'no-password';
+    // A Google account that set a password has a recoverable credential too,
+    // so the provider label does not decide this: the password does.
+    if (!user || !user.password) {
       this.logger.warn(
-        `🔍 Password reset requested for un-resettable account: ${dto.email} (reason: ${reason})`,
+        `🔍 Password reset requested for un-resettable account: ${dto.email} ` +
+          `(reason: ${user ? 'no-password' : 'unknown'})`,
       );
       return {
         message: '📨 Recovery link sent to your email',

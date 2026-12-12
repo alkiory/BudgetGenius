@@ -54,11 +54,17 @@ export default function SignupPage() {
     onError: (
       error: Error & {
         status: number;
-        response: { data: { message: string } };
+        response?: { data?: { message?: string; code?: string } };
       },
     ) => {
       if (error.status === 401 || error.status === 409) {
-        setError(error.response.data.message);
+        // A Google account has no password to register: point at the Google
+        // button in the reader's language instead of the API's sentence.
+        setError(
+          error.response?.data?.code === "PASSWORD_NOT_SET"
+            ? t("auth.accountUsesGoogle")
+            : error.response?.data?.message ?? error.message,
+        );
         return;
       }
       setError(error.message);
