@@ -37,6 +37,7 @@ const samples: TransactionalEmails = {
     downloadUrl:
       'https://mykinyuu.alkiory.com/api/exports/download?token=sample',
   },
+  'password-created': { email: 'ana@example.com' },
 };
 
 const templates = Object.keys(samples) as TransactionalTemplate[];

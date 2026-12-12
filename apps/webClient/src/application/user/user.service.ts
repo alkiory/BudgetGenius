@@ -38,9 +38,11 @@ export const deleteUser = async (id: number): Promise<void> => {
 };
 
 export const changePassword = (credentials: {
-  currentPassword: string;
+  /** Omitted for a Google account that is setting its first password. */
+  currentPassword?: string;
   newPassword: string;
-}): Promise<{ message: string }> => changePasswordRequest(credentials);
+}): Promise<{ message: string; reauthRequired: boolean }> =>
+  changePasswordRequest(credentials);
 
 export const getUserSettings = async (): Promise<UserSettings | null> => {
   return await userRepository.getUserSettings();

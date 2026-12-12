@@ -25,6 +25,7 @@ const buildService = (user: any) => {
   };
   const logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
   const tokenEpoch = { bump: jest.fn().mockResolvedValue(1) };
+  const mailer = { sendPasswordCreatedNotice: jest.fn().mockResolvedValue('id') };
 
   return {
     service: new UserService(
@@ -34,10 +35,12 @@ const buildService = (user: any) => {
       redisService as any,
       tokenEpoch as any,
       {} as any,
+      mailer as any,
     ),
     userRepository,
     redisService,
     tokenEpoch,
+    mailer,
   };
 };
 
@@ -99,17 +102,108 @@ describe('UserService.changePassword', () => {
     expect(redisService.delete).not.toHaveBeenCalled();
   });
 
-  it('refuses a social-only account, which has no password', async () => {
-    const { service, userRepository, redisService } = buildService({
+  describe('a Google account without a password', () => {
+    it('sets the first password without asking for the current one', async () => {
+      const { service, userRepository } = buildService({
+        id: 9,
+        email: 'owner@test.com',
+        authProvider: 'google',
+        password: null,
+      });
+
+      const result = await service.changePassword(9, undefined, '#NewPass123');
+
+      expect(userRepository.updateUser).toHaveBeenCalledWith(9, {
+        password: '#NewPass123',
+      });
+      expect(result.message).toContain('Password created');
+      expect(result.reauthRequired).toBe(false);
+    });
+
+    it('keeps the session it was set from', async () => {
+      const { service, redisService, tokenEpoch } = buildService({
+        id: 9,
+        email: 'owner@test.com',
+        authProvider: 'google',
+        password: null,
+      });
+
+      await service.changePassword(9, undefined, '#NewPass123');
+
+      expect(redisService.delete).not.toHaveBeenCalledWith('refreshToken:9');
+      expect(tokenEpoch.bump).not.toHaveBeenCalled();
+    });
+
+    it('emails the owner so a silent password is visible', async () => {
+      const { service, mailer } = buildService({
+        id: 9,
+        email: 'owner@test.com',
+        authProvider: 'google',
+        password: null,
+      });
+
+      await service.changePassword(9, undefined, '#NewPass123');
+
+      expect(mailer.sendPasswordCreatedNotice).toHaveBeenCalledWith(
+        'owner@test.com',
+      );
+    });
+
+    it('still sets the password when the notice cannot be sent', async () => {
+      const { service, userRepository, mailer } = buildService({
+        id: 9,
+        email: 'owner@test.com',
+        authProvider: 'google',
+        password: null,
+      });
+      mailer.sendPasswordCreatedNotice.mockRejectedValueOnce(
+        new Error('Resend down'),
+      );
+
+      await expect(
+        service.changePassword(9, undefined, '#NewPass123'),
+      ).resolves.toMatchObject({ reauthRequired: false });
+      expect(userRepository.updateUser).toHaveBeenCalled();
+    });
+
+    it('does not count attempts, because there is nothing to compare', async () => {
+      const { service, redisService } = buildService({
+        id: 9,
+        authProvider: 'google',
+        password: null,
+      });
+
+      await service.changePassword(9, 'anything', '#NewPass123');
+
+      expect(redisService.incr).not.toHaveBeenCalled();
+    });
+  });
+
+  it('requires the current password once the account has one', async () => {
+    const { service, userRepository } = buildService({
       id: 9,
-      password: null,
+      password: '$2a$04$stored-hash',
     });
 
     await expect(
-      service.changePassword(9, 'whatever', '#NewPass123'),
+      service.changePassword(9, undefined, '#NewPass123'),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(userRepository.updateUser).not.toHaveBeenCalled();
-    expect(redisService.delete).not.toHaveBeenCalled();
+  });
+
+  it('tells the client to re-authenticate after a change', async () => {
+    const { service, mailer } = buildService({
+      id: 9,
+      password: '$2a$04$stored-hash',
+    });
+    jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
+
+    const result = await service.changePassword(9, 'current', '#NewPass123');
+
+    expect(result.reauthRequired).toBe(true);
+    // The notice is for the first password only; a change already needs the old
+    // one, so the owner made this call knowingly.
+    expect(mailer.sendPasswordCreatedNotice).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown account', async () => {

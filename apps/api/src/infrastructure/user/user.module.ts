@@ -9,9 +9,17 @@ import { UserSettingsModule } from './user-settings.module';
 import { MediaModule } from '@infrastructure/media/media.module';
 import { RedisService } from '@infrastructure/config/redis.service';
 import { TokenEpochService } from '@application/auth/token-epoch.service';
+import { MailModule } from '@infrastructure/mail/mail.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User]), UserSettingsModule, MediaModule],
+  imports: [
+    TypeOrmModule.forFeature([User]),
+    UserSettingsModule,
+    MediaModule,
+    // Same singleton the auth flows use: the first-password notice goes out
+    // through the process-wide mailer and its counters.
+    MailModule,
+  ],
   controllers: [UserController],
   providers: [
     UserService,

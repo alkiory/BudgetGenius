@@ -150,6 +150,14 @@ export class ResendMailerService {
   }
 
   /**
+   * Security notice for the owner of a Google-only account that just added a
+   * password. No credential and no link: the message only reports the change.
+   */
+  async sendPasswordCreatedNotice(to: string): Promise<string> {
+    return this.sendTransactional(to, 'password-created', { email: to });
+  }
+
+  /**
    * Marketing / campaign email authored in the backoffice.
    *
    * The campaign body is plain text: it is escaped and wrapped in the branded

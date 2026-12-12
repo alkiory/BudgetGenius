@@ -10,6 +10,7 @@ import { UserRepositoryImpl } from '@adapters/user/persistence/user.repository';
 import { UserSettingsService } from '@application/user/user-settings.service';
 import { TokenEpochService } from '@application/auth/token-epoch.service';
 import { MediaService } from '@application/superadmin/media.service';
+import { ResendMailerService } from '@infrastructure/mail/resend-mailer.service';
 
 const user: User = {
   id: 1,
@@ -108,6 +109,11 @@ describe('UserService', () => {
           // `setAvatar` is not what this suite exercises.
           provide: MediaService,
           useValue: { saveImage: jest.fn() },
+        },
+        {
+          // The first-password notice; this suite does not exercise it.
+          provide: ResendMailerService,
+          useValue: { sendPasswordCreatedNotice: jest.fn() },
         },
         {
           // Android APK audit, 2026-06: UserService.createUser now

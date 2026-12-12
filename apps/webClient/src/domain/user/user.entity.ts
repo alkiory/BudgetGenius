@@ -16,6 +16,11 @@ export type User = {
   email: string;
   password: string;
   authProvider: "email" | "google";
+  /**
+   * Whether the account can sign in with email and password. Comes from
+   * `/user/profile`; a Google account starts without a password.
+   */
+  hasPassword?: boolean;
   role: string;
   refreshToken?: string;
   phone?: string;
