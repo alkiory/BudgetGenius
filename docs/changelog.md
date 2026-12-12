@@ -2,6 +2,14 @@
 
 ---
 
+## [v1.20.4] — 2026-12-12
+
+### Fixed
+
+- let a Google account add a password and send users to Google (`e9ff1bb`)
+
+---
+
 ## [v1.20.3] — 2026-12-10
 
 ### Added

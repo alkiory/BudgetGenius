@@ -9,13 +9,13 @@
 <p align="center">
   <img src="https://img.shields.io/badge/status-active-brightgreen" alt="Status" />
   <img src="https://img.shields.io/badge/license-UNLICENSED-blue" alt="License" />
-  <img src="https://img.shields.io/badge/version-v1.20.3-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v1.20.4-blue" alt="Version" />
   <img src="https://img.shields.io/badge/node-22-brightgreen" alt="Node" />
   <a href="https://paypal.me/SergioCampbelldev" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
 </p>
 
 <!-- whats-new:start -->
-## ✨ What's New in v1.20.3
+## ✨ What's New in v1.20.4
 
 **Family, cards, budgets and payments, all in one release** — Everything that grew on develop now ships together. Create a family and invite up to two people with a QR code, decide what each member shares, add photos, convert shared amounts into your currency, and export the shared history. Add your debit and credit cards and set up recurring payments that post to your movements. The dashboard now follows the current month, with a pace card and budgets ordered by urgency. Export transactions as PDF or Excel and receive them by email too, download up to three years of data, and get a welcome email to confirm your address. Finny stays off until you allow it and can be hidden or summoned; cookie and notification choices are remembered; and your profile warns you if our email cannot reach you. The fixes since then keep the money in step: contributions you add to a budget show up in your movements and count for its dates, and “Show your contributions” lets you correct one so the difference leaves your card or comes back, with the budget moving with it; savings you add now leave the card you pick and return to it if you change the movement; scheduled payments run on their due date without you pressing anything, apply missed dates in order, and stay pending when the card cannot cover them; sign-in failures read as one sentence, the welcome and password-reset emails open the current address, and each card can pick its own color (cyan, purple, blue, green, orange or pink).
 
